@@ -44,11 +44,11 @@ function RestaurantViewport() {
   }, []);
   useEffect(() => { if (selection) openInspector(); }, [selection, openInspector]);
   // The service loop moves cooks, servers and plates through one cycle: plated at a station, carried to the pass,
-  // served, eaten, cleared and dropped at the dish machine. Each change upserts only the people whose pose changed and
-  // the plates that moved. A scenario change replaces the scene at phase 0 first, so the new loop starts there.
+  // served, eaten, cleared and dropped at the dish machine. Each change writes only the people whose pose changed and
+  // the plates that moved, in one store commit. A scenario change replaces the scene at phase 0 first, so the new loop starts there.
   useEffect(() => runServiceLoop({
     snapshot: SCENARIOS[scenario], renderer: () => renderer.current, clock: () => store.getSnapshot().settings,
-    onChange: ({ changed, removed }) => { changed.forEach(node => store.upsert(node)); removed.forEach(id => store.remove(id)); },
+    onChange: ({ changed, removed }) => store.apply({ upsert: changed, remove: removed }),
   }), [scenario, store]);
   useEffect(() => {
     if (!expanded) return;
