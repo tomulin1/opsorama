@@ -1,0 +1,171 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://opsorama.dev/schema/recording.schema.json",
+  "title": "Opsorama data recording",
+  "description": "A recorded stream of a source for replaySource in @opsorama/core/data: { format: \"opsorama-recording\", version: 1, kind, entries }. validateRecording also checks that entries are in order and carry one kind of content.",
+  "$ref": "#/definitions/Recording",
+  "definitions": {
+    "Recording": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "type": "string",
+          "const": "opsorama-recording"
+        },
+        "version": {
+          "type": "number",
+          "const": 1,
+          "description": "Format version; currently 1."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "values",
+            "patches"
+          ]
+        },
+        "initial": {
+          "$ref": "#/definitions/EntitySnapshot%3Cunknown%3E",
+          "description": "The collection at the start (`patches` recordings)."
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/RecordingEntry"
+          },
+          "description": "Entries in order of `at`."
+        }
+      },
+      "required": [
+        "format",
+        "version",
+        "kind",
+        "entries"
+      ],
+      "additionalProperties": false,
+      "description": "A recorded stream of a source, as JSON: plain values (`values`) or entity patches after an initial snapshot (`patches`). `replaySource` plays it, `recordSource` makes one, `validateRecording` checks one."
+    },
+    "EntitySnapshot<unknown>": {
+      "type": "object",
+      "properties": {
+        "entities": {
+          "type": "array",
+          "items": {}
+        },
+        "revision": {
+          "type": "string",
+          "description": "Opaque position of the upstream system (an offset, a sequence, a cursor) that later patches follow."
+        },
+        "sourceTime": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Time (milliseconds) of the data at its source."
+        }
+      },
+      "required": [
+        "entities",
+        "revision"
+      ],
+      "additionalProperties": false,
+      "description": "A full set of entities at one revision of the upstream system."
+    },
+    "RecordingEntry": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "type": "number",
+          "description": "Milliseconds from the start of the recording.",
+          "minimum": 0
+        },
+        "value": {
+          "description": "A new value (`values` recordings)."
+        },
+        "patch": {
+          "$ref": "#/definitions/EntityPatch%3Cunknown%3E",
+          "description": "A change of one entity (`patches` recordings)."
+        },
+        "snapshot": {
+          "$ref": "#/definitions/EntitySnapshot%3Cunknown%3E",
+          "description": "A full resynchronization (`patches` recordings)."
+        },
+        "connection": {
+          "$ref": "#/definitions/ConnectionState",
+          "description": "A change of the connection."
+        },
+        "error": {
+          "type": "string",
+          "description": "The message of an error recorded with a connection change."
+        },
+        "sourceTime": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Time (milliseconds) of the data at its source."
+        }
+      },
+      "required": [
+        "at"
+      ],
+      "additionalProperties": false,
+      "description": "One timed entry of a recording."
+    },
+    "EntityPatch<unknown>": {
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "description": "Unique per event; a repeated ID (at-least-once delivery) is dropped."
+        },
+        "entityId": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string",
+          "description": "Opaque revision of this change; ordered per entity by `compareRevision` when given."
+        },
+        "operation": {
+          "type": "string",
+          "enum": [
+            "upsert",
+            "remove",
+            "event"
+          ]
+        },
+        "value": {
+          "description": "The entity, for `upsert`."
+        },
+        "event": {
+          "description": "The domain event, for `event`."
+        },
+        "sourceTime": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Time (milliseconds) of the change at its source."
+        }
+      },
+      "required": [
+        "eventId",
+        "entityId",
+        "revision",
+        "operation"
+      ],
+      "additionalProperties": false,
+      "description": "One change of one entity: a whole new entity (`upsert`), a removal (`remove`) or a domain event that `reduce` folds into the entity (`event`)."
+    },
+    "ConnectionState": {
+      "type": "string",
+      "enum": [
+        "connecting",
+        "live",
+        "stale",
+        "offline"
+      ],
+      "description": "Connection of a source: waiting for its first value, receiving values, behind, or unreachable."
+    }
+  }
+}

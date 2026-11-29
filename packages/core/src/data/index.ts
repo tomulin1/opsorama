@@ -6,3 +6,5 @@ export { CONNECTION_STATES, SOURCE_GRACE_MS, systemClock, type ConnectionState, 
 export { combineSources, pollingSource, pushSource, staticSource, type CombinedValue, type PollingOptions, type PushOptions, type PushSource } from './sources';
 export { freshnessOf, type FreshnessLabels, type FreshnessOptions, type PanelFreshness } from './freshness';
 export { bindScene, type BindSceneOptions } from './bind-scene';
+export { keyedCollection, type CollectionChange, type CollectionHandlers, type CollectionOptions, type EntityPatch, type EntitySnapshot, type KeyedCollection } from './collection';
+export { recordSource, replaySource, sceneClock, validateRecording, type FrameSource, type Recorder, type RecordOptions, type Recording, type RecordingEntry, type RecordingProblem, type ReplayOptions, type SceneDataClock } from './recording';

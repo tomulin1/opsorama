@@ -66,10 +66,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
  * budget was raised from 118 to 123, the catalog budget from 380 to 385 and the kit budget from 187 to 191, each about 1 above
  * the new measurement.
  * On November 29, 2026 the data layer entry (@opsorama/core/data: sources, freshnessOf and bindScene) measured 8.5; its
- * budget is 9.5, about 10% above.
+ * budget is 9.5, about 10% above. Later that day keyedCollection, recordings (validateRecording, replaySource, recordSource) and
+ * sceneClock brought the whole subpath to 18.7; its budget is 20.5, about 10% above.
  * Raise a budget only with a note that explains the growth.
  */
-const BUDGETS_KIB = { engine: 123, catalog: 385, kit: 191, handling: 30, data: 9.5 };
+const BUDGETS_KIB = { engine: 123, catalog: 385, kit: 191, handling: 30, data: 9.5, dataAll: 20.5 };
 const camel = name => name.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase()) + 'Kit';
 // Kits are the subpaths whose source is in src/kits/; the root and other entries such as ./handling are not kits.
 const kits = Object.entries(JSON.parse(fs.readFileSync(path.join(root, 'packages/objects/package.json'), 'utf8')).exports).filter(([, source]) => source.startsWith('./src/kits/')).map(([key]) => key.slice(2));
@@ -78,6 +79,7 @@ const entries = [
   { name: 'handling rules (no models)', budget: BUDGETS_KIB.handling, rulesOnly: true, contents: `import { createHandlingState, handlingItemPolicy, bindMoveMode } from '@opsorama/objects/handling'; globalThis.x = [createHandlingState, handlingItemPolicy, bindMoveMode];` },
   // `dataOnly`: the data layer must bundle only its own modules, not the scene store, the renderer or the catalog.
   { name: 'core data (sources, bindScene)', budget: BUDGETS_KIB.data, dataOnly: true, contents: `import { staticSource, pollingSource, pushSource, combineSources, freshnessOf, bindScene } from '@opsorama/core/data'; globalThis.x = [staticSource, pollingSource, pushSource, combineSources, freshnessOf, bindScene];` },
+  { name: 'core data (whole subpath)', budget: BUDGETS_KIB.dataAll, dataOnly: true, contents: `import { staticSource, pollingSource, pushSource, combineSources, freshnessOf, bindScene, keyedCollection, replaySource, recordSource, sceneClock, validateRecording } from '@opsorama/core/data'; globalThis.x = [staticSource, pollingSource, pushSource, combineSources, freshnessOf, bindScene, keyedCollection, replaySource, recordSource, sceneClock, validateRecording];` },
   { name: 'engine only (createSceneRenderer)', budget: BUDGETS_KIB.engine, contents: `import { createSceneRenderer } from '@opsorama/three'; globalThis.x = createSceneRenderer;` },
   { name: 'full catalog (catalogAssets)', budget: BUDGETS_KIB.catalog, contents: `import { createSceneRenderer } from '@opsorama/three'; import { catalogAssets } from '@opsorama/objects'; globalThis.x = [createSceneRenderer, catalogAssets];` },
   ...kits.map(kit => ({ name: `kit ${kit}`, budget: BUDGETS_KIB.kit, contents: `import { createSceneRenderer } from '@opsorama/three'; import { ${camel(kit)} } from '@opsorama/objects/${kit}'; globalThis.x = [createSceneRenderer, ${camel(kit)}];` })),
