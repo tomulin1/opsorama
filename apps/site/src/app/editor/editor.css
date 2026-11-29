@@ -1,0 +1,77 @@
+/* The website's scene editor: a toolbar, three columns (outliner and catalog, scene, inspector) and a bottom panel. */
+.editor-page { background: var(--opsorama-surface-soft); color: var(--opsorama-text-strong); }
+.editor-workspace { flex: 1; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) minmax(120px, 22vh); }
+.editor-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 12px; background: var(--opsorama-surface-raised); border-bottom: 1px solid var(--opsorama-border); font-size: 12px; }
+.editor-toolbar button, .editor-primitives button { padding: 6px 10px; border: 1px solid var(--opsorama-border-control); border-radius: 6px; background: var(--opsorama-surface-raised); color: var(--opsorama-text-strong); font-size: 12px; }
+.editor-toolbar button:hover:not(:disabled), .editor-primitives button:hover { background: var(--opsorama-surface-soft); }
+.editor-toolbar button:disabled { opacity: .45; cursor: default; }
+.editor-toolbar label { display: inline-flex; align-items: center; gap: 6px; color: var(--opsorama-text); }
+.editor-toolbar select, .editor-panel select, .editor-panel input, .editor-panel textarea { font: inherit; font-size: 12px; color: var(--opsorama-text-strong); background: var(--opsorama-surface-raised); border: 1px solid var(--opsorama-border-control); border-radius: 5px; padding: 5px 6px; min-width: 0; }
+.editor-separator { width: 1px; align-self: stretch; margin: 0 4px; background: var(--opsorama-border); }
+.editor-problem-count { margin-left: auto; }
+.editor-problem-count[data-errors="true"] { border-color: var(--opsorama-critical, #c43650) !important; color: var(--opsorama-critical, #c43650) !important; }
+.editor-switch { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--opsorama-text); }
+.editor-switch input { accent-color: var(--opsorama-primary); }
+.editor-body { min-height: 0; display: grid; grid-template-columns: 260px minmax(0, 1fr) 320px; }
+.editor-panel { min-height: 0; overflow: auto; background: var(--opsorama-surface-raised); border-right: 1px solid var(--opsorama-border); font-size: 12px; scrollbar-width: thin; }
+.editor-right { border-right: 0; border-left: 1px solid var(--opsorama-border); }
+.editor-viewport { position: relative; min-width: 0; min-height: 0; background: var(--opsorama-surface-soft); }
+.editor-canvas { position: absolute !important; inset: 0; min-height: 0 !important; }
+.editor-help { position: absolute; left: 12px; bottom: 10px; margin: 0; padding: 4px 8px; border-radius: 6px; background: color-mix(in srgb, var(--opsorama-surface-raised) 88%, transparent); color: var(--opsorama-text); font-size: 11px; pointer-events: none; }
+.editor-notice { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); width: min(560px, calc(100% - 24px)); display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px; border-radius: 8px; background: var(--opsorama-surface-raised); border: 1px solid var(--opsorama-border); box-shadow: 0 6px 20px color-mix(in srgb, var(--opsorama-ink) 12%, transparent); font-size: 12px; line-height: 1.5; z-index: 5; }
+.editor-notice[data-tone="error"] { border-color: var(--opsorama-critical, #c43650); }
+.editor-notice span { flex: 1; }
+.editor-notice button { font-size: 16px; line-height: 1; color: var(--opsorama-text); }
+.editor-tabs { display: flex; gap: 2px; padding: 6px 8px 0; border-bottom: 1px solid var(--opsorama-border); position: sticky; top: 0; background: var(--opsorama-surface-raised); z-index: 1; }
+.editor-tabs button { padding: 7px 10px; font-size: 12px; color: var(--opsorama-text); border-bottom: 2px solid transparent; }
+.editor-tabs button[aria-selected="true"] { color: var(--opsorama-text-strong); border-bottom-color: var(--opsorama-primary); font-weight: 600; }
+.editor-outliner, .editor-outliner ul, .editor-catalog, .editor-problems, .editor-history { list-style: none; margin: 0; padding: 0; }
+.editor-outliner { padding: 6px 0; }
+.editor-outliner button { width: 100%; display: flex; align-items: center; gap: 8px; padding: 5px 8px; text-align: left; color: var(--opsorama-text-strong); }
+.editor-outliner button:hover { background: var(--opsorama-surface-soft); }
+.editor-outliner button[aria-pressed="true"] { background: color-mix(in srgb, var(--opsorama-primary) 14%, transparent); }
+.editor-kind { flex: none; max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; color: var(--opsorama-text); }
+.editor-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.editor-error-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--opsorama-critical, #c43650); }
+.editor-add { display: grid; gap: 8px; padding: 10px; }
+.editor-add h3 { margin: 6px 0 0; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--opsorama-text); }
+.editor-primitives { display: flex; flex-wrap: wrap; gap: 5px; }
+.editor-catalog button { width: 100%; display: grid; gap: 2px; padding: 6px 8px; border-radius: 6px; text-align: left; color: var(--opsorama-text-strong); }
+.editor-catalog button:hover { background: var(--opsorama-surface-soft); }
+.editor-catalog small { color: var(--opsorama-text); font-size: 10px; }
+.editor-inspector { display: grid; gap: 8px; padding: 12px; }
+.editor-inspector header h2 { margin: 3px 0 0; font-size: 16px; font-weight: 620; overflow-wrap: anywhere; }
+.editor-eyebrow { font-size: 9px; letter-spacing: 1.2px; font-weight: 700; color: var(--opsorama-text); }
+.editor-hint { margin: 4px 0 0; font-size: 11px; line-height: 1.6; color: var(--opsorama-text); }
+.editor-field { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 8px; }
+.editor-field > span { font-size: 11px; color: var(--opsorama-text); }
+.editor-field > div { display: flex; gap: 4px; min-width: 0; }
+.editor-field > div > * { flex: 1; width: 100%; }
+.editor-options { border-top: 1px solid var(--opsorama-border); padding-top: 8px; }
+.editor-options summary { cursor: pointer; font-weight: 600; margin-bottom: 6px; }
+.editor-options textarea { width: 100%; font-family: "Cascadia Code", Consolas, monospace; font-size: 11px; }
+.editor-option { display: grid; gap: 4px; margin: 8px 0; }
+.editor-option label { display: flex; justify-content: space-between; gap: 6px; }
+.editor-option small { color: var(--opsorama-text); font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 55%; }
+.editor-option p { margin: 0; font-size: 10px; line-height: 1.5; color: var(--opsorama-text); }
+.editor-node-problems { margin: 0; padding-left: 16px; font-size: 11px; line-height: 1.5; color: var(--opsorama-critical, #c43650); }
+.editor-bottom { min-height: 0; overflow: auto; background: var(--opsorama-surface-raised); border-top: 1px solid var(--opsorama-border); font-size: 12px; }
+.editor-bottom > .editor-hint { padding: 10px 12px; }
+.editor-problems button { width: 100%; text-align: left; padding: 6px 12px; line-height: 1.5; color: var(--opsorama-text-strong); }
+.editor-problems button:hover:not(:disabled) { background: var(--opsorama-surface-soft); }
+.editor-problems li[data-severity="error"] strong { color: var(--opsorama-critical, #c43650); }
+.editor-problems code { font-size: 10px; color: var(--opsorama-text); }
+.editor-problems em { color: var(--opsorama-text); }
+.editor-history { padding: 6px 12px; columns: 3 220px; }
+.editor-history li { padding: 2px 0; }
+.editor-history li[data-origin="file"] { color: var(--opsorama-text); }
+.editor-redo { color: var(--opsorama-text); text-decoration: line-through; }
+.editor-json { margin: 0; padding: 10px 12px; font: 11px/1.6 "Cascadia Code", Consolas, monospace; white-space: pre; }
+@media (max-width: 960px) {
+  .editor-page { height: auto; min-height: 100dvh; overflow: visible; }
+  .editor-workspace { grid-template-rows: auto auto auto; }
+  .editor-body { grid-template-columns: 1fr; }
+  .editor-viewport { height: 60vh; order: -1; }
+  .editor-panel { max-height: 50vh; border-right: 0; border-left: 0; border-top: 1px solid var(--opsorama-border); }
+  .editor-bottom { max-height: 40vh; }
+}

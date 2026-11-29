@@ -186,6 +186,12 @@ importers:
       '@opsorama/core':
         specifier: workspace:*
         version: link:../core
+      '@opsorama/three':
+        specifier: workspace:*
+        version: link:../three
+      three:
+        specifier: ^0.187.0
+        version: 0.187.0
 
   packages/objects:
     dependencies:

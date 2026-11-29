@@ -1,6 +1,6 @@
 # Scene editor (proposal)
 
-Status: **proposal, phase 1 implemented**. The editor core (`@opsorama/editor`, [README](../packages/editor/README.md)) exists; the rest of this document is a proposal. It expands the "scene editor producing scene JSON" item of the [roadmap](ROADMAP.md#after-the-first-release) into a design for review. Names of packages, types and commands in the parts not yet implemented are proposed and may change.
+Status: **proposal, phase 1 and a first version of phase 2 implemented**. The editor core (`@opsorama/editor`, [README](../packages/editor/README.md)) and the editor page `/editor` exist (see [Phases](#phases)); the rest of this document is a proposal. It expands the "scene editor producing scene JSON" item of the [roadmap](ROADMAP.md#after-the-first-release) into a design for review. Names of packages, types and commands in the parts not yet implemented are proposed and may change.
 
 ## Summary
 
@@ -173,7 +173,7 @@ person ────────────────────────�
 ## Phases
 
 1. **Editor core (implemented):** `@opsorama/editor` with operations, transactions, history, selection, previews and problems; tests in `tests/editor-session.test.ts`.
-2. **Manual editor:** the editor app with catalog, viewport, gizmos, snapping, inspector, problems, import and export at `/editor`.
+2. **Manual editor (first version implemented):** the editor page at `/editor` (`apps/site/src/features/editor/`) with the catalog and primitives, an outliner, selection in the scene (Shift for several), dragging with grid snapping (`createEditorDragPlugin` in `@opsorama/editor/three`), rotation in 15° steps, nudging, duplicating and removing, an inspector (node fields, model options from the descriptor, node JSON), scene settings, problems, history, opening and saving scene JSON and autosave in the browser. Still to do: rotation and height gizmos, snapping to anchors and slots, array, align and distribute tools, grouping, reparenting by dragging in the outliner, catalog thumbnails, and a standalone bundle for the local bridge.
 3. **Local bridge:** `opsorama edit`, file sync and the `opsorama editor` commands; skill update (subscription mode).
 4. **AI with API key:** `@opsorama/editor/ai`, streaming ghost previews, review and cost display.
 5. **Embeddable editor:** React and Vue `<SceneEditor>` components with parity tests, for hosts that want editing inside their own application.

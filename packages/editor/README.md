@@ -45,3 +45,40 @@ session.dispose();
 - **References follow renames.** `rename` rewrites every `parentId` and `attachment.nodeId` that names the node, and the selection; `remove` also removes the nodes the removed node contains or carries.
 
 Asset options are checked only when the session has `validateAsset`; pass `assetValidator(registry)` from `@opsorama/three` to apply the catalog's rules.
+
+## Drawing and dragging
+
+`editorViewNodes(snapshot)` returns the nodes a viewport draws: the preview while there is one, without nodes that have scene errors (and the nodes they hold), with every node except grounds selectable. Feed it to a scene store that the renderer draws; never save it as the document.
+
+`@opsorama/editor/three` adds `createEditorDragPlugin`, a renderer plugin (it needs `three` and `@opsorama/three`) that drags draggable nodes over the ground with the primary button and snaps the node under the pointer to a grid. It changes nothing itself; commit its moves as transactions with one `group` per drag, so a drag is one undo step, and undo the group on `cancel` (Escape).
+
+```ts
+import { createSceneStore } from '@opsorama/core';
+import { createEditorSession, editorViewNodes } from '@opsorama/editor';
+import { createEditorDragPlugin } from '@opsorama/editor/three';
+import { createSceneRenderer } from '@opsorama/three';
+
+const session = createEditorSession({ definition: { schemaVersion: 1, nodes: [
+  { id: 'floor', kind: 'ground', size: [20, 12] },
+  { id: 'crate', kind: 'shape', shape: { type: 'box', size: [1, 1, 1] } },
+] } });
+const view = createSceneStore({ schemaVersion: 1, nodes: editorViewNodes(session.getSnapshot()) });
+session.subscribe(() => view.replace(editorViewNodes(session.getSnapshot())));
+session.select(['crate']);
+
+let drags = 0, group = '', applied = false;
+const renderer = createSceneRenderer(container, view, { assets: {}, plugins: [createEditorDragPlugin({
+  draggable: () => session.getSnapshot().selection,
+  node: id => session.getSnapshot().document.definition.nodes.find(node => node.id === id),
+  gridStep: () => 0.5,
+  onDrag: ({ phase, moves }) => {
+    if (phase === 'cancel') { if (applied) session.undo(); group = ''; applied = false; return; }
+    group ||= `drag-${++drags}`;
+    if (moves.length && session.apply({ label: 'Move', group, operations: moves.map(move => ({ op: 'update', id: move.id, set: { position: move.position } })) }).ok) applied = true;
+    if (phase === 'end') { group = ''; applied = false; }
+  },
+})] });
+renderer.dispose();
+```
+
+The website's scene editor (`/editor`, `apps/site/src/features/editor/`) composes these parts with the React adapter.
