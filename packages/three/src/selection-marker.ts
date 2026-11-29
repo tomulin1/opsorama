@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { MaterialOverrides, VisualState } from '@opsorama/core';
+import { disposeObject } from './assets';
 
 /** Why a node is marked: `selected` is the store selection, `hovered` the node under the pointer. */
 export type SelectionEmphasis = 'selected' | 'hovered';
@@ -68,6 +69,36 @@ export function showCornerMarker(marker: CornerMarker, emphasis: SelectionEmphas
   marker.pad.material.color.set(color); marker.pad.visible = emphasis === 'selected';
 }
 
+/** Change of a group's content bounds, in model units, below which its brackets stay as they are. */
+export const CORNER_REFIT_TOLERANCE = .01;
+
+/** Whether two boxes are both empty, or differ by at most `tolerance` in every corner coordinate. */
+export function boundsWithin(a: THREE.Box3, b: THREE.Box3, tolerance: number): boolean {
+  if (a.isEmpty() || b.isEmpty()) return a.isEmpty() === b.isEmpty();
+  const close = (axis: 'x' | 'y' | 'z') =>
+    Math.abs(a.min[axis] - b.min[axis]) <= tolerance && Math.abs(a.max[axis] - b.max[axis]) <= tolerance;
+  return close('x') && close('y') && close('z');
+}
+
+/**
+ * Brackets for a group whose contents may have moved: `marker` itself while `bounds` stay within
+ * `CORNER_REFIT_TOLERANCE` of the bounds it was `fitted` to; otherwise new brackets for `bounds` at height `level`.
+ * They take over the parent, emphasis, colors and running selection animation of `marker`, which is removed and
+ * disposed, so a refit never restarts the animation. Without a marker the new brackets are hidden.
+ */
+export function refitCornerMarker(marker: CornerMarker | null, fitted: THREE.Box3 | null, bounds: THREE.Box3, level: number): CornerMarker {
+  if (marker && fitted && boundsWithin(fitted, bounds, CORNER_REFIT_TOLERANCE)) return marker;
+  const next = createCornerMarker(bounds, level);
+  if (!marker) return next;
+  marker.object.parent?.add(next.object);
+  next.emphasis = marker.emphasis; next.settle = marker.settle;
+  next.object.scale.copy(marker.object.scale); next.object.visible = marker.object.visible;
+  next.brackets.color.copy(marker.brackets.color); next.brackets.opacity = marker.brackets.opacity;
+  next.pad.material.color.copy(marker.pad.material.color); next.pad.visible = marker.pad.visible;
+  marker.object.removeFromParent(); disposeObject(marker.object);
+  return next;
+}
+
 /** Advance the selection animation by `delta` seconds; `Infinity` finishes it for motion-off, paused and reduced motion. */
 export function advanceCornerMarker(marker: CornerMarker, delta: number): void {
   if (!marker.settle) return;
@@ -87,7 +118,7 @@ const GLOW_PULSE_RATE = 3;
 const WHITE = new THREE.Color('#ffffff');
 
 interface GlowShell { mesh: THREE.Mesh; source: THREE.Mesh; }
-interface GlowSlot { object: THREE.Object3D | null; shells: GlowShell[]; material: THREE.MeshBasicMaterial; }
+interface GlowSlot { object: THREE.Object3D | null; descendants: boolean; shells: GlowShell[]; material: THREE.MeshBasicMaterial; }
 
 /**
  * Tints one selected and one hovered node with a colored shell over each opaque mesh.
@@ -96,18 +127,23 @@ interface GlowSlot { object: THREE.Object3D | null; shells: GlowShell[]; materia
  * copies the source world matrices each frame. A rebuilt model is a new object: call `show` again.
  */
 export interface GlowHighlight {
-  /** Mark `object` for this emphasis, or clear it with null. Unchanged objects keep their shells. */
-  show(emphasis: SelectionEmphasis, object: THREE.Object3D | null, color: string): void;
+  /**
+   * Mark `object` for this emphasis, or clear it with null. Unchanged objects keep their shells. With `descendants`, the
+   * shells also cover the meshes of other scene nodes under `object` (a group node and its contents) and are rebuilt on
+   * every call, because those nodes may have been rebuilt.
+   */
+  show(emphasis: SelectionEmphasis, object: THREE.Object3D | null, color: string, options?: { descendants?: boolean }): void;
   /** Call after world matrices and instancing are current, before rendering. `time` is in seconds; `pulsing` false holds the static tint. */
   update(time: number, pulsing: boolean): void;
   dispose(): void;
 }
 
-/** Meshes of `object` a shell can cover: opaque, not hardware-instanced, and not owned by a child scene node. */
-function glowSources(object: THREE.Object3D): THREE.Mesh[] {
+/** Meshes of `object` a shell can cover: opaque, not hardware-instanced, and not owned by a child scene node unless `descendants`. */
+function glowSources(object: THREE.Object3D, descendants = false): THREE.Mesh[] {
   const owner = object.userData.nodeId, sources: THREE.Mesh[] = [];
   const visit = (current: THREE.Object3D) => {
-    if (current !== object && current.userData.nodeId !== undefined && current.userData.nodeId !== owner) return;
+    if (!descendants && current !== object && current.userData.nodeId !== undefined && current.userData.nodeId !== owner) return;
+    if (current.name === 'selection-corners') return;
     const mesh = current as THREE.Mesh;
     if (mesh.isMesh && !(current instanceof THREE.InstancedMesh) && !(Array.isArray(mesh.material) ? mesh.material : [mesh.material]).some(material => material.transparent)) sources.push(mesh);
     current.children.forEach(visit);
@@ -122,7 +158,7 @@ function glowSources(object: THREE.Object3D): THREE.Mesh[] {
  */
 export function createGlowHighlight(container: THREE.Object3D, isDrawn: (mesh: THREE.Mesh) => boolean): GlowHighlight {
   const root = new THREE.Group(); root.name = 'selection-glow'; root.matrixAutoUpdate = false; container.add(root);
-  const slot = (): GlowSlot => ({ object: null, shells: [], material: new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, toneMapped: false }) });
+  const slot = (): GlowSlot => ({ object: null, descendants: false, shells: [], material: new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, toneMapped: false }) });
   const slots: Record<SelectionEmphasis, GlowSlot> = { selected: slot(), hovered: slot() };
   const shown = (mesh: THREE.Mesh, object: THREE.Object3D) => {
     if (!isDrawn(mesh)) return false;
@@ -130,12 +166,12 @@ export function createGlowHighlight(container: THREE.Object3D, isDrawn: (mesh: T
     return true;
   };
   return {
-    show(emphasis, object, color) {
-      const current = slots[emphasis]; current.material.color.set(color).lerp(WHITE, GLOW_LIGHTEN);
-      if (current.object === object) return;
+    show(emphasis, object, color, options = {}) {
+      const current = slots[emphasis], descendants = options.descendants === true; current.material.color.set(color).lerp(WHITE, GLOW_LIGHTEN);
+      if (current.object === object && !descendants && !current.descendants) return;
       root.remove(...current.shells.map(shell => shell.mesh));
-      current.object = object;
-      current.shells = object ? glowSources(object).map(source => {
+      current.object = object; current.descendants = descendants;
+      current.shells = object ? glowSources(object, descendants).map(source => {
         const mesh = new THREE.Mesh(source.geometry, current.material);
         mesh.matrixAutoUpdate = false; mesh.renderOrder = 5; mesh.frustumCulled = false; mesh.raycast = () => {};
         root.add(mesh); return { mesh, source };

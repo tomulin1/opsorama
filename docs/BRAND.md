@@ -8,7 +8,8 @@ Adopted October 28, 2026. The symbol is **Flow** and the palette is **Cornflower
 - **Pronunciation:** **ops-oh-RAH-ma**, with the stress on “RAH”.
 - **Origin:** operations + panorama: a clear view of everything happening across a business.
 - **Tagline:** A clear view of your operations.
-- **Description:** A framework-agnostic toolkit for animated 3D operational dashboards across commerce, logistics, HR and other domains. React, native Vue and plain JavaScript share the same scene model and renderer.
+- **Tagline use:** the tagline describes the flagship use, operational dashboards. Where the broader toolkit is meant, use the description.
+- **Description:** A framework-agnostic toolkit for declarative 3D scenes in web applications, with animated operational dashboards across commerce, logistics, HR and other domains as the flagship use. React, native Vue and plain JavaScript share the same scene model and renderer.
 - **Voice:** clear, practical and calm. Explain operational meaning with concrete language. Label mock data, proposed capabilities and measured results honestly.
 
 ## Visual identity
@@ -57,7 +58,7 @@ Use the existing system sans-serif stack (`Inter`, `Segoe UI`, Arial, sans-serif
 
 ## Repository identifiers and publication
 
-The root application is `opsorama-workspace`. The private local packages are `@opsorama/core`, `@opsorama/three`, `@opsorama/objects`, `@opsorama/react`, `@opsorama/vue` and `@opsorama/ui`. Imports, exports, documentation snippets and workspace dependency declarations use these names together.
+The root application is `opsorama-workspace`. The private local packages are `@opsorama/core`, `@opsorama/three`, `@opsorama/objects`, `@opsorama/react`, `@opsorama/vue`, `@opsorama/ui` and `@opsorama/cli`. Imports, exports, documentation snippets and workspace dependency declarations use these names together.
 
 The owner is **Tomas Jirsa**; use this spelling without diacritics in attribution. The public contact is [contact@opsorama.dev](mailto:contact@opsorama.dev), and the owner-confirmed project domain is **opsorama.dev**. The canonical repository is [tomulin1/opsorama on GitHub](https://github.com/tomulin1/opsorama). The website header links to the repository; its documentation, examples, home and brand footers include repository and contact links. Shared website values live in `apps/site/src/features/brand/project.ts`.
 

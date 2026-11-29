@@ -1,4 +1,4 @@
-import { validateOperatingProperties } from '@opsorama/core';
+import { validateOperatingProperties } from './operating';
 import * as THREE from 'three';
 import { resolveObjectColor } from './object-palette';
 import { resolveCountRepresentation, type AssetNode, type MaterialPalette } from '@opsorama/core';
@@ -87,7 +87,8 @@ export function createDiningTable(node: AssetNode, context?: MaterialContext): T
   return table;
 }
 
-export const BOOTH = Object.freeze({ seats: [[-.32, .7, Math.PI], [.32, .7, Math.PI], [-.32, -.7, 0], [.32, -.7, 0]] as const });
+/** Seats as `[x, z, facing]`; each place setting sits at the seat's x and `settingZ` toward its bench. */
+export const BOOTH = Object.freeze({ seats: [[-.32, .7, Math.PI], [.32, .7, Math.PI], [-.32, -.7, 0], [.32, -.7, 0]] as const, settingZ: .2 });
 /**
  * Upholstered booth: two high-backed benches facing across a 1.2 × 0.7 m table. `count` lays 0–4 place settings in seat
  * order (+z left/right, then −z). Service status belongs to the host composition. Color changes the upholstery.
@@ -109,7 +110,7 @@ export function createBoothSeating(node: AssetNode, context?: MaterialContext): 
   for (const x of [-.42, .42]) { cylinder(booth, .04, TABLE - .06, (TABLE - .06) / 2 + .02, p.structure, 'table-pedestal', { segments: 12, ...metal }).position.x = x; block(booth, [.08, .03, .5], [x, .015, 0], p.structure, 'table-foot', metal); }
   BOOTH.seats.forEach(([x, z, facing], i) => {
     seatAnchor(booth, i, [x, SEAT, z], facing);
-    if (i < count) placeSetting(booth, i, [x, TABLE, Math.sign(z) * .2], z > 0 ? 0 : Math.PI, p);
+    if (i < count) placeSetting(booth, i, [x, TABLE, Math.sign(z) * BOOTH.settingZ], z > 0 ? 0 : Math.PI, p);
   });
   centerpiece(booth, TABLE, p);
   anchor(booth, 'top', [0, TABLE, 0]);
@@ -214,7 +215,7 @@ export function createEspressoMachine(node: AssetNode, context?: MaterialContext
   cylinder(machine, .07, .07, .34, '#5b3a26', 'espresso-beans', { segments: 16, bottomRadius: .045, roughness: .9 }).position.set(-.42, .34, .02);
   block(machine, [.12, .03, .1], [-.42, .08, .16], p.trim, 'espresso-grinder-fork', metal);
   const steam: THREE.Mesh[] = [];
-  if (node.heatEnabled !== false) for (let i = 0; i < 3; i++) steam.push(part(unit, new THREE.SphereGeometry(.035, 12, 8), '#ffffff', 'espresso-steam', { opacity: .3, roughness: 1 }));
+  if (node.options?.heatEnabled !== false) for (let i = 0; i < 3; i++) steam.push(part(unit, new THREE.SphereGeometry(.035, 12, 8), '#ffffff', 'espresso-steam', { opacity: .3, roughness: 1 }));
   const puff = (time: number) => steam.forEach((mesh, i) => {
     const phase = (time * .7 + i / 3) % 1; mesh.position.set(.33 + Math.sin(phase * 5 + i) * .015, .2 + phase * .28, .3); mesh.scale.setScalar(.5 + phase * .9);
     (mesh.material as THREE.MeshStandardMaterial).opacity = .32 * (1 - phase);
@@ -234,7 +235,7 @@ function archShape(width: number, height: number): THREE.Shape {
  */
 export function createPizzaOven(node: AssetNode, context?: MaterialContext): THREE.Object3D {
   validateOperatingProperties(node);
-  const p = kitPalette(node, context), dome = resolveObjectColor(node, context, 'surface', '#c8714f'), burning = node.heatEnabled !== false, oven = new THREE.Group(); oven.name = 'pizza-oven';
+  const p = kitPalette(node, context), dome = resolveObjectColor(node, context, 'surface', '#c8714f'), burning = node.options?.heatEnabled !== false, oven = new THREE.Group(); oven.name = 'pizza-oven';
   block(oven, [1.6, .9, 1.5], [0, .45, 0], BRICK, 'oven-plinth', { bevel: .02, roughness: .9 });
   const mortar: number[] = [];
   for (let row = 1; row < 9; row++) { const y = row * .1; if (y > .52) mortar.push(-.8, y, .752, .8, y, .752); else mortar.push(-.8, y, .752, -.55, y, .752, .55, y, .752, .8, y, .752); for (let x = -.8 + (row % 2 ? .1 : .2); x < .8; x += .2) if (y > .55 || Math.abs(x) > .55) mortar.push(x, y, .752, x, y + .1, .752); }
@@ -328,12 +329,12 @@ export function createHeatedPass(node: AssetNode, context?: MaterialContext): TH
   block(pass, [length + .04, .04, .64], [0, top - .02, 0], p.trim, 'pass-top', { bevel: .006, ...metal });
   for (const x of [-length / 2 + .03, length / 2 - .03]) block(pass, [.05, .74, .05], [x, top + .37, -.22], p.trim, 'pass-post', metal);
   block(pass, [length + .04, .03, .36], [0, top + .75, -.1], p.trim, 'pass-gantry', metal);
-  const heat = node.heatEnabled === false ? { color: p.screen, options: {} } : { color: '#ffb072', options: { emissive: '#ff9a52' } };
+  const heat = node.options?.heatEnabled === false ? { color: p.screen, options: {} } : { color: '#ffb072', options: { emissive: '#ff9a52' } };
   for (const x of [-.6, 0, .6]) {
     block(pass, [.5, .08, .22], [x, top + .69, -.05], hood, 'pass-lamp-hood', { bevel: .025, roughness: .45 });
     block(pass, [.44, .015, .14], [x, top + .645, -.05], heat.color, 'pass-heat-lamp', { roughness: .4, ...heat.options });
   }
-  if (node.heatEnabled !== false) block(pass, [length - .1, .004, .5], [0, top + .003, .02], '#ffb072', 'pass-heat-glow', { emissive: '#ff9a52', opacity: .18 });
+  if (node.options?.heatEnabled !== false) block(pass, [length - .1, .004, .5], [0, top + .003, .02], '#ffb072', 'pass-heat-glow', { emissive: '#ff9a52', opacity: .18 });
   block(pass, [length - .1, .025, .03], [0, top + .45, -.27], p.structure, 'pass-ticket-rail', metal);
   for (let i = 0; i < count; i++) {
     const dish = new THREE.Group(); dish.name = `count-part-${i}`; dish.position.set(slots[i], top, .05); pass.add(dish);
@@ -463,6 +464,37 @@ export function createDishMachine(node: AssetNode, context?: MaterialContext): T
 }
 
 /** Market umbrella with a weighted base, open octagonal canopy with valance or furled closed. Static. Color changes the canopy. */
+export type ServingPlatesVariant = 'full' | 'empty';
+/** Two plates side by side, sized to a person's `carry` anchor: centres at x ±0.14 m, 0.26 m across. One plate sits at the centre. */
+export const SERVING_PLATES = Object.freeze({ offsets: [-.14, .14] as const, radius: .13 });
+/**
+ * One or two dinner plates (`count`, default two): `full` plates carry a plated dish and garnish, `empty` plates carry
+ * leftovers and crossed cutlery after clearing. Two plates fit a person's `carry` anchor with the `holding` pose; one
+ * plate fits a place setting on a table. Plates and food tones are fixed; they never identify a dish or an order. The
+ * rim and cutlery use trim.
+ */
+export function createServingPlates(node: AssetNode, context?: MaterialContext): THREE.Object3D {
+  const variant = variantOf(node, ['full', 'empty'] as const, 'serving plates'), p = kitPalette(node, context), { offsets, radius } = SERVING_PLATES;
+  const { count } = resolveCountRepresentation(node, assetCountDefinitions['serving-plates']);
+  const plates = new THREE.Group(); plates.name = `serving-plates-${variant}`;
+  (count === 1 ? [0] : offsets).forEach((x, i) => {
+    const plate = new THREE.Group(); plate.name = `count-part-${i}`; plate.position.x = x; plates.add(plate);
+    cylinder(plate, radius + .006, .006, .003, p.trim, 'plates-rim', { segments: 28, ...metal });
+    cylinder(plate, radius, .014, .009, PLATE, 'plates-plate', { segments: 28, roughness: .25 });
+    cylinder(plate, radius * .66, .004, .016, '#eef1f4', 'plates-well', { segments: 24, roughness: .25 });
+    if (variant === 'full') {
+      const food = part(plate, new THREE.SphereGeometry(.075, 16, 8), FOOD[i * 2 % FOOD.length], 'plates-food', { roughness: .8 }); food.scale.set(1, .45, 1); food.position.y = .036;
+      part(plate, new THREE.SphereGeometry(.024, 8, 6), i ? '#5e9c58' : '#d65b45', 'plates-garnish', { roughness: .7 }).position.set(.03, .07, .02);
+    } else {
+      for (const [sx, sz] of [[-.04, .03], [.035, -.02], [.01, .05]] as const) part(plate, new THREE.SphereGeometry(.014, 6, 4), FOOD[(i + 1) % FOOD.length], 'plates-scrap', { roughness: .8 }).position.set(sx, .02, sz);
+      const fork = block(plate, [.012, .005, .17], [-.015, .021, 0], p.trim, 'plates-cutlery', metal); fork.rotation.y = .5;
+      const knife = block(plate, [.014, .005, .18], [.015, .021, 0], p.trim, 'plates-cutlery', metal); knife.rotation.y = .62;
+    }
+  });
+  anchor(plates, 'top', [0, .06, 0]);
+  return plates;
+}
+
 export function createPatioUmbrella(node: AssetNode, context?: MaterialContext): THREE.Object3D {
   const variant = variantOf(node, ['open', 'closed'] as const, 'patio umbrella'), p = kitPalette(node, context), canvas = resolveObjectColor(node, context, 'accent', '#d9644a');
   const umbrella = new THREE.Group(); umbrella.name = `patio-umbrella-${variant}`;

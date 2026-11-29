@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { createHandlingState, handlingFits, validateAssetHandling, validateHandlingProfile, type AssetHandling, type HandlingProfile, type ReceptaclePlacement } from '@opsorama/core';
 import { disposeObject } from '@opsorama/three';
 import { assetHandling, catalogAssets, checkAssetHandling, datacenterProfile, handlingProfiles, laboratoryProfile, logisticsProfile, retailProfile } from '@opsorama/objects';
 import { catalogObjects } from '../apps/site/src/features/docs/objects';
+import { createHandlingState, handlingFits, validateAssetHandling, validateHandlingProfile, type AssetHandling, type HandlingProfile, type ReceptaclePlacement } from '@opsorama/objects/handling';
 
 const state = (instances: readonly { id: string; asset: string; variant?: string }[]) => createHandlingState({ handling: assetHandling, profiles: handlingProfiles, instances });
 const cabinet = { container: 'cabinet', receptacle: 'rail' };
@@ -67,7 +67,7 @@ describe('domain profiles and rails (H4)', () => {
   it('a bulk receptacle takes contents lines, not units', () => {
     const handling = state([{ id: 'cart', asset: 'shopping-cart' }, { id: 'flask', asset: 'lab-flask' }]);
     expect(handling.check('flask', { container: 'cart', receptacle: 'contents' }).violations[0]).toMatchObject({ code: 'unknown-target' });
-    expect(handling.check('flask', { container: 'cart', receptacle: 'contents' }).violations[0].message).toContain('ContainerContents');
+    expect(handling.check('flask', { container: 'cart', receptacle: 'contents' }).violations[0].message).toContain('options.contents');
     expect(handling.targets('flask')).toEqual([]);
     expect(handling.refusals('flask')).toEqual([]);
     expect(handlingFits(assetHandling, handlingProfiles).some(fit => fit.receptacle === 'contents')).toBe(false);

@@ -5,6 +5,7 @@ import {
   areaStatus, boardNotes, currentBooking, currentTicket, employee, hotDeskUser, inOffice, nextBooking, peopleAt, podOccupant, presence, project, projectColor, stateOf,
   type AreaId, type Employee, type FocusPodId, type OfficeScenario, type OfficeSnapshot, type RoomId, type TeamId, type Ticket,
 } from './model';
+import { closeWallJoints } from '../example-walls';
 
 const p = (x: number, z: number, y = 0): Vec3 => [x, y, z];
 const yaw = (value: number): Vec3 => [0, value, 0];
@@ -56,7 +57,7 @@ const floor = (id: string, rect: readonly [number, number, number, number], vari
   fixture(id, 'floor', p((rect[0] + rect[1]) / 2, (rect[2] + rect[3]) / 2), { variant, footprint: [rect[1] - rect[0], rect[3] - rect[2]], ...(color ? { color } : {}) });
 
 /** Ground, floors, walls and decoration that do not depend on the snapshot. */
-export const officeBase: readonly SceneNode[] = [
+export const officeBase: readonly SceneNode[] = closeWallJoints([
   { id: 'ground', kind: 'ground', size: [44, 26], position: [0, 0, -1.5], color: '#d9e1d6' },
   // Floor finishes name the spaces: carpet per team neighbourhood, wood in the aisle and reception, tiles in the kitchen.
   ...TEAMS.map(value => floor(`floor:${value.id}`, AREAS.find(item => item.id === value.id)!.rect, 'carpet', value.floor)),
@@ -67,7 +68,8 @@ export const officeBase: readonly SceneNode[] = [
   floor('floor:kitchen', [0, 9, -11, -5], 'tiles'),
   floor('floor:reception', [9, 18, -11, -5], 'wood'),
   // Back and side walls frame the cutaway; the camera side stays open.
-  ...[-16, -12, -8, -4, 0, 4, 8, 12, 16].map((x, i) => wall(`wall-back-${i}`, x, -11.1, x === 4 ? 'solid' : 'window')),
+  // Behind reception (x 12 and 16) the back wall is solid for the neon sign.
+  ...[-16, -12, -8, -4, 0, 4, 8, 12, 16].map((x, i) => wall(`wall-back-${i}`, x, -11.1, x === 4 || x === 12 || x === 16 ? 'solid' : 'window')),
   ...[-9, -5, -1, 3].map((z, i) => wall(`wall-west-${i}`, -18.1, z, 'window', { rotation: yaw(HALF) })),
   wall('wall-west-4', -18.1, 6, 'solid', { rotation: yaw(HALF), scale: [.5, 1, 1] }),
   wall('wall-east-0', 18.1, -9, 'door', { rotation: yaw(HALF) }),
@@ -80,10 +82,13 @@ export const officeBase: readonly SceneNode[] = [
   partition('partition-x5-0', -5, -9, 4, 'z'), partition('partition-x5-1', -5, -6, 2, 'z'),
   // Kitchen and reception.
   fixture('kitchen:waste', 'waste-bin', p(.6, -10.4), { variant: 'recycling', scale: [.8, .8, .8] }),
-  fixture('reception:welcome', 'information-board', p(10.6, -10.5), { surfaceLabel: { kind: 'text', layout: 'multiline', text: 'WELCOME TO\nFERNHILL\nSTUDIO\n\nCheck in at\nthe tablet', color: '#eef4f8' } }),
+  fixture('reception:welcome', 'information-board', p(10.6, -10.5), { options: { surfaceLabel: { kind: 'text', layout: 'multiline', text: 'WELCOME TO\nFERNHILL\nSTUDIO\n\nCheck in at\nthe tablet', color: '#eef4f8' } } }),
+  // The neon Opsorama sign on the reception wall, an unlit image so it glows in every light (scripts/render-neon-logo.mjs);
+  // the camera sees the wall at a slant, so anisotropic filtering keeps it sharp.
+  { id: 'reception:sign', kind: 'image', src: '/brand/opsorama-neon.webp', size: [3.6, .96], position: [14, 1.3, -11], anisotropy: 8, selectable: false },
   benchNode,
   ...([[-17.3, -10.3], [.5, -5.6], [8.5, -10.3], [17.3, -6], [-17.3, 6.3], [-10, 6.3], [-2, 6.3], [6, 6.3], [14, 6.3], [17.3, 6.3]] as const).map(([x, z], i) => fixture(`plant-${i}`, 'potted-plant', p(x, z))),
-];
+]);
 
 /* ── Movement graph ─────────────────────────────────────────────────────── */
 
@@ -146,7 +151,7 @@ export function officeNodes(snapshot: OfficeSnapshot): SceneNode[] {
   }
   for (const value of TEAMS) {
     const x = TEAM_X[value.id], notes = boardNotes(snapshot, value.id), status = areaStatus(snapshot, value.id);
-    nodes.push(selectable(`board:${value.id}`, value.id, 'whiteboard', p(x - 2.6, BOARD_Z), `${value.label} board · ${notes} active`, { count: notes, state: status.tone === 'critical' || status.tone === 'warning' ? 'warning' : undefined, surfaceLabel: { kind: 'text', text: `${value.label.toUpperCase()} · SPRINT BOARD`, color: '#2a3646' } }));
+    nodes.push(selectable(`board:${value.id}`, value.id, 'whiteboard', p(x - 2.6, BOARD_Z), `${value.label} board · ${notes} active`, { count: notes, state: status.tone === 'critical' || status.tone === 'warning' ? 'warning' : undefined, options: { surfaceLabel: { kind: 'text', text: `${value.label.toUpperCase()} · SPRINT BOARD`, color: '#2a3646' } } }));
     // A stand-up gathers in front of the board, facing it.
     const huddle = peopleAt(snapshot, 'huddle').filter(person => person.team === value.id);
     huddle.forEach((person, i) => nodes.push(personNode(snapshot, person, p(x - 2.6 + (i - (huddle.length - 1) / 2) * .78, HUDDLE_Z + Math.abs(i - (huddle.length - 1) / 2) * -.18), BACK, 'idle')));
@@ -161,7 +166,7 @@ export function officeNodes(snapshot: OfficeSnapshot): SceneNode[] {
     visitors.slice(0, Math.max(0, slots.length - inRoom.length)).forEach((visitor, i) => nodes.push(visitorNode(`visitor:${id}:${i}`, visitor.name, visitor.company, slots[inRoom.length + i])));
     nodes.push(selectable(`roomboard:${id}`, id, 'information-board', p(TABLE_X[id] + (id === 'M1' ? 2.6 : 2.2), -5.6), `${name} booking screen`, {
       rotation: yaw(-.35), scale: [.8, .8, .8],
-      surfaceLabel: { kind: 'text', layout: 'multiline', text: booking ? `${name.toUpperCase()}\nIN USE\n\n${booking.title}\n${booking.from}–${booking.to}` : `${name.toUpperCase()}\nFREE\n\nNext:\n${nextLabel(snapshot, id)}`, color: booking ? '#ffd9a8' : '#bff3df', background: '#14283c' },
+      options: { surfaceLabel: { kind: 'text', layout: 'multiline', text: booking ? `${name.toUpperCase()}\nIN USE\n\n${booking.title}\n${booking.from}–${booking.to}` : `${name.toUpperCase()}\nFREE\n\nNext:\n${nextLabel(snapshot, id)}`, color: booking ? '#ffd9a8' : '#bff3df', background: '#14283c' } },
     }));
   }
 

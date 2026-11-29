@@ -1,23 +1,26 @@
 {
   "name": "@opsorama/core",
   "version": "0.0.1",
-  "description": "Opsorama core: framework-free scene model, validated settings, selection, subscriptions, movement and handling rules. No browser or graphics dependencies.",
+  "description": "Opsorama core: framework-free scene model, validated settings, selection, subscriptions, containment, movement and agent behaviors. No browser or graphics dependencies.",
   "license": "MIT",
   "private": true,
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./scene-definition.schema.json": "./schema/scene-definition.schema.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "schema"
   ],
   "publishConfig": {
     "exports": {
       ".": {
         "types": "./dist/index.d.ts",
         "import": "./dist/index.js"
-      }
+      },
+      "./scene-definition.schema.json": "./schema/scene-definition.schema.json"
     }
   },
   "author": {

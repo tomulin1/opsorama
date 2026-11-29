@@ -1,6 +1,7 @@
-import { createHandlingState, createMoveMode, createSceneStore, type AssetNode, type HandlingMove, type HandlingState, type MoveMode, type MoveRequest, type ResolvedTarget, type SceneDefinition, type SceneStore } from '@opsorama/core';
-import { bindMoveMode, type SceneRenderer } from '@opsorama/three';
+import { createSceneStore, type AssetNode, type SceneDefinition, type SceneStore } from '@opsorama/core';
+import type { SceneRenderer } from '@opsorama/three';
 import { assetHandling, handlingProfiles } from '@opsorama/objects';
+import { createHandlingState, createMoveMode, type HandlingMove, type HandlingState, type MoveMode, type MoveRequest, type ResolvedTarget, bindMoveMode } from '@opsorama/objects/handling';
 
 /** Move mode fixture: objects are illustrative and no stock or order records are inferred. */
 const unit = (id: string, asset: string, label: string): AssetNode => ({ id, kind: 'asset', asset, label, labelMode: 'active', selectable: true });
@@ -87,7 +88,14 @@ export function createMoveModeSession(): MoveModeSession {
     store, handling, mode,
     getLog: () => log,
     subscribeLog(listener) { logListeners.add(listener); return () => { logListeners.delete(listener); }; },
-    connect(renderer) { disconnect?.(); disconnect = bindMoveMode(renderer, mode); },
+    connect(renderer) {
+      disconnect?.();
+      // Units that can move are tinted until one is chosen; then a ghost of it stands at each place it fits.
+      const unbind = bindMoveMode(renderer, mode), tint = () => renderer.setHighlights(mode.getSnapshot().unit === null ? moveModeUnits.map(entry => ({ node: entry.id })) : null);
+      tint();
+      const stopTint = mode.subscribe(tint);
+      disconnect = () => { stopTint(); unbind(); renderer.setHighlights(null); };
+    },
     dispose() { disconnect?.(); stopSelection(); mode.dispose(); store.dispose(); },
   };
 }

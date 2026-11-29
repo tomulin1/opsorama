@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { fitOrientation, handlingFits, validateAssetHandling, validateHandlingProfile, type AssetHandling, type HandlingProfile, type Receptacle } from '@opsorama/core';
 import { assetHandling, catalogAssets, checkAssetHandling, handlingProfiles, logisticsProfile } from '@opsorama/objects';
 import { catalogObjects } from '../apps/site/src/features/docs/objects';
 import { compatibleAssets, handlingAssets, handlingFacts, handlingTag } from '../apps/site/src/features/docs/object-handling';
 import { docs, docsNavigation } from '../apps/site/src/features/docs/content';
+import { fitOrientation, handlingFits, validateAssetHandling, validateHandlingProfile, type AssetHandling, type HandlingProfile, type Receptacle } from '@opsorama/objects/handling';
 
 const failures = (asset: string, handling: AssetHandling) => checkAssetHandling(asset, handling, catalogAssets[asset]).checks.filter(check => !check.ok).map(check => check.name);
 const shelfLevel = (level: number) => assetHandling.shelf.receptacles.find(receptacle => receptacle.name === `level-${level}`)!;
@@ -99,7 +99,7 @@ describe('handling declarations (H0)', () => {
     expect(pallet.receptacles[0].patterns.map(pattern => pattern.units)).toEqual([6, 4]);
     expect(handlingFacts('tree-pine')).toBeNull();
     const article = docs.find(doc => doc.slug === 'handling')!;
-    expect(article.sections.map(section => section.id)).toEqual(['scope', 'families', 'profile', 'patterns', 'declarations', 'check', 'fits', 'state', 'violations', 'targets', 'sync', 'move-mode', 'limits']);
+    expect(article.sections.map(section => section.id)).toEqual(['scope', 'families', 'profile', 'patterns', 'declarations', 'check', 'fits', 'state', 'violations', 'targets', 'sync', 'move-mode', 'pick-and-move', 'limits']);
     expect(docsNavigation.flatMap(group => group.items).some(item => item.slug === 'handling')).toBe(true);
   });
 });

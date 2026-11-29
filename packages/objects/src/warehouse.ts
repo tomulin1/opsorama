@@ -8,7 +8,7 @@ import { anchor, block, cylinder, gridWires, merged, part, wires } from './parts
 import { kitPalette, variantOf } from './kit';
 import { createVehicleOperator } from './worker';
 import { driveForks } from './forks';
-import { PALLET, palletBoards } from './parcels';
+import { CASE, PALLET, casePart, palletBoards } from './parcels';
 
 export type StretchWrapperVariant = 'wrapping' | 'empty';
 export type SafetyBarrierVariant = 'rail' | 'bollard';
@@ -22,11 +22,14 @@ function pallet(group: THREE.Object3D, [x, y, z]: readonly [number, number, numb
   for (const dz of [-1, 1]) boards.push(new THREE.BoxGeometry(width, .02, depth * .14).translate(x, y + .01, z + dz * depth * .43));
   return merged(group, boards, tone, name, { roughness: .9 });
 }
-/** Stretch-wrapped carton load on its pallet; the film is a faint glossy shell. */
+/**
+ * Stretch-wrapped carton load on its pallet. The film is a glossy shell in the tone a 28 % film overlay gave on the cartons,
+ * drawn opaque so loads merge and instance instead of sorting as transparent parts.
+ */
 function wrappedLoad(group: THREE.Object3D, base: readonly [number, number, number], width: number, depth: number, height: number, carton = CARTON) {
   pallet(group, base, width, depth);
   block(group, [width - .06, height, depth - .06], [base[0], base[1] + .13 + height / 2, base[2]], carton, 'load-cartons', { bevel: .02, roughness: .85 });
-  block(group, [width - .02, height * .9, depth - .02], [base[0], base[1] + .13 + height * .47, base[2]], FILM, 'load-film', { opacity: .28, roughness: .1 });
+  block(group, [width - .02, height * .9, depth - .02], [base[0], base[1] + .13 + height * .47, base[2]], `#${new THREE.Color(carton).lerp(new THREE.Color(FILM), .28).getHexString()}`, 'load-film', { roughness: .1 });
 }
 
 export const PALLET_RACK = Object.freeze({ levels: [0, 1.56, 3.06] as const, positions: [-.65, .65] as const, width: 2.75, depth: 1.1, height: 4.5 });
@@ -122,15 +125,19 @@ export function createStretchWrapper(node: AssetNode, context?: MaterialContext)
   return wrapper;
 }
 
-export const FLOW_RACK = Object.freeze({ lanes: 4, levels: 3, width: 2, depth: 1.2, slope: .2 });
+/** 1.25 m deep, so a lane holds four warehouse cartons (`CASE`) end to end between its beams. */
+export const FLOW_RACK = Object.freeze({ lanes: 4, levels: 3, width: 2, depth: 1.25, slope: .2, cartons: 4 });
 /**
  * Carton flow rack for picking: three inclined roller levels, four lanes each, picked at +z and replenished at −z.
- * `count` fills 0–12 lanes with two cartons each, bottom level first; every lane has a pick-to-light module whose LED is lit
- * while the lane is filled. The header is a surface-label area. Color changes the frame.
+ * `count` fills 0–12 lanes with four warehouse cartons each (the carton of a pallet), bottom level first; every lane has a
+ * pick-to-light module whose LED is lit while the lane is filled. The header is a surface-label area. Color changes the frame;
+ * the cartons take the surface role (`materials.surface`, then the scene palette), tan by default.
  */
 export function createCartonFlowRack(node: AssetNode, context?: MaterialContext): THREE.Object3D {
-  const p = kitPalette(node, context), frame = node.materials?.accent ?? node.color ?? p.accent, { lanes, levels, width, depth, slope } = FLOW_RACK, angle = Math.atan2(slope, depth);
+  const p = kitPalette(node, context), frame = node.materials?.accent ?? node.color ?? p.accent, { lanes, levels, width, depth, slope, cartons } = FLOW_RACK, angle = Math.atan2(slope, depth);
   const { count } = resolveCountRepresentation(node, assetCountDefinitions['carton-flow-rack']);
+  // `color` keeps meaning the frame, so the cartons read only materials.surface and the scene palette.
+  const cartonTone = node.materials?.surface ?? context?.palette?.surface ?? CASE.color;
   const rack = new THREE.Group(); rack.name = 'carton-flow-rack';
   for (const x of [-width / 2, width / 2]) for (const [z, h] of [[depth / 2, 2], [-depth / 2, 2.2]] as const) block(rack, [.06, h, .06], [x, h / 2, z], frame, 'flow-upright', { roughness: .45 });
   for (let level = 0; level < levels; level++) {
@@ -147,9 +154,9 @@ export function createCartonFlowRack(node: AssetNode, context?: MaterialContext)
       block(rack, [.12, .05, .04], [x, y - .07, depth / 2 + .03], p.screen, 'flow-pick-light');
       block(rack, [.03, .02, .01], [x - .03, y - .07, depth / 2 + .055], slot < count ? p.normal : p.inactive, 'flow-pick-led', slot < count ? { emissive: p.normal } : {});
       if (slot < count) {
-        const carton = new THREE.Group(); carton.name = `count-part-${slot}`; bed.add(carton); carton.position.set(x, .13, depth / 2 - .22);
-        block(carton, [.4, .24, .4], [0, 0, 0], CARTON, 'flow-carton', { bevel: .015, roughness: .85 });
-        block(carton, [.4, .24, .4], [0, 0, -.42], CARTON, 'flow-carton', { bevel: .015, roughness: .85 });
+        // The lane's cartons stand on the rollers touching end to end, the first against the front beam.
+        const filled = new THREE.Group(); filled.name = `count-part-${slot}`; bed.add(filled); filled.position.set(x, -.01, depth / 2 - .02 - CASE.front);
+        for (let i = 0; i < cartons; i++) { const carton = casePart(cartonTone, 'flow-carton'); carton.position.z = -i * CASE.depth; filled.add(carton); }
       }
     }
   }

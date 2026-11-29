@@ -1,6 +1,6 @@
 # Working rules for contributors and their agents
 
-**Opsorama** (pronounced "ops-oh-RAH-ma", operations + panorama) is an open-source, framework-agnostic toolkit for animated 3D dashboards with native React and Vue adapters and plain JavaScript support. These rules apply to everyone who changes this repository, human or AI agent. `CLAUDE.md` points here. Maintainers may add local, git-ignored instructions (`CLAUDE.local.md`, `AGENTS.local.md`); those never change the rules below for public contributions.
+**Opsorama** (pronounced "ops-oh-RAH-ma", operations + panorama) is an open-source, framework-agnostic toolkit for declarative, data-driven 3D scenes in web applications, with animated operational dashboards as the flagship use, native React and Vue adapters and plain JavaScript support. These rules apply to everyone who changes this repository, human or AI agent. `CLAUDE.md` points here. Maintainers may add local, git-ignored instructions (`CLAUDE.local.md`, `AGENTS.local.md`); those never change the rules below for public contributions.
 
 ## Language and identity
 
@@ -47,10 +47,10 @@ Follow `docs/CONTRIBUTING_OBJECTS.md`. In short:
 
 ## Website examples
 
-- Domain examples that model a physical or process space (a facility, site or floor) are a **full-viewport scene with a floating HUD**, like `/examples/datacenter`: one canvas fills the window below the site header, panels float inside the scene, an expanded mode covers the header and exits with Escape, and narrow layouts keep panels inside the viewport with internal scrolling. Compose the HUD in example code from `@opsorama/ui` components, the zones in `apps/site/src/app/hud.css` and the helpers in `apps/site/src/features/example-hud.tsx`; never add domain fields or a layout API to the generic packages. Extra panels start closed; metric cards open the details behind them. Keep the scene mounted when panels toggle, and keep panel clicks from picking 3D objects behind them.
+- Domain examples that model a physical or process space (a facility, site or floor) are a **full-viewport scene with a floating HUD**, like `/examples/datacenter`: one canvas fills the window below the site header, panels float inside the scene, an expanded mode covers the header and exits with Escape, and narrow layouts keep panels inside the viewport with internal scrolling. Compose the HUD in example code from `@opsorama/ui` components, the zones in `apps/site/src/app/hud.css` and the helpers in `apps/site/src/features/example-hud.tsx`; never add domain fields or a layout API to the generic packages. Extra panels start closed; metric cards open the details behind them. An inspector starts with `HudNodePreview`, a live 3D copy of the inspected node. Keep the scene mounted when panels toggle, and keep panel clicks from picking 3D objects behind them.
 - Domain examples mount one adapter and show no framework switcher; adapter parity is shown by `/examples/adapters`, the object pages and tests.
 - Move mode (`createMoveMode`, `bindMoveMode`) is optional; it has its own example (`/examples/move-mode`) and is not added to domain examples.
-- The home page (`/`) composes the domain examples' own node functions with `placeSceneNodes` in `apps/site/src/features/landing`; never copy example scene code into it.
+- The home page (`/`) is one screen: a full scene with a manual carousel over it that presents the toolkit's uses. The visitor can move the carousel panel by its grip in the top-left corner and collapse it to the slide's title and one sentence. Each slide links to an example and shows that example's own scene and feed behind the panel (shop and warehouse, distribution centre, datacenter, Cut-off), created from the example's functions in `apps/site/src/features/landing/scenes.ts` and disposed when the slide changes. The agent slide builds the office example node by node with a log of a coding agent's steps (`agent-build.ts`), labelled as an illustration; its final check runs the real `validateScene`. The example scenes show their example's top panels from the example's own metric functions (`ecommerceHudMetrics`, `warehouseHudMetrics`, `datacenterHudMetrics`, `cutoffHudMetrics`), light except Cut-off's, which keep the game's dark panel variant (`data-panel-theme="dark"` inside the light home page viewport). The game scene runs the Peak shift with every actor's assist on and shows the forklift's command ring (`actorActions` in `features/cutoff/ring.tsx`) open and inert over it. The shop, distribution centre and datacenter scenes show the examples' own right-hand panels (`EcommerceSidePanel`, `WarehouseSidePanel`, `DatacenterSidePanel`, adapted in `features/landing/side-panels.tsx`): a selection in the scene opens its inspector, and only the top panels that open the right-hand panel in the example are buttons, so nothing leaves the home page. The distribution centre opens with rack bay A05-07-L selected. Every home scene starts two zoom steps (0.4) closer than its example. While a scene is built the hero shows its image from `public/landing-scenes/`; recapture them with `apps/site/scripts/capture-landing-scenes.mjs` when a scene, its zoom or its example changes. Never copy example scene code into it.
 - `/docs/objects` uses static gallery thumbnails and one live detail viewer, never an active renderer per card. Keep capability and availability labels honest.
 
 ## Quality
@@ -68,12 +68,12 @@ This repository contains only public material. `scripts/check-public-boundary.mj
 
 - Commit coherent, reviewable changes with concise English messages describing the result.
 - Inspect the staged diff before committing; stage explicit paths and never include dependencies, caches, builds, test reports, screenshots, local environment files or logs.
-- Changes to published packages add a changeset (`pnpm changeset`).
+- From the first release on, changes to published packages add a changeset (`pnpm changeset`). Until then only `first-public-release.md` is pending; see `.changeset/README.md`.
 - Do not push, publish or rewrite history unless a maintainer asks.
 
 ## Repository layout
 
-- `packages/core`, `packages/three`, `packages/objects`, `packages/ui`, `packages/react`, `packages/vue`: the published `@opsorama/*` packages (not on npm yet). Workspace code imports their `src/` through `exports`; published tarballs use `publishConfig.exports` (`dist/`).
+- `packages/core`, `packages/three`, `packages/objects`, `packages/ui`, `packages/react`, `packages/vue`, `packages/cli`: the published `@opsorama/*` packages (not on npm yet). Workspace code imports their `src/` through `exports`; published tarballs use `publishConfig.exports` (`dist/`).
 - `apps/site`: the private website `@opsorama/site` (Next.js in `apps/site/src/`, website fixtures and adapter samples in `apps/site/examples/`, Playwright specs in `apps/site/e2e/`).
 - `examples/`: standalone starters (`vanilla`, `vite-react`, `vite-vue`, `next`) outside the workspace; they never import repository sources.
 - `tests/`: workspace-wide unit tests. `scripts/`: build, package, bundle and boundary tooling. `skills/`: the agent skill for people building with Opsorama.

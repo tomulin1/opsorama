@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { projectContents, type MaterialPalette } from '@opsorama/core';
+import type { MaterialPalette } from '@opsorama/core';
+import { projectContents } from './contents';
 import { objectPalette, resolveObjectColor } from './object-palette';
 import type { MaterialContext } from '@opsorama/three';
 import { resolveCountRepresentation, type AssetNode } from '@opsorama/core';
@@ -10,13 +11,31 @@ import { anchor, block } from './parts';
 export function parcelPart(color: string, index: number, palette?: MaterialPalette): THREE.Group {
   const part = new THREE.Group(); part.name = `count-part-${index}`;
   block(part, [1.02, .8, .83], [0, .48, 0], color, 'parcel-body', { bevel: .03, roughness: .85 });
-  // Lid flap seam along the box, under the cross tape; tape is glossier than cardboard.
-  block(part, [.006, .004, .8], [-.3, .881, 0], '#000000', 'parcel-seam', { opacity: .12 });
+  // Lid flap seam along the box, under the cross tape; tape is glossier than cardboard. The seam is the body colour
+  // darkened by 12 % (what a 12 % black overlay gave) and opaque, so it merges and instances with the rest of the box.
+  block(part, [.006, .004, .8], [-.3, .881, 0], `#${new THREE.Color(color).multiplyScalar(.88).getHexString()}`, 'parcel-seam');
   block(part, [.11, .81, .84], [0, .48, 0], palette?.trim ?? '#f6e6c7', 'parcel-tape', { roughness: .35 });
   block(part, [1.03, .04, .12], [0, .885, 0], palette?.trim ?? '#f5e4c5', 'parcel-tape', { roughness: .35 });
   block(part, [.31, .18, .01], [.2, .52, .422], palette?.text ?? '#fffaf2', 'parcel-sticker', { roughness: .5 });
   for (let bar = 0; bar < 5; bar++) block(part, [.013, .09, .015], [.1 + bar * .035, .52, .436], palette?.structure ?? '#6f7885', 'parcel-barcode');
   return part;
+}
+
+/** Scale of `parcelPart` for the cartons on a pallet, a storage shelf and carton flow lanes. */
+const CASE_SCALE = [.333, .4, .35] as const;
+/**
+ * The carton of the warehouse loads: `parcelPart` at `CASE_SCALE`, 0.343 m wide, 0.33 m high and 0.30 m deep including tape,
+ * sticker and barcode; `front` is the distance from its centre to the front of the sticker and barcode. A pallet, a storage
+ * shelf and a carton flow lane hold the same carton.
+ */
+export const CASE = Object.freeze({ width: .343, height: .33, depth: .302, front: .155, color: '#dab383' });
+/** The lowest point of `parcelPart`, the bottom of its tape, is 7.5 cm above its origin; `casePart` lowers it onto its floor. */
+const CASE_LIFT = .075 * CASE_SCALE[1];
+/** One carton of the warehouse loads standing with its bottom on its origin, named `name` so it does not count as a count part. */
+export function casePart(color: string, name: string): THREE.Group {
+  const holder = new THREE.Group(); holder.name = name;
+  const box = parcelPart(color, 0); box.name = `${name}-body`; box.scale.set(...CASE_SCALE); box.position.y = -CASE_LIFT; holder.add(box);
+  return holder;
 }
 
 /** The open carton's floor sat 4.5 cm above its pivot; it is lowered by this much. */
@@ -25,10 +44,14 @@ const OPEN_LIFT = .045, OPEN_TOP = .78 - OPEN_LIFT, OPEN_FRONT = .42 - OPEN_LIFT
 const PART_LIFT = .08;
 
 /** Exactly one carton: closed and taped, or open with optional real contents. Counted parcels are `parcel-base` or `pallet`. */
-export function createParcel(node: AssetNode, context?: MaterialContext): THREE.Object3D {
-  const palette = objectPalette(node, context), group = new THREE.Group(), color = palette.surface;
+/** Validates a parcel node: its variant and the absence of counts. */
+export function validateParcelNode(node: AssetNode): void {
   if (node.variant !== undefined && !['open', 'closed'].includes(node.variant)) throw new Error('Parcel variant must be open or closed.');
   if (node.count !== undefined || node.multiplier !== undefined) throw new Error('A parcel is exactly one carton; use parcel-base (0–27 parcels on a base) or pallet (0–27 boxes) for counted parcels.');
+}
+export function createParcel(node: AssetNode, context?: MaterialContext): THREE.Object3D {
+  validateParcelNode(node);
+  const palette = objectPalette(node, context), group = new THREE.Group(), color = palette.surface;
   if (node.variant !== 'open') {
     const box = parcelPart(color, 0, palette); box.position.y = -PART_LIFT; group.add(box);
     anchor(group, 'top', [0, .905 - PART_LIFT, 0]); anchor(group, 'front', [0, .48 - PART_LIFT, .43]);
@@ -41,7 +64,7 @@ export function createParcel(node: AssetNode, context?: MaterialContext): THREE.
   for (const z of [-.385, .385]) block(carton, [1.02, .68, .06], [0, .42, z], color, 'carton-wall');
   for (const x of [-.51, .51]) { const flap = new THREE.Group(); flap.name = x < 0 ? 'flap-left' : 'flap-right'; flap.position.set(x, .76, 0); flap.rotation.z = x < 0 ? -.55 : .55; block(flap, [.31, .045, .83], [x < 0 ? -.15 : .15, 0, 0], color, 'carton-flap'); carton.add(flap); }
   for (const z of [-.415, .415]) { const flap = new THREE.Group(); flap.name = z < 0 ? 'flap-back' : 'flap-front'; flap.position.set(0, .76, z); flap.rotation.x = z < 0 ? .5 : -.5; block(flap, [1.02, .045, .24], [0, 0, z < 0 ? -.12 : .12], color, 'carton-flap'); carton.add(flap); }
-  if (node.contents) projectContents(node.contents, 9).visible.forEach((line, i) => block(carton, [.24, .38, .2], [(i % 3 - 1) * .28, .34, (Math.floor(i / 3) - 1) * .23], line.color ?? palette.accent, `content-part-${i}`));
+  if (node.options?.contents) projectContents(node.options.contents, 9).visible.forEach((line, i) => block(carton, [.24, .38, .2], [(i % 3 - 1) * .28, .34, (Math.floor(i / 3) - 1) * .23], line.color ?? palette.accent, `content-part-${i}`));
   block(carton, [.42, .19, .01], [0, .46, .421], palette.text, 'parcel-sticker');
   anchor(group, 'contents', [0, .12 - OPEN_LIFT, 0]); anchor(group, 'top', [0, OPEN_TOP, 0]); anchor(group, 'front', [0, OPEN_FRONT, .43]);
   return group;
@@ -85,14 +108,14 @@ export function palletBoards(): Readonly<Record<'runners' | 'blocks' | 'stringer
 export function createPallet(node: AssetNode, context?: MaterialContext): THREE.Object3D {
   const pallet = new THREE.Group(); pallet.name = 'pallet';
   const { count } = resolveCountRepresentation(node, assetCountDefinitions.pallet);
-  const color = resolveObjectColor(node, context, 'surface', '#dab383'), { depth } = PALLET, { runners, blocks, stringers, deck } = palletBoards();
+  const color = resolveObjectColor(node, context, 'surface', CASE.color), { depth } = PALLET, { runners, blocks, stringers, deck } = palletBoards();
   // Reuse the warehouse prototype's wood tones and slat/block construction, with a ground-centered pivot; deck boards alternate tones.
   for (const [size, position] of runners) block(pallet, size, position, '#ab8257', 'pallet-runner', { bevel: .006, roughness: .9 });
   for (const [size, position] of blocks) block(pallet, size, position, position[0] === 0 ? '#b48b5c' : '#c29966', 'pallet-block', { bevel: .008, roughness: .9 });
   for (const [size, position] of stringers) block(pallet, size, position, '#b38a5d', 'pallet-stringer', { roughness: .9 });
   for (const [i, [size, position]] of deck.entries()) block(pallet, size, position, i % 2 ? '#c9a271' : '#c29966', 'pallet-deck', { bevel: .008, roughness: .9 });
   for (let i = 0; i < count; i++) {
-    const box = parcelPart(color, i); box.scale.set(.333, .4, .35);
+    const box = parcelPart(color, i); box.scale.set(...CASE_SCALE);
     box.position.set((i % 3 - 1) * .38, .2 + Math.floor(i / 9) * .36, (Math.floor(i / 3) % 3 - 1) * .32); pallet.add(box);
   }
   anchor(pallet, 'load', [0, PALLET.deckTop, 0]); anchor(pallet, 'front', [0, 0, depth / 2]);

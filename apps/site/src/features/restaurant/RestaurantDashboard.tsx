@@ -7,8 +7,9 @@ import { DataPanel } from '@opsorama/react/ui';
 import type { SceneStore } from '@opsorama/core';
 import type { SceneRenderer } from '@opsorama/three';
 import { SiteHeader } from '@/components/toolkit/SiteHeader';
-import { HudMetrics, HudZoom, MetricSizeControl, useHudMetricSize } from '../example-hud';
+import { HudMetrics, HudNodePreview, HudZoom, MetricSizeControl, useHudMetricSize } from '../example-hud';
 import { SCENARIOS, STATIONS, TABLE_LAYOUT, applyRestaurantSnapshot, createRestaurantStore, stationTickets, type RestaurantScenario, type StationId } from './model';
+import { runServiceLoop } from './service-loop';
 import { CoolerInspector, EmptyInspector, RestaurantLibrary, restaurantHudMetrics, StationInspector, StationStrip, TableChips, TableInspector, TableLegend, TicketTable } from './components';
 import '@opsorama/ui/styles.css';
 import { catalogAssets } from '@opsorama/objects';
@@ -42,6 +43,13 @@ function RestaurantViewport() {
     if (window.matchMedia(NARROW_QUERY).matches) setLeftPanel(null);
   }, []);
   useEffect(() => { if (selection) openInspector(); }, [selection, openInspector]);
+  // The service loop moves cooks, servers and plates through one cycle: plated at a station, carried to the pass,
+  // served, eaten, cleared and dropped at the dish machine. Each change upserts only the people whose pose changed and
+  // the plates that moved. A scenario change replaces the scene at phase 0 first, so the new loop starts there.
+  useEffect(() => runServiceLoop({
+    snapshot: SCENARIOS[scenario], renderer: () => renderer.current, clock: () => store.getSnapshot().settings,
+    onChange: ({ changed, removed }) => { changed.forEach(node => store.upsert(node)); removed.forEach(id => store.remove(id)); },
+  }), [scenario, store]);
   useEffect(() => {
     if (!expanded) return;
     const exit = (event: KeyboardEvent) => { if (event.key === 'Escape') setExpanded(false); };
@@ -82,7 +90,7 @@ function RestaurantViewport() {
     {panelsVisible && sidePanel === 'stations' && <DataPanel className="hud-side-panel" label="Kitchen stations" density="compact" slots={{ header: sideTabs }} freshness={{ label: 'Mock tickets · no kitchen display connection', state: 'unknown' }}>
       <StationStrip snapshot={snapshot} selected={station} onSelect={selectStation} />
     </DataPanel>}
-    {panelsVisible && sidePanel === 'inspector' && <DataPanel className="hud-side-panel rs-inspector-panel" label="Restaurant inspector" density="compact" slots={{ header: sideTabs }}>{inspector}</DataPanel>}
+    {panelsVisible && sidePanel === 'inspector' && <DataPanel className="hud-side-panel rs-inspector-panel" label="Restaurant inspector" density="compact" slots={{ header: sideTabs }}><HudNodePreview nodeId={selection} />{inspector}</DataPanel>}
 
     {panelsVisible && leftPanel === 'floor' && <DataPanel className="hud-floating-panel rs-floor-panel" title="Floor" label="Floor tables" description={`${TABLE_LAYOUT.length} tables · ${freeTables} free · place settings show covers`} density="compact" slots={{ icon: <UtensilsCrossed size={16} />, actions: closeLeft }}>
       <TableChips snapshot={snapshot} selectedId={selectedTable?.tableId} onSelect={value => select(`table:${value}`)} />
@@ -91,7 +99,7 @@ function RestaurantViewport() {
       <TicketTable snapshot={snapshot} tickets={tickets} onSelectTable={value => select(`table:${value}`)} />
     </DataPanel>}
     {panelsVisible && leftPanel === 'about' && <DataPanel className="hud-floating-panel rs-about" title="Restaurant" label="Restaurant information" density="compact" slots={{ icon: <Info size={16} />, actions: closeLeft }}>
-      <p className="hud-concept-note">Kitchen, bar, dining room, booths and terrace. Place settings show covers, plates on the pass and bags on the pickup shelf show ready orders, and each table tent shows the table status. Every model comes from the shared restaurant catalog.</p>
+      <p className="hud-concept-note">Kitchen, bar, dining room, booths and terrace. Place settings show covers and bags on the pickup shelf show ready takeout orders; table chips and labels show the table status. The scene loops the snapshot&apos;s dine-in tickets: each is plated at its station, carried to the pass by its cook, served by the table&apos;s server, eaten, cleared and dropped at the dish machine. Every model comes from the shared restaurant catalog.</p>
       <TableLegend />
       <RestaurantLibrary />
     </DataPanel>}

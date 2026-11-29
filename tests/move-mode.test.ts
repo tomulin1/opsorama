@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { createHandlingState, createMoveMode, type MoveRequest } from '@opsorama/core';
-import { bindMoveMode, createMoveTargetObject, disposeObject, highlightMoveTarget, type MoveTargetMarker } from '@opsorama/three';
+import { createPickTargetObject, disposeObject, disposePickTargets, highlightPickTarget, pickTargetBoxes, validatePickTarget, type PickTargetMarker } from '@opsorama/three';
 import { assetHandling, handlingProfiles } from '@opsorama/objects';
 import { createMoveModeSession, moveModeDefinition, moveModeUnits, targetLabel } from '../apps/site/examples/move-mode-data';
+import { bindMoveMode, createHandlingState, createMoveMode, moveTargetPick, type MoveRequest } from '@opsorama/objects/handling';
 
 const state = () => {
   const handling = createHandlingState({ handling: assetHandling, profiles: handlingProfiles, instances: [
@@ -14,7 +14,7 @@ const state = () => {
   handling.move([{ unit: 'c0', to: { container: 'pallet', receptacle: 'deck' } }]);
   return handling;
 };
-const marker = (index: number, x: number): MoveTargetMarker => ({ index, position: new THREE.Vector3(x, 1, 0), quaternion: new THREE.Quaternion(), size: { footprint: [1.2, 1], height: .6 } });
+const marker = (index: number, x: number): PickTargetMarker => ({ index, position: new THREE.Vector3(x, 1, 0), quaternion: new THREE.Quaternion(), size: [1.2, .6, 1] });
 const boxes = (group: THREE.Group) => group.children as THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>[];
 
 describe('move mode (H3)', () => {
@@ -91,41 +91,85 @@ describe('move mode (H3)', () => {
 
   it('builds static pickable markers that own their resources', () => {
     const rotated = { ...marker(4, 3), quaternion: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2) };
-    const group = createMoveTargetObject([marker(0, 0), rotated]), [first, second] = boxes(group);
+    const group = createPickTargetObject([marker(0, 0), rotated]), [first, second] = boxes(group);
     expect(first.position.toArray()).toEqual([0, 1.3, 0]);
     expect(first.geometry.parameters).toMatchObject({ width: 1.2, height: .6, depth: 1 });
-    expect(second.userData.moveTarget).toBe(4);
+    expect(second.userData.pickTarget).toBe(4);
     expect(second.quaternion.equals(rotated.quaternion)).toBe(true);
     expect(first.material.depthTest).toBe(false);
     expect(first.castShadow).toBe(false);
     const dispose = vi.spyOn(first.geometry, 'dispose'), material = vi.spyOn(first.material, 'dispose');
-    highlightMoveTarget(group, 4);
+    highlightPickTarget(group, 4);
     expect(second.material.opacity).toBeGreaterThan(first.material.opacity);
-    highlightMoveTarget(group, null);
+    highlightPickTarget(group, null);
     expect(second.material.opacity).toBe(first.material.opacity);
     disposeObject(group);
     expect(dispose).toHaveBeenCalled(); expect(material).toHaveBeenCalled();
   });
 
   it('a ray finds the nearest marker', () => {
-    const group = createMoveTargetObject([marker(0, 0), marker(1, 3)]);
+    const group = createPickTargetObject([marker(0, 0), marker(1, 3)]);
     group.updateMatrixWorld(true);
     const ray = new THREE.Raycaster(new THREE.Vector3(3, 10, 0), new THREE.Vector3(0, -1, 0));
-    expect(ray.intersectObjects(group.children, false)[0].object.userData.moveTarget).toBe(1);
+    expect(ray.intersectObjects(group.children, false)[0].object.userData.pickTarget).toBe(1);
     disposeObject(group);
   });
 
+  it('draws a ghost that borrows the model geometry, turned and scaled, over a pick box that is not drawn', () => {
+    const geometry = new THREE.BoxGeometry(1, 1, 1), model = new THREE.Group(), part = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial());
+    part.position.set(0, .5, 0); model.add(part, new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ transparent: true })));
+    const group = createPickTargetObject([{ ...marker(2, 3), ghost: { object: model, scale: new THREE.Vector3(2, 2, 2) }, yaw: Math.PI / 2, color: '#c0392b' }]);
+    const [box] = pickTargetBoxes(group), copy = group.children.find(child => child.name === 'pick-target-ghost')!;
+    expect(box.visible).toBe(false);
+    // The glass part is left out; the opaque part is drawn twice, in view and through what covers it.
+    expect(copy.children).toHaveLength(2);
+    expect((copy.children[0] as THREE.Mesh).geometry).toBe(geometry);
+    expect(copy.position.toArray()).toEqual([3, 1, 0]); expect(copy.scale.toArray()).toEqual([2, 2, 2]);
+    expect(copy.quaternion.angleTo(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2))).toBeLessThan(1e-6);
+    expect(((copy.children[1] as THREE.Mesh).material as THREE.MeshStandardMaterial).color.getHexString()).toBe('c0392b');
+    group.updateMatrixWorld(true);
+    expect(new THREE.Raycaster(new THREE.Vector3(3, 10, 0), new THREE.Vector3(0, -1, 0)).intersectObjects(pickTargetBoxes(group), false)[0].object.userData.pickTarget).toBe(2);
+    const front = (copy.children[1] as THREE.Mesh).material as THREE.Material, rest = front.opacity;
+    highlightPickTarget(group, 2); expect(front.opacity).toBeGreaterThan(rest);
+    const borrowed = vi.spyOn(geometry, 'dispose'), material = vi.spyOn(front, 'dispose');
+    disposePickTargets(group);
+    expect(borrowed).not.toHaveBeenCalled(); expect(material).toHaveBeenCalled();
+  });
+
+  it('checks pick targets with errors that name the fix', () => {
+    expect(() => validatePickTarget({ size: [1, 1, 1] }, 0)).toThrow('needs a node (with an optional anchor and offset) or a world position');
+    expect(() => validatePickTarget({ position: [0, 0, 0], size: [1, 0, 1] }, 1)).toThrow('size must be three numbers greater than 0');
+    expect(() => validatePickTarget({ node: 'rack', size: [1, 1, 1], yaw: Number.NaN }, 2)).toThrow('yaw must be a finite number of radians');
+    expect(() => validatePickTarget({ node: 'rack', size: [1, 1, 1], ghost: { asset: ' ' } }, 3)).toThrow('ghost must be a scene node ID or a model with an asset name');
+    expect(() => validatePickTarget({ position: [1, 0, 2], size: [1, 1, 1], ghost: { asset: 'pallet', count: 4 }, yaw: 1 }, 4)).not.toThrow();
+  });
+
   it('binds markers to the snapshot and clears them', () => {
-    const handling = state(), mode = createMoveMode({ handling, onRequest: () => {} }), renderer = { setMoveTargets: vi.fn() };
+    const requests: MoveRequest[] = [], handling = state(), mode = createMoveMode({ handling, onRequest: request => requests.push(request) }), renderer = { setPickTargets: vi.fn() };
     const stop = bindMoveMode(renderer, mode);
-    expect(renderer.setMoveTargets).toHaveBeenLastCalledWith(null, mode.request);
+    expect(renderer.setPickTargets).toHaveBeenLastCalledWith(null, expect.any(Function));
     mode.begin('c1');
-    expect(renderer.setMoveTargets).toHaveBeenLastCalledWith(mode.getSnapshot().targets, mode.request);
+    const { targets } = mode.getSnapshot(), [picks, onPick] = renderer.setPickTargets.mock.lastCall!;
+    expect(picks).toEqual(targets.map(target => moveTargetPick(target, 'c1')));
+    const shelf = targets.findIndex(target => target.target.container === 'shelf');
+    expect(picks[shelf]).toEqual({ node: 'shelf', anchor: targets[shelf].placement.anchor, offset: targets[shelf].placement.offset, size: [targets[shelf].size.footprint[0], targets[shelf].size.height, targets[shelf].size.footprint[1]], ghost: 'c1', yaw: targets[shelf].placement.turn * Math.PI / 180 });
+    // An index, as Array.map passes it, is not a unit: the target stays a box.
+    expect(moveTargetPick(targets[shelf], 3 as unknown as string)).not.toHaveProperty('ghost');
+    onPick(picks[shelf], shelf);
+    expect(requests.map(request => request.target)).toEqual([targets[shelf]]);
     stop();
-    expect(renderer.setMoveTargets).toHaveBeenLastCalledWith(null);
+    expect(renderer.setPickTargets).toHaveBeenLastCalledWith(null);
     mode.cancel();
-    expect(renderer.setMoveTargets).toHaveBeenCalledTimes(3);
+    expect(renderer.setPickTargets).toHaveBeenCalledTimes(3);
     mode.dispose();
+  });
+
+  it('binds boxes instead of ghosts on request', () => {
+    const handling = state(), mode = createMoveMode({ handling, onRequest: () => {} }), renderer = { setPickTargets: vi.fn() };
+    const stop = bindMoveMode(renderer, mode, { ghost: false });
+    mode.begin('c1');
+    expect(renderer.setPickTargets.mock.lastCall![0]).toEqual(mode.getSnapshot().targets.map(target => moveTargetPick(target)));
+    stop(); mode.dispose();
   });
 
   it('the example moves a loaded pallet into the rack through a request', () => {
@@ -151,6 +195,7 @@ describe('move mode (H3)', () => {
   it('stays out of domain examples', () => {
     expect(moveModeDefinition.nodes.length).toBeGreaterThan(10);
     for (const file of ['apps/site/src/features/ecommerce/scene.ts', 'apps/site/src/features/office/scene.ts', 'apps/site/src/features/farm/scene.ts']) expect(readFileSync(file, 'utf8')).not.toMatch(/createMoveMode|bindMoveMode/);
-    expect([...readFileSync('packages/core/src/move-mode.ts', 'utf8').matchAll(/from '([^']+)'/g)].map(match => match[1])).toEqual(['./handling-state']);
+    expect([...readFileSync('packages/objects/src/handling/move-mode.ts', 'utf8').matchAll(/from '([^']+)'/g)].map(match => match[1])).toEqual(['./state']);
+    expect([...readFileSync('packages/objects/src/handling/bind-move-mode.ts', 'utf8').matchAll(/^import (type )?.* from '([^']+)'/gm)].map(match => `${match[1] ?? ''}${match[2]}`)).toEqual(['type @opsorama/three', 'type ./move-mode', 'type ./state']);
   });
 });
