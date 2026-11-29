@@ -87,6 +87,8 @@ The JSON Schema of a scene definition ships as `@opsorama/core/scene-definition.
 - Every source takes `initial` (a value to start with, such as data rendered on the server), `staleAfter` and `clock`.
 - `bindScene(source, store, toNodes)` writes the nodes the host maps from each value with `SceneStore.apply`, throttled to one write per 100 ms; it removes only nodes it wrote.
 - `freshnessOf(snapshot)` returns the `freshness` input of the panels in `@opsorama/ui`.
+- `keyedCollection({ key, load, subscribe, reduce?, compareRevision? })` keeps entities by ID from a snapshot and a change stream (WebSocket, SSE, a message broker behind a gateway): it drops repeated event IDs, orders revisions per entity and folds domain events with `reduce`.
+- `replaySource(recording, { speed?, loop? })` plays a recording (JSON, schema in `@opsorama/core/recording.schema.json`, checked by `validateRecording`) like a live source, `recordSource(source)` makes one from a live source, and `sceneClock(renderer)` lets a replay follow the scene's pause and speed.
 - `@opsorama/core/data/testing` has `createFakeClock` and `manualSource` for tests.
 
 ```ts
