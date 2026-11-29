@@ -33,12 +33,6 @@ export const editorPrimitives = [
   { key: 'ground', name: 'Ground', node: { kind: 'ground', size: [20, 12] } },
 ] as const satisfies readonly { key: string; name: string; node: NodeTemplate }[];
 
-/** The first free ID of the form `<base>-<n>`, counting from 1. */
-export function uniqueNodeId(base: string, taken: Iterable<string>): string {
-  const used = new Set(taken), stem = base.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'node';
-  for (let index = 1; ; index += 1) if (!used.has(`${stem}-${index}`)) return `${stem}-${index}`;
-}
-
 /** Rounds a world position to the grid step in x and z (0 keeps it), standing on the ground. */
 export const snapToGrid = ([x, , z]: Vec3, step: number): Vec3 => step > 0 ? [Number((Math.round(x / step) * step).toFixed(6)) || 0, 0, Number((Math.round(z / step) * step).toFixed(6)) || 0] : [x, 0, z];
 

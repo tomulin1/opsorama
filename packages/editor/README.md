@@ -81,4 +81,23 @@ const renderer = createSceneRenderer(container, view, { assets: {}, plugins: [cr
 renderer.dispose();
 ```
 
+`createEditorDragPlugin` also takes `snapTargets`, world points such as the declared anchors of other models (`SceneRenderer.getAnchor`); within `snapRadius` (default 0.6 m) the node under the pointer lands on the nearest one instead of the grid, and the event names it in `snappedTo`.
+
+`createEditorHandlesPlugin` draws handles on one node: a ring on the floor that turns it about y in `rotationStep` steps (Shift turns freely) and an arrow above it that raises or lowers it in `heightStep` steps. List it before the drag plugin, so a press on a handle never starts a drag, and commit its `set` the same way as drag moves.
+
+## Arranging
+
+Layout helpers turn an intent into operations for `apply`; they throw an error that names the fix when a selection does not fit.
+
+| Helper | Result |
+| --- | --- |
+| `reparentOperations(nodes, ids, parentId)` | Moves nodes into a group or an asset, or to the scene with `null`, keeping their world position and heading. |
+| `groupOperations(nodes, ids, groupId)` | Adds a group at the centre of nodes that share a parent and moves them into it in place. |
+| `ungroupOperations(nodes, groupId)` | Moves a group's contents to its parent in place and removes the group. |
+| `arrayOperations(nodes, id, { columns, rows, spacing })` | Copies a node in rows and columns along its own axes (at most `MAX_ARRAY_COPIES`). |
+| `alignOperations(nodes, ids, axis, to)` / `distributeOperations(nodes, ids, axis)` | Aligns origins to the smallest, middle or largest value, or spaces them evenly between the outermost two. |
+| `worldPose(nodes, id)`, `uniqueNodeId(base, taken)` | The world position and heading of a node; the first free `<base>-<n>` ID. |
+
+Poses compose `position` and the y rotation of `parentId` containers; containers turned about x or z or scaled are not converted, and attached nodes are refused.
+
 The website's scene editor (`/editor`, `apps/site/src/features/editor/`) composes these parts with the React adapter.
