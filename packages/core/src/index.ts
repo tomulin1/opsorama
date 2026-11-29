@@ -15,7 +15,7 @@ import { isMotionNode, type GroupNode, type ImageNode, type LineNode, type Motio
 export * from './shapes';
 import { isNodeVisible, type NodeView } from './containment';
 import { attachmentProblems, nodeListProblems, nodeProblems, parentProblems, validateScene } from './validate-scene';
-import { pointer, throwOnErrors } from './scene-problems';
+import { pointer, throwOnErrors, type SceneProblem } from './scene-problems';
 export { SCENE_RULES, SceneValidationError, type SceneProblem, type SceneRule } from './scene-problems';
 export { validateScene } from './validate-scene';
 export * from './containment';
@@ -200,12 +200,34 @@ export interface SceneStoreOptions {
    */
   validateAsset?: (node: AssetNode) => void;
 }
+/** A batch of node changes for `SceneStore.apply`. */
+export interface SceneChanges {
+  /** Nodes to insert or update by ID, in this order; new nodes are appended. */
+  upsert?: readonly SceneNode[];
+  /** IDs to remove, with the nodes contained in or attached to them; unknown IDs are ignored. */
+  remove?: readonly string[];
+}
 export interface SceneStore {
   getSnapshot(): SceneSnapshot;
   subscribe(listener: () => void): () => void;
+  /**
+   * Inserts or updates one node by ID. A node equal to the stored one (same data, see `replace`) changes nothing: no new
+   * revision and no notification.
+   */
   upsert(node: SceneNode): void;
   remove(id: string): void;
+  /**
+   * Replaces every node. A node with the same ID and the same data as the stored one keeps the stored object and is not
+   * validated again on its own, so the renderer and other subscribers skip it; data is compared by value, and a field set
+   * to `undefined` counts as absent. When nothing changed, including the order, the store does not commit.
+   */
   replace(nodes: readonly SceneNode[]): void;
+  /**
+   * Writes a batch in one commit: the same result as `remove` for each ID and then `upsert` for each node, with one new
+   * revision and one notification. Equal nodes keep their objects as in `replace`; a batch that changes nothing does not
+   * commit. An ID in both lists, or twice in `upsert`, throws.
+   */
+  apply(changes: SceneChanges): void;
   select(id: string | null, origin?: Selection['origin']): void;
   /** Validates and merges settings; a given `camera` replaces the current one (omitted fields take their defaults). */
   configure(settings: SceneSettingsPatch): void;
@@ -257,6 +279,31 @@ function mergeSettings(current: Readonly<SceneSettings>, patch: SceneSettingsPat
   validateSettings(next);
   return { ...next, ...(next.palette ? { palette: Object.freeze({ ...next.palette }) } : {}), camera: next.camera === current.camera && Object.isFrozen(current.camera) ? current.camera : Object.freeze({ ...next.camera }) };
 }
+/**
+ * Whether two JSON-like values hold the same data: arrays element by element, plain objects key by key, where a key whose
+ * value is `undefined` counts as absent; anything else by `Object.is`.
+ */
+function sameData(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (Array.isArray(a)) return Array.isArray(b) && a.length === b.length && a.every((item, index) => sameData(item, b[index]));
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(b)) return false;
+  const left = a as Record<string, unknown>, right = b as Record<string, unknown>;
+  let count = 0;
+  for (const key in left) {
+    if (left[key] === undefined) continue;
+    if (!Object.prototype.hasOwnProperty.call(right, key) || !sameData(left[key], right[key])) return false;
+    count++;
+  }
+  for (const key in right) if (right[key] !== undefined) count--;
+  return count === 0;
+}
+/** The stored node, when `input` is the node with the same ID and the same data; otherwise undefined. */
+function unchanged(stored: ReadonlyMap<string, SceneNode>, input: unknown): SceneNode | undefined {
+  const id = input && typeof input === 'object' ? (input as { id?: unknown }).id : undefined;
+  const node = typeof id === 'string' ? stored.get(id) : undefined;
+  return node && sameData(node, input) ? node : undefined;
+}
+const sameNodes = (a: readonly SceneNode[], b: readonly SceneNode[]) => a.length === b.length && a.every((node, index) => node === b[index]);
 function selectionFor(node: SceneNode, origin: Selection['origin']): Selection {
   return Object.freeze({ nodeId: node.id, entityId: node.entityId, origin });
 }
@@ -268,7 +315,25 @@ function selectionFor(node: SceneNode, origin: Selection['origin']): Selection {
 export function createSceneStore(definition: SceneDefinition = { schemaVersion: 1, nodes: [] }, initialSettings: SceneSettingsPatch = {}, storeOptions: SceneStoreOptions = {}): SceneStore {
   throwOnErrors(validateScene(definition, storeOptions));
   const listeners = new Set<() => void>(); let disposed = false;
-  const checked = (nodes: readonly SceneNode[]) => { throwOnErrors(Array.isArray(nodes) ? nodeListProblems(nodes, '/nodes', storeOptions) : validateScene({ schemaVersion: 1, nodes }, storeOptions)); return Object.freeze(nodes.map(cloneNode)); };
+  /** Validated, frozen nodes for `replace`: an unchanged node keeps the stored object and skips its own checks. */
+  const checked = (nodes: readonly SceneNode[]) => {
+    if (!Array.isArray(nodes)) { throwOnErrors(validateScene({ schemaVersion: 1, nodes }, storeOptions)); return Object.freeze([...nodes].map(cloneNode)); }
+    const stored = new Map(snapshot.nodes.map(node => [node.id, node])), kept = nodes.map(node => unchanged(stored, node));
+    throwOnErrors(nodeListProblems(nodes, '/nodes', storeOptions, index => kept[index] !== undefined));
+    return Object.freeze(nodes.map((node, index) => kept[index] ?? cloneNode(node)));
+  };
+  /** The selection after `nodes` replaced the current ones: kept while its node object is the same, refreshed or cleared otherwise. */
+  const selectionAfter = (nodes: readonly SceneNode[]) => {
+    const current = snapshot.selection; if (!current) return null;
+    const node = nodes.find(n => n.id === current.nodeId); if (!node) return null;
+    return snapshot.nodes.some(n => n === node) ? current : selectionFor(node, current.origin);
+  };
+  /** IDs of `ids` that exist, with every node contained in or attached to them. */
+  const cascade = (ids: Iterable<string>) => {
+    const removed = new Set([...ids].filter(id => snapshot.nodes.some(n => n.id === id))); let changed = removed.size > 0;
+    while (changed) { changed = false; for (const node of snapshot.nodes) if ((node.parentId || node.attachment?.nodeId) && removed.has((node.parentId ?? node.attachment?.nodeId)!) && !removed.has(node.id)) { removed.add(node.id); changed = true; } }
+    return removed;
+  };
   if (initialSettings.palette !== undefined) validateMaterialOverrides(initialSettings.palette);
   const settings = mergeSettings(DEFAULT_SETTINGS, initialSettings);
   let snapshot: SceneSnapshot = Object.freeze({ nodes: Object.freeze(definition.nodes.map(cloneNode)), selection: null, settings: Object.freeze(settings), revision: 0 });
@@ -278,12 +343,48 @@ export function createSceneStore(definition: SceneDefinition = { schemaVersion: 
     subscribe: fn => { if (disposed) throw new Error('Scene store has been disposed.'); listeners.add(fn); return () => { listeners.delete(fn); }; },
     upsert: node => {
       const found = snapshot.nodes.findIndex(n => n.id === node?.id), index = found < 0 ? snapshot.nodes.length : found, at = pointer('/nodes', index);
+      if (found >= 0 && sameData(snapshot.nodes[found], node)) { if (disposed) throw new Error('Scene store has been disposed.'); return; }
       throwOnErrors(nodeProblems(node, at, storeOptions));
       const nodes = [...snapshot.nodes]; const next = cloneNode(node); nodes[index] = next;
       throwOnErrors([...parentProblems(nodes, '/nodes'), ...attachmentProblems(nodes, '/nodes')]);
       commit({ nodes: Object.freeze(nodes), selection: snapshot.selection?.nodeId === node.id ? selectionFor(next, snapshot.selection.origin) : snapshot.selection }); },
-    remove: id => { if (!snapshot.nodes.some(n => n.id === id)) return; const removed = new Set([id]); let changed = true; while (changed) { changed = false; for (const node of snapshot.nodes) if ((node.parentId || node.attachment?.nodeId) && removed.has((node.parentId ?? node.attachment?.nodeId)!) && !removed.has(node.id)) { removed.add(node.id); changed = true; } } commit({ nodes: Object.freeze(snapshot.nodes.filter(n => !removed.has(n.id))), selection: snapshot.selection && removed.has(snapshot.selection.nodeId) ? null : snapshot.selection }); },
-    replace: nodes => { const next = checked(nodes); const selected = snapshot.selection && next.find(n => n.id === snapshot.selection!.nodeId); commit({ nodes: next, selection: selected && snapshot.selection ? selectionFor(selected, snapshot.selection.origin) : null }); },
+    remove: id => { const removed = cascade([id]); if (!removed.size) return; commit({ nodes: Object.freeze(snapshot.nodes.filter(n => !removed.has(n.id))), selection: snapshot.selection && removed.has(snapshot.selection.nodeId) ? null : snapshot.selection }); },
+    replace: nodes => {
+      if (disposed) throw new Error('Scene store has been disposed.');
+      const next = checked(nodes); if (sameNodes(next, snapshot.nodes)) return;
+      commit({ nodes: next, selection: selectionAfter(next) });
+    },
+    apply: changes => {
+      if (disposed) throw new Error('Scene store has been disposed.');
+      if (!changes || typeof changes !== 'object' || Array.isArray(changes)) throw new Error('apply takes an object { upsert?: SceneNode[], remove?: string[] }.');
+      const upserts = changes.upsert ?? [], removals = changes.remove ?? [];
+      if (!Array.isArray(upserts)) throw new Error('apply: upsert must be an array of scene nodes.');
+      if (!Array.isArray(removals) || removals.some(id => typeof id !== 'string')) throw new Error('apply: remove must be an array of node IDs.');
+      const upserted = new Set<string>();
+      for (const node of upserts) {
+        const id = node && typeof node === 'object' ? node.id : undefined;
+        if (typeof id !== 'string') continue;
+        if (upserted.has(id)) throw new Error(`apply: node ${id} appears twice in upsert. Pass each node once per batch.`);
+        upserted.add(id);
+      }
+      const both = removals.find(id => upserted.has(id));
+      if (both !== undefined) throw new Error(`apply: node ${both} is both upserted and removed. Pass it in one list only.`);
+      const removed = cascade(removals), nodes = snapshot.nodes.filter(n => !removed.has(n.id));
+      const stored = new Map(nodes.map(node => [node.id, node])), index = new Map(nodes.map((node, i) => [node.id, i]));
+      const problems: SceneProblem[] = [];
+      for (const [i, node] of upserts.entries()) {
+        if (unchanged(stored, node)) continue;
+        const found = index.get(node?.id);
+        problems.push(...nodeProblems(node, pointer('/upsert', i), storeOptions));
+        if (problems.length) continue;
+        const next = cloneNode(node);
+        if (found === undefined) { index.set(next.id, nodes.length); nodes.push(next); } else nodes[found] = next;
+      }
+      throwOnErrors(problems);
+      throwOnErrors([...parentProblems(nodes, '/nodes'), ...attachmentProblems(nodes, '/nodes')]);
+      if (sameNodes(nodes, snapshot.nodes)) return;
+      commit({ nodes: Object.freeze(nodes), selection: selectionAfter(nodes) });
+    },
     select: (id, origin = 'api') => { const node = id ? snapshot.nodes.find(n => n.id === id) : null; if (id && !node) throw new Error(`Unknown scene node: ${id}.`); commit({ selection: node ? selectionFor(node, origin) : null }); },
     configure: patch => { commit({ settings: Object.freeze(mergeSettings(snapshot.settings, patch)) }); },
     dispose: () => { disposed = true; listeners.clear(); },
