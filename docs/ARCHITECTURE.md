@@ -159,49 +159,41 @@ Measured indicators now use a separate optional `options.measurement` input for 
 
 ### Data layer (accepted design, not implemented)
 
-Today each example moves its own data: the e-commerce example runs a simulation loop that replaces the whole scene and passes records to the panels separately, other examples switch static snapshots, and panel freshness is a fixed label. The accepted design replaces this with a thin, framework-independent layer in `@opsorama/core` with three parts. It stays in core while it is small. None of the APIs below exist yet.
+Today most examples keep one domain snapshot, turn it into nodes with a pure function and call `store.replace`; the e-commerce dashboard, the Cut-off game and the home page do this from a simulation loop ten times a second, and the restaurant diffs its nodes by hand and writes them one `upsert` at a time. `replace` validates and clones every node, so the renderer computes every node's signature again, and panel freshness is a fixed label. The accepted design has three steps, each useful on its own. None of the APIs below exist yet.
 
-**1. Sources (transport).** One source per upstream system:
+**1. Incremental scene writes.** `SceneStore.replace` keeps the existing frozen object of a node that is structurally equal to the current one and skips its validation; a `replace` or `upsert` that changes nothing commits nothing. A new `SceneStore.apply({ upsert, remove })` writes a batch in one commit, with the semantics of `upsert` and `remove` (contained and attached nodes go with their parent, a removed selection clears). The time spent per write is measured before and after the change. Existing hosts get cheaper writes without code changes.
+
+**2. Sources.** A source holds the latest value of any type and its connection status, with the same `getSnapshot`/`subscribe` shape as `SceneStore`:
 
 ```ts
-interface EntitySnapshot<T> { entities: readonly T[]; revision: string; }
-interface EntityPatch<T> { eventId: string; entityId: string; revision: string; operation: 'upsert' | 'remove'; value?: T; }
 type ConnectionState = 'connecting' | 'live' | 'stale' | 'offline';
-
+interface SourceSnapshot<T> {
+  value: T | undefined;          // undefined until the first value
+  connection: ConnectionState;
+  updatedAt: number | null;
+  error: Error | null;
+  revision: number;              // local counter
+}
 interface DataSource<T> {
-  load(signal: AbortSignal): Promise<EntitySnapshot<T>>;
-  subscribe?(handlers: {
-    onPatch(patch: EntityPatch<T>): void;
-    onSnapshot(snapshot: EntitySnapshot<T>): void;   // full resync: polling, reconnect without replay
-    onConnection(state: ConnectionState): void;
-    onError(error: Error): void;
-  }, afterRevision: string): () => void;
+  getSnapshot(): SourceSnapshot<T>;
+  subscribe(listener: () => void): () => void;
+  dispose(): void;               // aborts requests, closes subscriptions, clears timers
 }
 ```
 
-- A source without `subscribe` is loaded once.
-- Each source defines revision meaning and ordering; a timestamp alone does not guarantee order. `afterRevision` connects the snapshot to subsequent changes.
-- Patches apply in arrival order and repeated `eventId`s are dropped. A source that cannot guarantee order resynchronizes with `onSnapshot`. A source without replay or a cursor starts buffering before it loads the snapshot and resynchronizes after reconnecting.
-- Core provides `staticSource(entities)`, `pollingSource(fetch, { interval })` (one `onSnapshot` per poll, `stale` after a failed poll, `offline` after repeated failures) and `createPushSource<T>()`, which returns a source plus `publish`, `patch` and `setConnection`. A simulation, a WebSocket or SSE handler, or any host code feeds data through it.
-- WebSocket, SSE and product connectors are examples or separate packages, never core dependencies. Smaller applications can still pass props or poll over HTTP.
+- `staticSource(value)` for fixtures and snapshots.
+- `pollingSource(load, { interval, staleAfter?, offlineAfter? })` calls `load(signal)` on a timer, reports `stale` after a failed poll and `offline` after repeated failures, and aborts a pending request on dispose.
+- `pushSource(initial?)` returns a source plus `publish(value)` and `setConnection(state, error?)`; a simulation, a WebSocket or SSE handler, or any host code publishes through it.
+- `keyedCollection({ key, load, subscribe })` is the source for entity APIs with patch streams. Its value is a frozen `ReadonlyMap`, and it owns the snapshot-and-patch rules: revisions ordered by the upstream system, an `afterRevision` that links the snapshot to later patches, repeated event IDs dropped, a full resync after polling or a reconnect without replay, and buffering before the snapshot load when the upstream system has no cursor. Unchanged entities keep their references.
+- `combineSources({ orders, docks })` combines sources into one value; its connection is the worst of its members'.
+- `freshnessOf(snapshot, labels?)` returns the panel `freshness` input. `staleAfter` marks a silent source `stale`; the clock is injectable for tests.
+- WebSocket, SSE and product connectors are examples or separate packages, never core dependencies.
 
-**2. Dataset.** `createDataset({ orders: { source, key: order => order.id, staleAfter? }, … })` holds the host's records for one dashboard as keyed collections.
+**3. Binding.** `bindScene(source, store, toNodes, { throttle })` calls the host's pure `toNodes(value)` when the value changes and writes the result with `apply`. It removes only node IDs it produced, so static nodes stay untouched, and an ID another writer holds is an error. The throttle defaults to 100 ms, leading and trailing, so the latest value always arrives. `useDataset(source, select?)` in `@opsorama/react` and `@opsorama/vue` gives panels the snapshot or a selected part; derived values use `useMemo` or `computed`. Scene and panels read the same source revision, so they cannot disagree about a count. Quantities such as carton counts use the bounded `count` and `multiplier` that the mapper sets; exact totals stay in the value and the panels.
 
-- Its snapshot has a frozen `ReadonlyMap` per collection, a status per collection (`connection`, `revision`, `updatedAt`, `error`) and a local `revision` counter.
-- Snapshots are structurally shared: an unchanged entity keeps its reference and an unchanged collection keeps its map.
-- Changes arriving in the same task produce one snapshot and one notification. `staleAfter` marks a silent collection `stale`; the clock is injectable for tests.
-- `getSnapshot`/`subscribe` match `SceneStore`; `dispose` aborts loads, unsubscribes sources and clears timers.
+Movement is not streamed frame by frame. Values carry business state, the mapper turns it into `route` or `controller` inputs, and the renderer interpolates between confirmed positions; these transitional values are not new domain data. Removing an entity cancels its behavior and selection; a snapshot without an object must not leave a ghost on the scene. Pausing the scene pauses visuals only. Simulations are not part of the layer: they advance from `SceneRenderer.onFrame`'s fixed step and publish through a push source.
 
-**3. Projections.** Scene and panels read the same dataset revision, so they cannot disagree about a count.
-
-- **Panels:** `derive(store, select, equals?)` is a read-only store of a derived value (KPIs, filtered lists, totals) that recomputes only when its input changes and notifies only when the result differs. `freshnessOf(data, collection, labels?)` returns the panel `freshness` input. Panels stay host-controlled; nothing binds them automatically.
-- **Scene:** `bindScene(data, sceneStore, { entities, nodes, throttle })` keeps the nodes made from the dataset current and returns an unbind function. The host's mappers are plain functions, not a path language: `entities` maps one entity to its nodes and runs again only when that entity changes; `nodes` builds aggregate nodes from the whole snapshot. Quantities such as carton counts use the existing bounded `count` and `multiplier`; exact totals stay in the dataset and the panels.
-- The binding owns only the node IDs it produced, so static layout nodes stay untouched; an ID produced twice is an error. Changes are diffed by node ID and written with a new batched `SceneStore.apply({ upsert, remove })`: one revision and one notification, with the semantics of `remove` (children and attachments go with their parent, a removed selection clears). `throttle` defaults to 100 ms, leading and trailing.
-- **Adapters:** `@opsorama/react` and `@opsorama/vue` add `useDataset(store, select?)` for a dataset or a derived store.
-
-Movement is not streamed frame by frame. Sources carry business state, the mapper turns it into `route` or `controller` inputs, and the renderer interpolates between confirmed positions; these transitional values are not new domain data. Removing an entity cancels its behavior and selection; a snapshot without an object must not leave a ghost on the scene. Pausing the scene pauses visuals only.
-
-Out of scope for the first slice: commands and optimistic updates (below), declarative binding or query languages, a state-management library, offline persistence and product connectors. The first slice implements the core module and adapters with unit tests, migrates the e-commerce example (its simulation publishes through a push source) and adds a small data-sources example with polling and a simulated WebSocket.
+Out of scope: commands and optimistic updates (below), columnar data for visualizations, declarative binding or query languages, a state-management library, offline persistence and product connectors. The work lands in three slices: the store changes with their measurement; sources, binding and adapters with the e-commerce dashboard migrated first; then `keyedCollection` and a data-sources example with polling and a simulated WebSocket in plain JavaScript, React and Vue, with its documentation and agent guidance.
 
 ## Commands and business actions
 
