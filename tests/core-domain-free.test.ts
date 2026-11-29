@@ -68,6 +68,14 @@ describe('domain-free core and renderer', () => {
     }
   });
 
+  it('the editor core imports only @opsorama/core and names no catalog asset', () => {
+    for (const { file, source } of sources('packages/editor/src')) {
+      expect(moduleSpecifiers(source).filter(specifier => specifier.startsWith('@') && specifier !== '@opsorama/core'), file).toEqual([]);
+      expect(moduleSpecifiers(source).filter(specifier => /three|react|vue/.test(specifier)), file).toEqual([]);
+    }
+    expect(assetLiterals('packages/editor/src')).toEqual([]);
+  });
+
   it('renderer source names no catalog asset', () => {
     // 'building' is also the first phase of the initial load (`SceneLoadPhase`), not the building model.
     expect(assetLiterals('packages/three/src', new Set(['building']))).toEqual([]);

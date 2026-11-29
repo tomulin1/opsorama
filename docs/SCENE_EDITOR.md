@@ -1,6 +1,6 @@
 # Scene editor (proposal)
 
-Status: **proposal**. Nothing in this document is implemented. It expands the "scene editor producing scene JSON" item of the [roadmap](ROADMAP.md#after-the-first-release) into a design for review. Names of packages, types and commands below are proposed and may change.
+Status: **proposal, phase 1 implemented**. The editor core (`@opsorama/editor`, [README](../packages/editor/README.md)) exists; the rest of this document is a proposal. It expands the "scene editor producing scene JSON" item of the [roadmap](ROADMAP.md#after-the-first-release) into a design for review. Names of packages, types and commands in the parts not yet implemented are proposed and may change.
 
 ## Summary
 
@@ -46,41 +46,27 @@ The catalog reaches the editor core as data (descriptors and an asset validator 
 
 The editor app is one application and uses React. Embeddable editor components (`<SceneEditor>` for React and Vue with the same props and events) are a later phase and follow the adapter parity rule.
 
-### Operations
+### Operations (implemented)
+
+`@opsorama/editor` implements this layer. `createEditorSession({ definition, settings, validateAsset, historyLimit })` opens a document (a `SceneDefinition` and a `SceneSettingsPatch`), and every change goes through `apply`:
 
 ```ts
-/** One change to the edited document. Proposed; every operation is plain JSON so it can be logged, sent and replayed. */
-export type SceneOperation =
-  | { op: 'add'; node: SceneNode }
-  | { op: 'update'; id: string; set: Partial<SceneNode>; unset?: readonly string[] }
-  | { op: 'remove'; id: string }                 // removes descendants and attachments, like store.remove
-  | { op: 'rename'; id: string; newId: string }  // rewrites parentId and attachment.nodeId references
-  | { op: 'settings'; set: SceneSettingsPatch };
+import { createEditorSession, type SceneOperation } from '@opsorama/editor';
 
-export interface EditorTransaction {
-  /** Revision the author saw; a transaction touching a node changed since then is refused with `stale-node`. */
-  baseRevision: number;
-  operations: readonly SceneOperation[];
-  /** Who made it, for the history list and for undoing one AI turn at once. */
-  origin: 'user' | 'ai' | 'file';
-  label: string;
-}
-
-export interface EditorSession {
-  getSnapshot(): EditorSnapshot;                       // definition, settings, selection, problems, revision, history
-  subscribe(listener: () => void): () => void;
-  /** Validates the whole result; commits all operations or none. */
-  apply(transaction: EditorTransaction): ApplyResult;  // { ok: true, revision } | { ok: false, problems: ScenePathProblem[] }
-  /** Shows operations as ghost nodes without committing them (AI streaming, paste preview). */
-  preview(operations: readonly SceneOperation[] | null): void;
-  undo(): void;
-  redo(): void;
-  select(ids: readonly string[]): void;
-  dispose(): void;
-}
+const session = createEditorSession({ definition: { schemaVersion: 1, nodes: [{ id: 'floor', kind: 'ground', size: [20, 12] }] } });
+const operations: SceneOperation[] = [
+  { op: 'add', node: { id: 'rack-1', kind: 'asset', asset: 'rack', position: [2, 0, 0] } },
+  { op: 'update', id: 'floor', set: { label: 'Hall' } },
+  { op: 'rename', id: 'rack-1', newId: 'rack-a01' },  // rewrites parentId and attachment.nodeId references
+  { op: 'settings', set: { theme: 'midnight' } },
+];
+const result = session.apply({ label: 'Lay out hall', origin: 'ai', group: 'turn-1', baseRevision: session.getSnapshot().revision, operations });
 ```
 
-A rejected transaction returns the same problems as `validateScene` (JSON Pointer, rule, message, fix), so a person sees them in the problems panel and a model reads them as a tool result and corrects its next call.
+- A transaction commits all operations or none. It is refused with every problem when an operation is invalid (`EDITOR_RULES`), when it changes a node edited after `baseRevision` (`stale-node`), or when the result has a scene error the document did not already have (`new-error`, with the `validateScene` problems). Problems have the shape of core's `SceneProblem`: a JSON Pointer path, a stable rule, a message and a fix.
+- A document may be opened or loaded with scene errors, so a broken file can be fixed; only structural problems and invalid settings refuse it.
+- Consecutive transactions with the same `group` are one undo step. `preview(operations)` shows valid operations without committing them and lists the problems of the rest.
+- The snapshot holds the document, resolved settings (`resolveSceneSettings` from `@opsorama/core`), current problems, selection, preview, revision and the undo and redo lists.
 
 ## Manual editing
 
@@ -186,7 +172,7 @@ person ────────────────────────�
 
 ## Phases
 
-1. **Editor core:** `@opsorama/editor` with operations, transactions, history and problems; tests.
+1. **Editor core (implemented):** `@opsorama/editor` with operations, transactions, history, selection, previews and problems; tests in `tests/editor-session.test.ts`.
 2. **Manual editor:** the editor app with catalog, viewport, gizmos, snapping, inspector, problems, import and export at `/editor`.
 3. **Local bridge:** `opsorama edit`, file sync and the `opsorama editor` commands; skill update (subscription mode).
 4. **AI with API key:** `@opsorama/editor/ai`, streaming ghost previews, review and cost display.

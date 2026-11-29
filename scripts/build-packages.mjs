@@ -15,7 +15,7 @@ import { writeAgentData } from './lib/agent-data.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** Build order follows the dependency graph. */
-const PACKAGES = ['core', 'three', 'objects', 'ui', 'react', 'vue', 'cli'];
+const PACKAGES = ['core', 'editor', 'three', 'objects', 'ui', 'react', 'vue', 'cli'];
 const selected = process.argv.slice(2).length ? process.argv.slice(2) : PACKAGES;
 for (const name of selected) if (!PACKAGES.includes(name)) throw new Error(`Unknown package ${name}. Choose from: ${PACKAGES.join(', ')}.`);
 

@@ -1,0 +1,35 @@
+{
+  "name": "@opsorama/editor",
+  "version": "0.0.1",
+  "description": "Opsorama editor core: framework-free editing sessions over scene definitions with validated transactions, undo and redo, multi-selection and change previews. No browser or graphics dependencies.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      }
+    }
+  },
+  "dependencies": {
+    "@opsorama/core": "workspace:*"
+  },
+  "author": {
+    "name": "Tomas Jirsa",
+    "email": "contact@opsorama.dev"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tomulin1/opsorama.git",
+    "directory": "packages/editor"
+  }
+}

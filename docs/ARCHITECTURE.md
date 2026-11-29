@@ -81,6 +81,7 @@ Domain models are opt-in. Warehouse assets belong in the warehouse package; gene
 | `@opsorama/objects` | Catalog model factories, descriptors and definitions, the `catalogAssets` registry, and handling rules with optional move mode (`@opsorama/objects/handling`, which loads no Three.js code) | None; Three.js and `@opsorama/three` |
 | `@opsorama/react` | Component adapter and hooks | React as a peer dependency |
 | `@opsorama/vue` | Component adapter and composables | Vue as a peer dependency |
+| `@opsorama/editor` | Editing sessions over scene definitions: JSON operations, validated all-or-nothing transactions, undo and redo, multi-selection and previews (see [the scene editor design](SCENE_EDITOR.md)) | None |
 | `@opsorama/ui` | Optional HTML presentation contracts/builders, separate DOM mount and scoped CSS | None |
 | `@opsorama/cli` | The `opsorama` command: scene file checks in Node, headless rendering to PNG, catalog search, documentation and the agent skill for coding agents | None; Node.js 22, esbuild, optional `playwright-core` |
 
