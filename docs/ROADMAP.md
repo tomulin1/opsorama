@@ -34,7 +34,7 @@ Opsorama is a toolkit for declarative 3D scenes in web applications that AI codi
 - **Content (0.3):** glTF/GLB models, lighting presets with sky and fog, and quality profiles are implemented (see Implemented); next come optional post-processing (outline, bloom) and stylized rendering.
 - **Showcases beyond dashboards:** a small management game and a visualization built from the same building blocks. Dedicated visualization or game packages are considered only after these showcases.
 - **Building with AI agents:** the command-line scene check, headless rendering to an image and the agent tools (catalog, documentation and skill in the command) are implemented (see Implemented); next come agent evaluations reported per release. Every new capability also updates the agent skill, `llms.txt` and the catalog.
-- **Reach:** a Web Component adapter for other frameworks, a project scaffolder with agent instructions in its templates, a scene editor producing scene JSON, devtools and video export.
+- **Reach:** a Web Component adapter for other frameworks, a project scaffolder with agent instructions in its templates, a scene editor producing scene JSON (proposal: [SCENE_EDITOR.md](SCENE_EDITOR.md)), devtools and video export.
 - Real host integrations and read-only connectors to external data sources.
 - Streaming data contracts and grouped composition.
 - `1.0` once pilot use has shown that the contracts are stable.
