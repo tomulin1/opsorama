@@ -2,7 +2,7 @@ import type { SceneNode, SceneSettings } from '@opsorama/core';
 import type { EcommerceSnapshot } from './model';
 
 /** Seconds between scene publishes and between record updates; the feed itself runs on a finer fixed step. */
-const SCENE_INTERVAL = .1, RECORDS_INTERVAL = .25;
+export const SCENE_INTERVAL = .1, RECORDS_INTERVAL = .25;
 /** Longest frame the feed catches up on; a hidden tab stops it instead of replaying the gap. */
 const MAX_FRAME = .25;
 
