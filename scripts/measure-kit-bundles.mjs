@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Measures how much toolkit code a scene bundles for a given import: the engine alone, the full catalog, every kit, and the
- * handling rules entry (which must bundle no models).
+ * handling rules entry (which must bundle no models) and the data layer entry (which must bundle only @opsorama/core/data).
  * Each entry is bundled with esbuild (ESM, minified, browser platform) with `three` external, so the numbers cover Opsorama code
  * (@opsorama/core, @opsorama/three, @opsorama/objects) only. Prints minified and gzip sizes and the number of catalog modules included.
  *
@@ -65,15 +65,19 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
  * the catalog from 378.0 to 384.0 and the largest kit entry, work items with furniture, from 183.9 to 189.9, so the engine
  * budget was raised from 118 to 123, the catalog budget from 380 to 385 and the kit budget from 187 to 191, each about 1 above
  * the new measurement.
+ * On November 29, 2026 the data layer entry (@opsorama/core/data: sources, freshnessOf and bindScene) measured 8.5; its
+ * budget is 9.5, about 10% above.
  * Raise a budget only with a note that explains the growth.
  */
-const BUDGETS_KIB = { engine: 123, catalog: 385, kit: 191, handling: 30 };
+const BUDGETS_KIB = { engine: 123, catalog: 385, kit: 191, handling: 30, data: 9.5 };
 const camel = name => name.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase()) + 'Kit';
 // Kits are the subpaths whose source is in src/kits/; the root and other entries such as ./handling are not kits.
 const kits = Object.entries(JSON.parse(fs.readFileSync(path.join(root, 'packages/objects/package.json'), 'utf8')).exports).filter(([, source]) => source.startsWith('./src/kits/')).map(([key]) => key.slice(2));
 const entries = [
   // `rulesOnly`: the entry must bundle no model and no renderer code, only @opsorama/core and the handling modules.
   { name: 'handling rules (no models)', budget: BUDGETS_KIB.handling, rulesOnly: true, contents: `import { createHandlingState, handlingItemPolicy, bindMoveMode } from '@opsorama/objects/handling'; globalThis.x = [createHandlingState, handlingItemPolicy, bindMoveMode];` },
+  // `dataOnly`: the data layer must bundle only its own modules, not the scene store, the renderer or the catalog.
+  { name: 'core data (sources, bindScene)', budget: BUDGETS_KIB.data, dataOnly: true, contents: `import { staticSource, pollingSource, pushSource, combineSources, freshnessOf, bindScene } from '@opsorama/core/data'; globalThis.x = [staticSource, pollingSource, pushSource, combineSources, freshnessOf, bindScene];` },
   { name: 'engine only (createSceneRenderer)', budget: BUDGETS_KIB.engine, contents: `import { createSceneRenderer } from '@opsorama/three'; globalThis.x = createSceneRenderer;` },
   { name: 'full catalog (catalogAssets)', budget: BUDGETS_KIB.catalog, contents: `import { createSceneRenderer } from '@opsorama/three'; import { catalogAssets } from '@opsorama/objects'; globalThis.x = [createSceneRenderer, catalogAssets];` },
   ...kits.map(kit => ({ name: `kit ${kit}`, budget: BUDGETS_KIB.kit, contents: `import { createSceneRenderer } from '@opsorama/three'; import { ${camel(kit)} } from '@opsorama/objects/${kit}'; globalThis.x = [createSceneRenderer, ${camel(kit)}];` })),
@@ -81,13 +85,17 @@ const entries = [
 ];
 const check = process.argv.includes('--check');
 const over = [];
-for (const { name, budget, contents, rulesOnly } of entries) {
+for (const { name, budget, contents, rulesOnly, dataOnly } of entries) {
   const result = await esbuild.build({ stdin: { contents, resolveDir: root, loader: 'ts' }, bundle: true, minify: true, format: 'esm', platform: 'browser', external: ['three', 'three/*'], write: false, metafile: true, logLevel: 'silent' });
   const code = result.outputFiles[0].contents, size = code.length / 1024;
   if (rulesOnly) {
     const extra = Object.keys(result.metafile.inputs).filter(file => file.includes('packages/three/src/') || file.includes('packages/objects/src/') && !file.includes('packages/objects/src/handling/'));
     const three = Object.values(result.metafile.outputs).some(output => output.imports.some(item => item.path === 'three' || item.path.startsWith('three/')));
     if (extra.length || three) over.push(`${name}: must bundle only @opsorama/core and the handling modules, but includes ${[...extra, ...(three ? ['three'] : [])].join(', ')}.`);
+  }
+  if (dataOnly) {
+    const extra = Object.keys(result.metafile.inputs).filter(file => file.includes('packages/') && !file.includes('packages/core/src/data/'));
+    if (extra.length) over.push(`${name}: must bundle only the modules of @opsorama/core/data, but includes ${extra.join(', ')}.`);
   }
   const modules = Object.keys(result.metafile.inputs).filter(file => file.includes('packages/objects/src/')).length;
   console.log(`${name.padEnd(36)} ${size.toFixed(1).padStart(7)} KiB min  ${(zlib.gzipSync(code).length / 1024).toFixed(1).padStart(6)} KiB gzip  catalog modules: ${String(modules).padStart(2)}  budget ${budget} KiB`);

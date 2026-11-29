@@ -8,6 +8,8 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./data": "./src/data/index.ts",
+    "./data/testing": "./src/data/testing.ts",
     "./scene-definition.schema.json": "./schema/scene-definition.schema.json"
   },
   "files": [
@@ -19,6 +21,14 @@
       ".": {
         "types": "./dist/index.d.ts",
         "import": "./dist/index.js"
+      },
+      "./data": {
+        "types": "./dist/data/index.d.ts",
+        "import": "./dist/data/index.js"
+      },
+      "./data/testing": {
+        "types": "./dist/data/testing.d.ts",
+        "import": "./dist/data/testing.js"
       },
       "./scene-definition.schema.json": "./schema/scene-definition.schema.json"
     }

@@ -60,6 +60,20 @@ describe('domain-free core and renderer', () => {
     expect(assetLiterals('packages/core/src')).toEqual([]);
   });
 
+  it('the core root stays scene-only: sources, timers, requests and sockets live in @opsorama/core/data', async () => {
+    const root = sources('packages/core/src');
+    expect(root.length).toBeGreaterThan(20);
+    for (const { file, source } of root) {
+      expect(moduleSpecifiers(source).filter(specifier => specifier.startsWith('./data')), file).toEqual([]);
+      const used: string[] = [];
+      visit(source, node => { if (ts.isIdentifier(node) && /^(setTimeout|setInterval|queueMicrotask|fetch|WebSocket|EventSource|XMLHttpRequest)$/.test(node.text)) used.push(node.text); });
+      expect(used, file).toEqual([]);
+    }
+    const data = await import('@opsorama/core/data');
+    expect(Object.keys(data).filter(name => name in core)).toEqual([]);
+    expect(Object.keys(data)).toEqual(expect.arrayContaining(['pushSource', 'pollingSource', 'staticSource', 'combineSources', 'freshnessOf', 'bindScene']));
+  });
+
   it('the renderer imports no handling or move mode code', () => {
     for (const { file, source } of sources('packages/three/src')) {
       expect(moduleSpecifiers(source).filter(specifier => /handling|move-mode|@opsorama\/objects/.test(specifier)), file).toEqual([]);
