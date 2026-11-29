@@ -163,6 +163,8 @@ Today most examples keep one domain snapshot, turn it into nodes with a pure fun
 
 **1. Incremental scene writes.** `SceneStore.replace` keeps the existing frozen object of a node that is structurally equal to the current one and skips its validation; a `replace` or `upsert` that changes nothing commits nothing. A new `SceneStore.apply({ upsert, remove })` writes a batch in one commit, with the semantics of `upsert` and `remove` (contained and attached nodes go with their parent, a removed selection clears). The time spent per write is measured before and after the change. Existing hosts get cheaper writes without code changes.
 
+**Placement.** Step 1 changes `SceneStore` in the core root. Sources, `freshnessOf` and `bindScene` live in the subpath `@opsorama/core/data`, testing helpers in `@opsorama/core/data/testing`, and the framework hooks `useSource` and `useDataset` in `@opsorama/react/data` and `@opsorama/vue/data`. The core root stays scene-only: a boundary test checks that it exports nothing from `data` and contains no timers, `fetch` or sockets, and the subpath has its own bundle budget. Hosts that never import it pay nothing.
+
 **2. Sources.** A source holds the latest value of any type and its connection status, with the same `getSnapshot`/`subscribe` shape as `SceneStore`:
 
 ```ts
@@ -170,8 +172,9 @@ type ConnectionState = 'connecting' | 'live' | 'stale' | 'offline';
 interface SourceSnapshot<T> {
   value: T | undefined;          // undefined until the first value
   connection: ConnectionState;
-  updatedAt: number | null;
-  error: Error | null;
+  updatedAt: number | null;      // when the last value arrived
+  sourceTime: number | null;     // time of the data at the source, when reported
+  error: Error | null;           // last error; the last value stays
   revision: number;              // local counter
 }
 interface DataSource<T> {
@@ -181,21 +184,25 @@ interface DataSource<T> {
 }
 ```
 
+- A source starts its work when its first listener subscribes and stops 1 s after the last one leaves, so a React StrictMode double mount does not restart it and nothing runs during server rendering. A stopped polling source loads at once when a listener returns; `dispose()` ends a source for good.
+- After an error the last value stays, the connection becomes `stale` and `error` is set; repeated failures make it `offline`.
+- Every source takes an optional `initial` value, for example data rendered on the server; it starts `live` with it, so panels do not flash during hydration.
+- `freshnessOf` describes the age of the data by `sourceTime` when the source reports it (an event timestamp, a server header) and by `updatedAt` otherwise.
 - `staticSource(value)` for fixtures and snapshots.
 - `pollingSource(load, { interval, staleAfter?, offlineAfter? })` calls `load(signal)` on a timer, reports `stale` after a failed poll and `offline` after repeated failures, and aborts a pending request on dispose.
-- `pushSource(initial?)` returns a source plus `publish(value)` and `setConnection(state, error?)`; a simulation, a WebSocket or SSE handler, or any host code publishes through it.
+- `pushSource({ initial? })` returns a source plus `publish(value)` and `setConnection(state, error?)`; a simulation, a WebSocket or SSE handler, or any host code publishes through it.
 - `keyedCollection({ key, load, subscribe })` is the source for entity APIs with patch streams. Its value is a frozen `ReadonlyMap`, and it owns the snapshot-and-patch rules: revisions ordered by the upstream system, an `afterRevision` that links the snapshot to later patches, repeated event IDs dropped, a full resync after polling or a reconnect without replay, and buffering before the snapshot load when the upstream system has no cursor. Unchanged entities keep their references. An optional `reduce(current, event)` folds domain events ("order shipped", "pallet moved to R03") into the entity instead of requiring whole-entity patches, and an optional `compareRevision` orders revisions per entity, so a late event from another partition cannot overwrite newer state.
 - `combineSources({ orders, docks })` combines sources into one value; its connection is the worst of its members'.
 - `freshnessOf(snapshot, labels?)` returns the panel `freshness` input. `staleAfter` marks a silent source `stale`; the clock is injectable for tests.
 - WebSocket, SSE and product connectors are examples or separate packages, never core dependencies.
 
-**3. Binding.** `bindScene(source, store, toNodes, { throttle })` calls the host's pure `toNodes(value)` when the value changes and writes the result with `apply`. It removes only node IDs it produced, so static nodes stay untouched, and an ID another writer holds is an error. The throttle defaults to 100 ms, leading and trailing, so the latest value always arrives. `useDataset(source, select?, { throttle? })` in `@opsorama/react` and `@opsorama/vue` gives panels the snapshot or a selected part, optionally throttled for fast streams; derived values use `useMemo` or `computed`. Scene and panels read the same source revision, so they cannot disagree about a count. Quantities such as carton counts use the bounded `count` and `multiplier` that the mapper sets; exact totals stay in the value and the panels.
+**3. Binding.** `bindScene(source, store, toNodes, { throttle })` calls the host's pure `toNodes(value)` when the value changes and writes the result with `apply`. It removes only node IDs it produced, so static nodes stay untouched, and an ID another writer holds is an error. The throttle defaults to 100 ms, leading and trailing, so the latest value always arrives. `useSource(() => pollingSource(…))` creates a source once per mounted component and disposes it on unmount. `useDataset(source, select?, { throttle? })` gives panels the snapshot or a selected part, optionally throttled for fast streams; derived values use `useMemo` or `computed`. Scene and panels read the same source revision, so they cannot disagree about a count. Quantities such as carton counts use the bounded `count` and `multiplier` that the mapper sets; exact totals stay in the value and the panels.
 
-**Messaging and event platforms.** Browsers cannot speak the native protocols of Kafka or AMQP, so platforms connect over WebSocket or SSE: directly where the broker offers it (MQTT over WebSocket, NATS, RabbitMQ's Web-MQTT and Web-STOMP plugins, Azure Web PubSub, hosted services such as Ably or Pusher), otherwise through a thin gateway (Kafka through a REST proxy or a WebSocket/SSE bridge, Kinesis, Event Hubs). The gateway authenticates the viewer and filters topics; broker credentials never reach the browser. A host that keeps its own state publishes through a push source; an entity stream uses `keyedCollection`, with the snapshot from an HTTP API, the platform's position (a Kafka offset, a JetStream sequence) as `afterRevision`, event IDs deduplicating at-least-once delivery, `reduce` for domain events and `compareRevision` for partition-ordered streams. Rates beyond what the scene and panel throttles absorb are reduced at the gateway. Publishing back to the platform belongs to commands; platform clients are examples or separate packages, never core dependencies.
+**Messaging and event platforms.** Browsers cannot speak the native protocols of Kafka or AMQP, so platforms connect over WebSocket or SSE: directly where the broker offers it (MQTT over WebSocket, NATS, RabbitMQ's Web-MQTT and Web-STOMP plugins, Azure Web PubSub, hosted services such as Ably or Pusher), otherwise through a thin gateway (Kafka through a REST proxy or a WebSocket/SSE bridge, Kinesis, Event Hubs). The gateway authenticates the viewer and filters topics; broker credentials never reach the browser. A host that keeps its own state publishes through a push source; an entity stream uses `keyedCollection`, with the snapshot from an HTTP API, the platform's position (a Kafka offset, a JetStream sequence) as `afterRevision`, event IDs deduplicating at-least-once delivery, `reduce` for domain events and `compareRevision` for partition-ordered streams. Rates beyond what the scene and panel throttles absorb are reduced at the gateway. Publishing back to the platform belongs to commands; platform clients are examples or separate packages, never dependencies of core or its `data` subpath.
 
 Movement is not streamed frame by frame. Values carry business state, the mapper turns it into `route` or `controller` inputs, and the renderer interpolates between confirmed positions; these transitional values are not new domain data. Removing an entity cancels its behavior and selection; a snapshot without an object must not leave a ghost on the scene. Pausing the scene pauses visuals only. Simulations are not part of the layer: they advance from `SceneRenderer.onFrame`'s fixed step and publish through a push source.
 
-Out of scope: commands and optimistic updates (below), columnar data for visualizations, declarative binding or query languages, a state-management library, offline persistence and product connectors. The work lands in three slices: the store changes with their measurement; sources, binding and adapters with the e-commerce dashboard migrated first; then `keyedCollection` and a data-sources example in plain JavaScript, React and Vue with polling and an event stream over MQTT over WebSocket (a simulated stream when no broker runs), with its documentation and agent guidance.
+Out of scope: commands and optimistic updates (below), columnar data for visualizations, declarative binding or query languages, a state-management library, offline persistence and product connectors. The work lands in three slices: the store changes with their measurement; sources, binding and adapters with the e-commerce dashboard migrated first; then `keyedCollection` and a data-sources example in plain JavaScript, React and Vue with polling and an event stream over MQTT over WebSocket (a simulated stream when no broker runs), with its documentation, agent guidance and testing helpers (a fake clock and a manually driven source).
 
 ## Commands and business actions
 
