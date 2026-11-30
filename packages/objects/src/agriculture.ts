@@ -3,17 +3,19 @@ import type { AssetNode } from '@opsorama/core';
 import type { MaterialContext } from '@opsorama/three';
 import { anchor, block, cylinder, merged, part, wheel } from './parts';
 import { kitPalette } from './kit';
+import { steeredWheel, steerWheels } from './steering';
 
 /**
  * Farm tractor facing +z with large rear and small front wheels, glazed cab, engine hood and rear hitch.
- * Movement uses host routes only; field work and telemetry are host data. Color changes the hood, fenders and cab roof.
+ * Movement uses host routes only; the front wheels steer along the driven curve (`steerWheels`). Field work and telemetry are host data. Color changes the hood, fenders and cab roof.
  */
 export function createTractor(node: AssetNode, context?: MaterialContext): THREE.Object3D {
   const p = kitPalette(node, context), body = node.materials?.normal ?? node.color ?? p.normal;
   const tractor = new THREE.Group(); tractor.name = 'tractor';
+  const steered: THREE.Object3D[] = [];
   for (const side of [-1, 1]) {
     wheel(tractor, [side * .82, .75, -.55], .75, .42);
-    wheel(tractor, [side * .72, .45, 1.35], .45, .26);
+    steered.push(steeredWheel(tractor, [side * .72, .45, 1.35], .45, .26, 'tractor-steering-pivot'));
     // Open half-shell fender over each rear wheel.
     const fender = part(tractor, new THREE.CylinderGeometry(.86, .86, .48, 20, 1, true, 0, Math.PI), body, 'tractor-fender', { roughness: .45 });
     fender.rotation.z = Math.PI / 2; fender.position.set(side * .82, .75, -.55); (fender.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
@@ -35,6 +37,7 @@ export function createTractor(node: AssetNode, context?: MaterialContext): THREE
   const steering = part(tractor, new THREE.TorusGeometry(.15, .02, 6, 16), p.screen, 'tractor-steering'); steering.rotation.x = Math.PI / 2 - .7; steering.position.set(0, 1.72, -.28);
   block(tractor, [.3, .2, .25], [0, .55, -1.32], p.structure, 'tractor-hitch'); block(tractor, [.06, .06, .3], [0, .45, -1.55], p.trim, 'tractor-hitch');
   anchor(tractor, 'hitch', [0, .45, -1.7]); anchor(tractor, 'cab', [0, 1.4, -.6]);
+  steerWheels(tractor, node, steered, { wheelbase: 1.9, maxAngle: .6 });
   return tractor;
 }
 

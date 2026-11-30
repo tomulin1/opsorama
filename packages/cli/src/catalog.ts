@@ -106,7 +106,7 @@ export function formatAsset(details: AssetDetails): string {
   if (slots?.length) lines.push('', `Interaction slots: ${slots.join(', ')}`);
   lines.push('', 'Palette roles (SceneSettings.palette or AssetNode.materials):', ...d.palette.roles.map(role => `  ${role.role}: ${role.parts}`));
   lines.push('', `States: shown ${d.states.shown.join(', ')}${d.states.unchanged.length ? `; unchanged ${d.states.unchanged.join(', ')}` : ''}. ${d.states.parts}`);
-  lines.push(`Motion: ${d.motion.animation}. ${d.motion.staticPose}`);
+  lines.push(`Motion: ${d.motion.animation}. ${d.motion.staticPose}${d.motion.locomotion ? ` Follows travel: ${d.motion.locomotion}` : ''}`);
   if (d.evidence.limits.length) lines.push('', 'Limits:', ...d.evidence.limits.map(limit => `  - ${limit}`));
   lines.push('', 'Example node:', `  ${JSON.stringify(details.example)}`, '', `Docs: ${details.docs}  (or: opsorama docs objects/${details.asset})`);
   return lines.join('\n');

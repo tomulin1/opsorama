@@ -27,6 +27,8 @@ interface CatalogEntry {
   anchors: readonly AnchorDescriptor[];
   slots: readonly string[];
   animation: 'none' | 'local';
+  /** See `MotionDescriptor.locomotion`. */
+  locomotion?: string;
   example: string;
   notes: string;
 }
@@ -63,6 +65,7 @@ function options(entry: CatalogEntry): OptionDescriptor[] {
   if (asset === 'shopping-cart') result.push({ field: 'options.contents', type: 'ContainerContents', default: 'none', update: 'rebuild', description: 'Source-backed content lines; bounded proxies do not invent unit identities.', samples: [{ options: { contents: { lines: [{ id: 'item', title: 'Item', quantity: 2 }] } } }] });
   if (['heated-pass', 'espresso-machine', 'pizza-oven'].includes(asset)) result.push({ field: 'options.heatEnabled', type: 'boolean', default: 'true', update: 'rebuild', description: 'Visible heat glow, steam or fire independently of host State. Scene motion gates still control animation.', samples: [{ options: { heatEnabled: false } }, { options: { heatEnabled: true } }] });
   if (assetVisualStates[asset]) result.push({ field: 'state', type: 'VisualState', default: 'normal', update: 'rebuild', description: 'Native host status with the visual mapping declared below; unsupported values use the normal appearance.', samples: STATES.map(state => ({ state })) });
+  if (entry.locomotion && entry.animation !== 'local') result.push({ field: 'localMotion', type: 'boolean', default: 'true', update: 'rebuild', description: 'False builds the model without its locomotion animator, so parts that follow travel keep their built pose. A true value cannot override scene motion, pause or reduced-motion gates.', samples: [{ localMotion: false }] });
   if (entry.animation === 'local') result.push({ field: 'localMotion', type: 'boolean', default: 'true', update: 'rebuild', description: 'The renderer skips local animation when false. A true value cannot override scene motion, pause or reduced-motion gates.', samples: [{ localMotion: false }] });
   result.push({ field: 'position / rotation / scale', type: 'Vec3; rotations in radians', default: 'position [0,0,0], rotation [0,0,0], scale [1,1,1]', update: 'transform', description: 'Host placement around the documented model origin. Scale changes geometric size, never quantity.' });
   return result;
@@ -75,9 +78,9 @@ function describe(entry: CatalogEntry): ObjectDescriptor {
     palette: { roles: entry.roles, ...(entry.colorRole ? { colorRole: entry.colorRole } : {}), fixed: entry.fixed },
     customization: options(entry),
     states: assetVisualStates[entry.asset] ? { shown: assetVisualStates[entry.asset], unchanged: STATES.filter(state => !assetVisualStates[entry.asset].includes(state)), parts: 'Only native status parts respond to the supported host states; see palette roles and model notes.', alternative: 'Use the node label or host HTML record view for status text. Selection and hover use a separate renderer ring.' } : neutralModelStates(entry.name),
-    motion: { animation: entry.animation, staticPose: entry.animation === 'local' ? 'The built pose remains useful when motion is off; local animation changes only descendants.' : 'Always static; any moving placement is host-driven.', transform: TRANSFORM, policy: 'The shared scene clock owns animation time. Scene motion-off, pause and reduced motion win over instance options; disposal removes the animator.' },
+    motion: { animation: entry.animation, ...(entry.locomotion ? { locomotion: entry.locomotion } : {}), staticPose: entry.animation === 'local' ? 'The built pose remains useful when motion is off; local animation changes only descendants.' : entry.locomotion ? 'Static as built; the parts named in locomotion follow host-driven travel only.' : 'Always static; any moving placement is host-driven.', transform: TRANSFORM, policy: 'The shared scene clock owns animation time. Scene motion-off, pause and reduced motion win over instance options; disposal removes the animator.' },
     interaction: { selectable: 'Selectable when the node has entityId or selectable: true; all subparts share that node.', hit: 'Visible raycastable meshes; decorative linework and flat markings may opt out.', anchors: entry.anchors, slots: entry.slots, relationships: entry.notes },
-    lifecycle: { ownership: 'instance', textures: assetLabelSurfaces[entry.asset] ? 'Optional surface-label textures and decoding callbacks belong to the instance.' : 'None.', animator: entry.animation === 'local', update: 'Configuration and palette changes rebuild the model; transforms update the existing root. The renderer retains node and selection identity.', disposal: 'disposeObject releases geometry, mesh/line materials, label textures and the root animator. No model owns a timer or subscription.' },
+    lifecycle: { ownership: 'instance', textures: assetLabelSurfaces[entry.asset] ? 'Optional surface-label textures and decoding callbacks belong to the instance.' : 'None.', animator: entry.animation === 'local' || entry.locomotion !== undefined, update: 'Configuration and palette changes rebuild the model; transforms update the existing root. The renderer retains node and selection identity.', disposal: 'disposeObject releases geometry, mesh/line materials, label textures and the root animator. No model owns a timer or subscription.' },
     evidence: { examples: [`/docs/objects/${entry.asset}`, entry.example], tests: ['tests/object-contract.test.ts', 'tests/catalog-descriptors.test.ts'], limits: [entry.notes, 'Catalog pages provide JS/React/Vue snippets and one shared-renderer live preview; snippets are not separate standalone projects. No hardware FPS budget is asserted.'] },
   } satisfies ObjectDescriptor);
 }
@@ -1216,8 +1219,9 @@ const entries: readonly CatalogEntry[] = [
     ],
     slots: [],
     animation: "none",
+    locomotion: "The two front wheels (truck-steering-pivot) steer along the driven curve, atan(wheelbase * turnRate / speed) with a 5.3 m wheelbase, up to 0.6 rad either way; they keep their angle at stops and turn straight when the route or controller ends.",
     example: "/examples/ecommerce",
-    notes: "Faces +z, 9.6 m long, 2.55 m wide (2.9 m over the mirrors) and 3.85 m high. The closed cargo body measures 7.2 × 2.45 × 2.6 m inside and holds 14 pallets of 1.2 × 1.0 m two across (the logistics/pallet-2x7 pattern on the floor receptacle). The floor is 1.2 m high, the common dock height (TRUCK.floorTop): stand the truck on an apron that much below a hall floor to meet a loading-dock leveler. Color changes the cab and box bands. Routing and wheel motion are host or future behavior bindings. Static model, base-center pivot.",
+    notes: "Faces +z, 9.6 m long, 2.55 m wide (2.9 m over the mirrors) and 3.85 m high. The closed cargo body measures 7.2 × 2.45 × 2.6 m inside and holds 14 pallets of 1.2 × 1.0 m two across (the logistics/pallet-2x7 pattern on the floor receptacle). The floor is 1.2 m high, the common dock height (TRUCK.floorTop): stand the truck on an apron that much below a hall floor to meet a loading-dock leveler. Color changes the cab and box bands. Routes and motion controllers move it; the front wheels steer (see motion), the tires do not roll. Static model, base-center pivot.",
   },
   {
     asset: "delivery-van",
@@ -1235,8 +1239,9 @@ const entries: readonly CatalogEntry[] = [
     ],
     slots: [],
     animation: "none",
+    locomotion: "The two front wheels (van-steering-pivot) steer along the driven curve, atan(wheelbase * turnRate / speed) with a 3.35 m wheelbase, up to 0.6 rad either way; they keep their angle at stops and turn straight when the route or controller ends.",
     example: "/examples/ecommerce",
-    notes: "Faces +z like the truck and shares its wheel parts. Color changes the side stripes and bumpers; body, glass and lights are fixed. A load anchor sits behind the rear doors at the 0.55 m cargo floor height. Routing and wheel motion are host or future behavior bindings. Static model, base-center pivot, 5.2 m long, 2 m wide (2.37 m over the mirrors) and 2.45 m high.",
+    notes: "Faces +z like the truck and shares its wheel parts. Color changes the side stripes and bumpers; body, glass and lights are fixed. A load anchor sits behind the rear doors at the 0.55 m cargo floor height. Routes and motion controllers move it; the front wheels steer (see motion), the tires do not roll. Static model, base-center pivot, 5.2 m long, 2 m wide (2.37 m over the mirrors) and 2.45 m high.",
   },
   {
     asset: "cargo-bike",
@@ -1905,8 +1910,9 @@ const entries: readonly CatalogEntry[] = [
     ],
     slots: [],
     animation: "none",
+    locomotion: "The two front wheels (tractor-steering-pivot) steer along the driven curve, atan(wheelbase * turnRate / speed) with a 1.9 m wheelbase, up to 0.6 rad either way; they keep their angle at stops and turn straight when the route or controller ends.",
     example: "/examples/domain-kits",
-    notes: "Faces +z, about 2.1 × 2.6 × 3.4 m. hitch and cab anchors. Movement uses host routes only; field work and telemetry remain host data. Color changes the hood, fenders and cab roof.",
+    notes: "Faces +z, about 2.1 × 2.6 × 3.4 m. hitch and cab anchors. Movement uses host routes only; the front wheels steer (see motion). Field work and telemetry remain host data. Color changes the hood, fenders and cab roof.",
   },
   {
     asset: "grain-silo",
