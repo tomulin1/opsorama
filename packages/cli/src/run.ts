@@ -196,9 +196,9 @@ export async function run(args: readonly string[], { agentDirectory = defaultAge
       const connectionFile = writeConnection(cwd, { protocol: EDITOR_BRIDGE_PROTOCOL, url: bridge.url, token: bridge.token, file: bridge.state().file, pid: process.pid, startedAt: new Date().toISOString() });
       try {
         stream(`Editing ${bridge.state().file}${bridge.state().settingsFile ? ` with ${bridge.state().settingsFile}` : ''}. Changes are saved to disk as they happen.`);
-        stream(`Editor: ${bridge.editorUrl}`);
+        stream(`Editor: ${bridge.editorUrl}${bridge.appDirectory ? '' : ' (the page needs @opsorama/scene-builder: npm install --save-dev @opsorama/scene-builder)'}`);
         stream(`Agents: run opsorama editor state | apply | capture | watch from this directory (${connectionFile} holds the session token). Ctrl+C stops.`);
-        if (!values['no-open']) openBrowser(bridge.editorUrl);
+        if (!values['no-open'] && bridge.appDirectory) openBrowser(bridge.editorUrl);
         await untilStopped(signal);
       } finally { await bridge.close(); removeConnection(connectionFile, bridge.token); }
       return { code: 0, stdout: 'Editor closed; the scene file is up to date.', stderr: '' };

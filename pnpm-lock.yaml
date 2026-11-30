@@ -32,6 +32,9 @@ importers:
       '@opsorama/react':
         specifier: workspace:*
         version: link:packages/react
+      '@opsorama/scene-builder':
+        specifier: workspace:*
+        version: link:packages/scene-builder
       '@opsorama/three':
         specifier: workspace:*
         version: link:packages/three
@@ -104,6 +107,9 @@ importers:
       '@opsorama/react':
         specifier: workspace:*
         version: link:../../packages/react
+      '@opsorama/scene-builder':
+        specifier: workspace:*
+        version: link:../../packages/scene-builder
       '@opsorama/three':
         specifier: workspace:*
         version: link:../../packages/three
@@ -178,6 +184,9 @@ importers:
         specifier: ^0.187.0
         version: 0.187.0
     devDependencies:
+      '@opsorama/scene-builder':
+        specifier: workspace:*
+        version: link:../scene-builder
       playwright-core:
         specifier: 1.65.1
         version: 1.65.1
@@ -225,6 +234,39 @@ importers:
       react-dom:
         specifier: ^19.0.0
         version: 19.3.1(react@19.3.1)
+
+  packages/scene-builder:
+    dependencies:
+      '@opsorama/core':
+        specifier: workspace:*
+        version: link:../core
+      '@opsorama/editor':
+        specifier: workspace:*
+        version: link:../editor
+      '@opsorama/objects':
+        specifier: workspace:*
+        version: link:../objects
+      '@opsorama/react':
+        specifier: workspace:*
+        version: link:../react
+      '@opsorama/three':
+        specifier: workspace:*
+        version: link:../three
+      '@opsorama/ui':
+        specifier: workspace:*
+        version: link:../ui
+      lucide-react:
+        specifier: ^1.77.0
+        version: 1.77.0(@types/react@19.3.0)(react@19.3.1)
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.3.1
+        version: 19.3.1(react@19.3.1)
+      three:
+        specifier: ^0.187.0
+        version: 0.187.0
 
   packages/three:
     dependencies:

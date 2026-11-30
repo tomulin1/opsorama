@@ -106,4 +106,4 @@ Poses compose `position` and the y rotation of `parentId` containers; containers
 
 `opsorama edit` from `@opsorama/cli` serves the editor page on 127.0.0.1 and lets coding agents change the open scene with `opsorama editor` commands. The messages between the bridge, the page and the commands are typed here (`BridgeState`, `BridgeApplyRequest`, `BridgeApplyResult`, `BridgeRequest`, `BridgeReply`, `BridgeUpdate`, `BridgeEvent`, protocol version `EDITOR_BRIDGE_PROTOCOL`). The bridge counts its own revision across every source of change and refuses agent operations that touch a node changed after their `baseRevision` (`operationNodeIds` lists the nodes an operation list touches) before it forwards them to the page, which applies them as `origin: 'ai'` transactions. See docs/SCENE_EDITOR.md, "Mode B".
 
-The website's scene editor (`/editor`, `apps/site/src/features/editor/`) composes these parts with the React adapter; `opsorama edit` serves the same editor, built by `scripts/build-editor-app.mjs`.
+The scene builder (`@opsorama/scene-builder`) composes these parts into the editor application that the website's `/editor` shows and `opsorama edit` serves.

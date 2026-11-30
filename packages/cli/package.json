@@ -36,14 +36,19 @@
     "three": "^0.187.0"
   },
   "peerDependencies": {
-    "playwright-core": ">=1.50.0"
+    "playwright-core": ">=1.50.0",
+    "@opsorama/scene-builder": "workspace:*"
   },
   "peerDependenciesMeta": {
     "playwright-core": {
       "optional": true
+    },
+    "@opsorama/scene-builder": {
+      "optional": true
     }
   },
   "devDependencies": {
+    "@opsorama/scene-builder": "workspace:*",
     "playwright-core": "1.65.1"
   },
   "author": {

@@ -18,6 +18,7 @@
     "@opsorama/core": "workspace:*",
     "@opsorama/objects": "workspace:*",
     "@opsorama/react": "workspace:*",
+    "@opsorama/scene-builder": "workspace:*",
     "@opsorama/three": "workspace:*",
     "@opsorama/ui": "workspace:*",
     "@opsorama/vue": "workspace:*",

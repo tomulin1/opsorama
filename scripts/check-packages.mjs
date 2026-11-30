@@ -18,7 +18,9 @@ import path from 'node:path';
 import { packPackages, PACKAGES, root, run } from './lib/packages.mjs';
 
 /** Peer and type packages the consumer project borrows from this workspace. */
-const LINKED = ['three', '@types/three', 'react', 'react-dom', '@types/react', '@types/react-dom', 'vue', 'esbuild'];
+const LINKED = ['three', '@types/three', 'react', 'react-dom', '@types/react', '@types/react-dom', 'vue', 'esbuild', 'lucide-react'];
+/** Where a linked package is installed: the workspace root, or the package that depends on it (lucide-react: the scene builder). */
+const linkedSource = dep => [root, path.join(root, 'packages/scene-builder')].map(base => path.join(base, 'node_modules', dep)).find(candidate => fs.existsSync(candidate));
 const bin = name => path.join(root, 'node_modules/.bin', process.platform === 'win32' ? `${name}.cmd` : name);
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'opsorama-packages-'));
@@ -45,7 +47,7 @@ for (const name of PACKAGES) {
   }
 }
 for (const dep of LINKED) {
-  const source = fs.realpathSync(path.join(root, 'node_modules', dep));
+  const source = fs.realpathSync(linkedSource(dep));
   fs.symlinkSync(source, path.join(modules, dep), 'junction');
 }
 fs.writeFileSync(path.join(consumer, 'package.json'), JSON.stringify({ name: 'opsorama-consumer-check', private: true, type: 'module' }));
@@ -94,5 +96,9 @@ const skill = run(process.execPath, [command, 'skill', '--print'], consumer, { s
 const commandOk = good.ok && !bad.ok && bad.output.includes('Did you mean forklift?') && show.ok && show.output.includes("import { vehiclesKit } from '@opsorama/objects/vehicles'") && docs.ok && docs.output.startsWith('## Camera') && skill.ok && skill.output.startsWith('---\nname: opsorama');
 console.log(`opsorama check, catalog show, docs and skill (packed command): ${commandOk ? 'ok' : 'FAILED'}`);
 if (!commandOk) { console.log([good.output, bad.output, show.output.slice(0, 400), docs.output.slice(0, 200), skill.output.slice(0, 200)].join('\n').trim().split('\n').slice(0, 30).join('\n')); failed = true; }
+// opsorama edit serves the scene builder's packed page, found through the optional peer dependency.
+const appCheck = run(process.execPath, ['--input-type=module', '-e', "const { sceneBuilderAppDirectory } = await import('@opsorama/cli'); const directory = sceneBuilderAppDirectory(); if (!directory || !directory.includes('@opsorama/scene-builder')) throw new Error('not found: ' + directory);"], consumer, { shell: false });
+console.log(`scene builder page for opsorama edit (packed dist/app): ${appCheck.ok ? 'ok' : 'FAILED'}`);
+if (!appCheck.ok) { console.log(appCheck.output.trim().split('\n').slice(0, 10).join('\n')); failed = true; }
 fs.rmSync(temp, { recursive: true, force: true });
 process.exit(failed ? 1 : 0);

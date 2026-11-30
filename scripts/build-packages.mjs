@@ -2,7 +2,7 @@
 /**
  * Builds every publishable workspace package into its dist/ folder: ESM JavaScript with source maps and bundled
  * TypeScript declarations, one output per entry in the package's `exports` (source paths under src/). Dependencies and
- * peer dependencies stay external. Module directives such as 'use client' are preserved; CSS exports are copied unchanged, @opsorama/objects also gets dist/catalog.json, @opsorama/cli gets dist/agent and the editor page dist/editor-app, and @opsorama/core regenerates schema/scene-definition.schema.json.
+ * peer dependencies stay external. Module directives such as 'use client' are preserved; CSS exports are copied unchanged, @opsorama/objects also gets dist/catalog.json, @opsorama/cli gets dist/agent, @opsorama/scene-builder gets its page dist/app, and @opsorama/core regenerates schema/scene-definition.schema.json.
  * Workspace consumers keep importing src/ through `exports`; published tarballs use `publishConfig.exports` (dist/).
  * Usage: pnpm build:packages [package-name ...]   e.g. pnpm build:packages core three
  */
@@ -15,7 +15,7 @@ import { writeAgentData } from './lib/agent-data.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** Build order follows the dependency graph. */
-const PACKAGES = ['core', 'editor', 'three', 'objects', 'ui', 'react', 'vue', 'cli'];
+const PACKAGES = ['core', 'editor', 'three', 'objects', 'ui', 'react', 'vue', 'scene-builder', 'cli'];
 const selected = process.argv.slice(2).length ? process.argv.slice(2) : PACKAGES;
 for (const name of selected) if (!PACKAGES.includes(name)) throw new Error(`Unknown package ${name}. Choose from: ${PACKAGES.join(', ')}.`);
 
@@ -48,8 +48,8 @@ for (const name of PACKAGES.filter(name => selected.includes(name))) {
   if (name === 'core') execFileSync(process.execPath, [path.join(root, 'scripts/build-scene-schema.mjs')], { stdio: 'inherit' });
   // The command line ships the documentation pages and the agent skill for opsorama docs and opsorama skill.
   if (name === 'cli') await writeAgentData(path.join(dir, 'dist/agent'));
-  // ...and the editor page that opsorama edit serves (dist/editor-app), built from the website's editor.
-  if (name === 'cli') execFileSync(process.execPath, [path.join(root, 'scripts/build-editor-app.mjs')], { stdio: 'inherit' });
+  // The scene builder also ships its page for opsorama edit (dist/app).
+  if (name === 'scene-builder') execFileSync(process.execPath, [path.join(root, 'scripts/build-scene-builder-app.mjs')], { stdio: 'inherit' });
   if (name === 'objects') execFileSync(process.execPath, [path.join(root, 'scripts/build-catalog-json.mjs')], { stdio: 'inherit' });
   console.log(`built @opsorama/${name}: ${Object.keys(entry).length} entries`);
 }

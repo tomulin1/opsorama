@@ -16,11 +16,12 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outfile = path.join(root, 'packages/cli/.dev/bin.mjs');
 await esbuild.build({
   entryPoints: [path.join(root, 'packages/cli/src/bin.ts')], bundle: true, format: 'esm', platform: 'node', target: 'node22', outfile, logLevel: 'error',
-  // Kept external: esbuild and playwright-core load native or browser binaries; the page bundle resolves the rest itself.
-  external: ['esbuild', 'playwright-core'],
+  // Kept external: esbuild and playwright-core load native or browser binaries, and opsorama edit finds the scene builder's
+  // page through its package; the page bundle resolves the rest itself.
+  external: ['esbuild', 'playwright-core', '@opsorama/scene-builder'],
 });
 // opsorama docs and opsorama skill read the documentation pages and the skill from agent/ next to the command.
 if (['docs', 'skill'].includes(process.argv[2])) await writeAgentData(path.join(root, 'packages/cli/.dev/agent'));
-// opsorama edit serves the editor page from editor-app/ next to the command; build it once (delete it to rebuild).
-if (process.argv[2] === 'edit' && !fs.existsSync(path.join(root, 'packages/cli/.dev/editor-app/index.html'))) execFileSync(process.execPath, [path.join(root, 'scripts/build-editor-app.mjs'), path.join(root, 'packages/cli/.dev/editor-app')], { stdio: 'inherit' });
+// opsorama edit serves the page of @opsorama/scene-builder (dist/app); build it once (pnpm build:packages scene-builder rebuilds it).
+if (process.argv[2] === 'edit' && !fs.existsSync(path.join(root, 'packages/scene-builder/dist/app/index.html'))) execFileSync(process.execPath, [path.join(root, 'scripts/build-scene-builder-app.mjs')], { stdio: 'inherit' });
 await import(pathToFileURL(outfile).href);

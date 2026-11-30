@@ -24,7 +24,7 @@ test.describe('scene editor', () => {
     await openEditor(page);
     await treeNode(page, 'rack-1').click();
     await expect(page.locator('.editor-inspector-head h2')).toHaveText('A01');
-    await expect(page.locator('.hud-node-preview canvas')).toBeVisible();
+    await expect(page.locator('.sb-node-preview canvas')).toBeVisible();
     const label = page.getByLabel('Label', { exact: true });
     await label.fill('Bay A01');
     await label.press('Enter');

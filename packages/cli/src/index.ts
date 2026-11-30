@@ -10,5 +10,5 @@ export { renderScene, type RenderDiagnostics, type RenderOptions, type RenderRes
 export { HELP, run, type RunOptions, type RunResult } from './run';
 export { catalogEntries, describeAsset, formatAsset, formatEntries, searchCatalog, type AssetDetails, type CatalogEntry } from './catalog';
 export { docTopics, findDocTopic, formatTopics, installSkill, skillText, type DocTopic, type SkillInstall } from './agent';
-export { defaultEditorAppDirectory, startEditBridge, type EditBridge, type EditBridgeOptions } from './bridge';
+export { sceneBuilderAppDirectory, startEditBridge, type EditBridge, type EditBridgeOptions } from './bridge';
 export { CONNECTION_FILE, editorApply, editorCapture, editorState, editorWatch, findConnection, type EditorConnection, type EditorStateOptions } from './editor-client';

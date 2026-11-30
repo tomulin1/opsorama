@@ -1,7 +1,6 @@
-import { SceneEditor } from '@/features/editor/SceneEditor';
+import { SceneBuilderMount } from '@/features/editor/SceneBuilderMount';
 import { SiteHeader } from '@/components/toolkit/SiteHeader';
 import { pageMetadata } from '@/features/seo/site';
-import './editor.css';
 
 export const metadata = pageMetadata({
   title: 'Scene editor · Opsorama',
@@ -9,4 +8,5 @@ export const metadata = pageMetadata({
   path: '/editor',
 });
 
-export default function EditorPage() { return <SceneEditor header={<SiteHeader active="editor" />} />; }
+/** The scene builder from @opsorama/scene-builder under the website header; the builder is the same application that opsorama edit serves. */
+export default function EditorPage() { return <main className="hud-page"><SiteHeader active="editor" /><SceneBuilderMount /></main>; }

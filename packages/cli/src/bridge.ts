@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -22,7 +23,7 @@ export interface EditBridgeOptions {
   port?: number;
   /** Session token every API request must carry. Default: 32 random bytes as hex. */
   token?: string;
-  /** Directory of the built editor page (index.html and its files). Default: `editor-app` of the installed CLI. */
+  /** Directory of the built editor page (index.html and its files). Default: `dist/app` of `@opsorama/scene-builder` (`sceneBuilderAppDirectory`). */
   appDirectory?: string;
   /** Asset registry the scene is checked with. Default: the catalog. */
   assets?: AssetRegistry;
@@ -38,6 +39,8 @@ export interface EditBridge {
   readonly url: string;
   /** Address to open in a browser: the editor page with the session token in the URL fragment. */
   readonly editorUrl: string;
+  /** Directory the editor page is served from, or null when `@opsorama/scene-builder` is not installed (see `sceneBuilderAppDirectory`). */
+  readonly appDirectory: string | null;
   readonly token: string;
   readonly port: number;
   /** The current state, as `opsorama editor state` prints it. */
@@ -51,10 +54,18 @@ const EMPTY_SCENE: SceneDefinition = { schemaVersion: 1, nodes: [] };
 const text = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
 const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.map': 'application/json' };
 
-/** Default directory of the editor page: dist/editor-app next to the built CLI, also found from src/ in the workspace. */
-export function defaultEditorAppDirectory(): string {
-  for (const candidate of [path.join(cliDirectory, 'editor-app'), path.join(cliDirectory, '../dist/editor-app')]) if (fs.existsSync(path.join(candidate, 'index.html'))) return candidate;
-  return path.join(cliDirectory, 'editor-app');
+/** How to get the editor page when `@opsorama/scene-builder` is missing or not built. */
+const INSTALL_BUILDER = 'Install the scene builder next to the command: npm install --save-dev @opsorama/scene-builder (in the Opsorama repository: pnpm build:packages scene-builder).';
+
+/**
+ * Directory of the scene builder's page (`dist/app` of `@opsorama/scene-builder`, an optional peer dependency), or null
+ * when the package is not installed or not built. Agents' `opsorama editor` commands work without it.
+ */
+export function sceneBuilderAppDirectory(): string | null {
+  try {
+    const directory = path.join(path.dirname(createRequire(path.join(cliDirectory, 'index.js')).resolve('@opsorama/scene-builder/package.json')), 'dist/app');
+    return fs.existsSync(path.join(directory, 'index.html')) ? directory : null;
+  } catch { return null; }
 }
 
 class BridgeHttpError extends Error { constructor(readonly status: number, message: string) { super(message); } }
@@ -98,7 +109,7 @@ function documentChanges(before: SceneDefinition, after: SceneDefinition): NodeC
  */
 export async function startEditBridge(options: EditBridgeOptions): Promise<EditBridge> {
   const file = path.resolve(options.file), settingsFile = options.settingsFile ? path.resolve(options.settingsFile) : null;
-  const token = options.token ?? crypto.randomBytes(32).toString('hex'), appDirectory = path.resolve(options.appDirectory ?? defaultEditorAppDirectory());
+  const token = options.token ?? crypto.randomBytes(32).toString('hex'), appDirectory = options.appDirectory ? path.resolve(options.appDirectory) : sceneBuilderAppDirectory();
   const requestTimeout = options.requestTimeout ?? 15000, writeDelay = options.writeDelay ?? 150;
   const validateAsset = assetValidator(options.assets ?? catalogAssets);
 
@@ -240,9 +251,9 @@ export async function startEditBridge(options: EditBridgeOptions): Promise<EditB
   const json = (response: http.ServerResponse, status: number, value: unknown) => { response.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }); response.end(JSON.stringify(value)); };
 
   const serveApp = (response: http.ServerResponse, pathname: string) => {
+    if (!appDirectory) { response.writeHead(503, { 'content-type': 'text/plain; charset=utf-8' }); response.end(`The scene builder page is not available. ${INSTALL_BUILDER}\nAgents can still use the opsorama editor commands.`); return; }
     const target = path.resolve(appDirectory, `.${pathname === '/' ? '/index.html' : decodeURIComponent(pathname)}`);
     if (!target.startsWith(appDirectory + path.sep) || !fs.existsSync(target) || !fs.statSync(target).isFile()) {
-      if (pathname === '/') { response.writeHead(503, { 'content-type': 'text/plain; charset=utf-8' }); response.end(`The editor page is not built (${appDirectory}). In the Opsorama repository, run: pnpm build:packages cli\nAgents can still use the opsorama editor commands.`); return; }
       response.writeHead(404, { 'content-type': 'text/plain' }); response.end('Not found'); return;
     }
     response.writeHead(200, { 'content-type': MIME[path.extname(target)] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
@@ -310,7 +321,7 @@ export async function startEditBridge(options: EditBridgeOptions): Promise<EditB
   const port = (server.address() as { port: number }).port, url = `http://127.0.0.1:${port}`;
   let closed: Promise<void> | null = null;
   return {
-    url, token, port, editorUrl: `${url}/#token=${token}`, state,
+    url, token, port, editorUrl: `${url}/#token=${token}`, appDirectory, state,
     close() {
       closed ??= (async () => {
         if (readTimer) clearTimeout(readTimer);

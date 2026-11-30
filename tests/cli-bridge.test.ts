@@ -67,6 +67,7 @@ describe('editor bridge without an editor page', () => {
     const status = await new Promise<number>(resolve => http.get({ host: '127.0.0.1', port: bridge.port, path: '/api/state', headers: { host: 'attacker.example', authorization: `Bearer ${bridge.token}` } }, response => { response.resume(); resolve(response.statusCode ?? 0); }));
     expect(status).toBe(403);
     expect(bridge.editorUrl).toBe(`http://127.0.0.1:${bridge.port}/#token=${bridge.token}`);
+    expect(bridge.appDirectory).toBe(dir);
   });
 
   it('loads changes made to the file on disk and reports a file that is not JSON', async () => {
@@ -146,7 +147,7 @@ describe('opsorama edit and opsorama editor', () => {
     const lines: string[] = [], controller = new AbortController();
     const editing = run(['edit', 'warehouse.json', '--no-open'], { cwd: work, stream: line => lines.push(line), signal: controller.signal });
     await until(() => lines.length === 3, 'the start lines');
-    expect(lines[1]).toMatch(/^Editor: http:\/\/127\.0\.0\.1:\d+\/#token=[0-9a-f]{64}$/);
+    expect(lines[1]).toMatch(/^Editor: http:\/\/127\.0\.0\.1:\d+\/#token=[0-9a-f]{64}/);
     expect(fs.existsSync(path.join(work, '.opsorama/editor.json'))).toBe(true);
     expect(readScene(path.join(work, 'warehouse.json'))).toEqual({ schemaVersion: 1, nodes: [] });
 

@@ -4,7 +4,7 @@ import { DEFAULT_SETTINGS, LIGHTING_PRESETS, QUALITY_LEVELS, type SceneNode, typ
 import type { EditorProblem, EditorSession, EditorSnapshot } from '@opsorama/editor';
 import { assetDescriptors } from '@opsorama/objects';
 import { StatusBadge } from '@opsorama/react/ui';
-import { HudNodePreview } from '@/features/example-hud';
+import { BuilderNodePreview } from './hud';
 
 const STATES: readonly VisualState[] = ['normal', 'busy', 'warning', 'critical', 'inactive'];
 const DEGREES = 180 / Math.PI;
@@ -66,7 +66,7 @@ export function Inspector(props: InspectorProps) {
 function MultiSelection({ snapshot }: { snapshot: EditorSnapshot }) {
   const nodes = snapshot.selection.map(id => snapshot.document.definition.nodes.find(node => node.id === id)).filter((node): node is SceneNode => !!node);
   return <div className="editor-inspector">
-    <header className="editor-inspector-head"><span className="hud-eyebrow">SELECTION</span><h2>{nodes.length} nodes</h2></header>
+    <header className="editor-inspector-head"><span className="sb-eyebrow">SELECTION</span><h2>{nodes.length} nodes</h2></header>
     <ul className="editor-chip-list">{nodes.map(node => <li key={node.id}>{node.id}</li>)}</ul>
     <p className="editor-hint">Drag any selected node to move them together. Arrange in the toolbar aligns, distributes and groups them; R rotates each, Ctrl+D duplicates, Delete removes.</p>
   </div>;
@@ -87,9 +87,9 @@ function NodeInspector({ node, session, snapshot, step, onRefused }: { node: Sce
   const errors = problems.filter(problem => problem.severity === 'error').length;
 
   return <div className="editor-inspector">
-    <HudNodePreview nodeId={errors ? null : node.id} />
+    <BuilderNodePreview nodeId={errors ? null : node.id} />
     <header className="editor-inspector-head">
-      <span className="hud-eyebrow">{node.kind === 'asset' ? `ASSET · ${node.asset}` : node.kind.toUpperCase()}</span>
+      <span className="sb-eyebrow">{node.kind === 'asset' ? `ASSET · ${node.asset}` : node.kind.toUpperCase()}</span>
       <h2>{node.label ?? descriptor?.name ?? node.id}</h2>
       <div className="editor-badges">
         <StatusBadge label={errors ? `${errors} error${errors === 1 ? '' : 's'}` : 'Valid'} tone={errors ? 'critical' : 'success'} />
@@ -170,7 +170,7 @@ function SettingsInspector({ session, snapshot, onRefused }: InspectorProps) {
   };
   const saved = Object.keys(snapshot.document.settings);
   return <div className="editor-inspector">
-    <header className="editor-inspector-head"><span className="hud-eyebrow">SCENE</span><h2>Scene settings</h2>
+    <header className="editor-inspector-head"><span className="sb-eyebrow">SCENE</span><h2>Scene settings</h2>
       <p className="editor-hint">Nothing is selected. These settings are saved with the scene. The editor shows the grid while snapping and keeps motion off unless Preview motion is on.</p></header>
     <Section title="Look">
       <Field label="Theme"><select aria-label="Theme" value={settings.theme} onChange={event => change('Change theme', 'theme', event.target.value)}><option>light</option><option>midnight</option></select></Field>

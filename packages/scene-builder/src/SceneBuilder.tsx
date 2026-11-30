@@ -1,4 +1,3 @@
-'use client';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ChangeEvent, type ReactNode } from 'react';
 import { AlertTriangle, Anchor, Bot, Braces, Copy, FilePlus2, FolderOpen, History, LayoutGrid, Layers, PenTool, Plus, Redo2, RotateCw, Save, Trash2, Undo2, X } from 'lucide-react';
 import { createSceneStore, type SceneDefinition, type SceneNode, type SceneSettingsPatch, type SceneStore, type Selection, type Vec3 } from '@opsorama/core';
@@ -10,10 +9,9 @@ import { assetValidator, type ScenePointerEvent, type SceneRenderer } from '@ops
 import { assetDescriptors, catalogAssets } from '@opsorama/objects';
 import { DashboardProvider, SceneCanvas } from '@opsorama/react';
 import { DataPanel, StatusBadge } from '@opsorama/react/ui';
-import { HudZoom } from '@/features/example-hud';
+import { BuilderZoom } from './hud';
 import { snapToGrid, starterScene, type NodeTemplate } from './catalog';
 import { Inspector } from './Inspector';
-import '@opsorama/ui/styles.css';
 import { AddPanel, ArrangePanel, Outliner, ReviewPanel } from './panels';
 
 const validateAsset = assetValidator(catalogAssets);
@@ -73,18 +71,16 @@ const BRIDGE_STATUS: Record<BridgeStatus, { label: string; tone: 'success' | 'wa
   live: { label: 'Live', tone: 'success' }, reconnecting: { label: 'Reconnecting', tone: 'warning' }, replaced: { label: 'Open in another tab', tone: 'critical' }, closed: { label: 'Disconnected', tone: 'critical' },
 };
 
-export interface SceneEditorProps {
+export interface SceneBuilderProps {
   /**
    * The local bridge of `opsorama edit`. With it the editor opens the bridge's scene file, applies the requests of coding
    * agents and changes on disk as undoable steps, reports every edit so the file stays in sync, and keeps no browser copy.
    */
   bridge?: EditorBridgeLink;
-  /** Rendered above the editor, for example the website header. */
-  header?: ReactNode;
 }
 
-/** The visual scene editor: a full-viewport scene with docked bars and floating panels, in the style of the example HUDs. */
-export function SceneEditor({ bridge, header }: SceneEditorProps = {}) {
+/** The scene builder: a full-size scene with docked bars and floating panels. Mounted by `mountSceneBuilder`. */
+export function SceneBuilder({ bridge }: SceneBuilderProps = {}) {
   const [session] = useState(() => createEditorSession(bridge ? { definition: bridge.initial.document.definition, settings: bridge.initial.document.settings, validateAsset } : { definition: starterScene, validateAsset }));
   const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getSnapshot);
   const [store, setStore] = useState<SceneStore | null>(null);
@@ -355,14 +351,13 @@ export function SceneEditor({ bridge, header }: SceneEditorProps = {}) {
   const toggle = (panel: FloatingPanel) => setFloating(current => current === panel ? null : panel);
   const status = errors ? { label: `${errors} error${errors === 1 ? '' : 's'}`, tone: 'critical' as const } : warnings ? { label: `${warnings} warning${warnings === 1 ? '' : 's'}`, tone: 'warning' as const } : { label: 'Valid', tone: 'success' as const };
 
-  return <main className="hud-page editor-page">
-    {header}
-    <section ref={viewportRef} className="hud-viewport editor-viewport" aria-label="Scene editor" data-floating={floating ?? 'none'} data-left-panel={hasSelection ? 'none' : 'browser'}>
+  return <div className="sb-page scene-builder">
+    <section ref={viewportRef} className="sb-viewport editor-viewport" aria-label="Scene editor" data-floating={floating ?? 'none'} data-left-panel={hasSelection ? 'none' : 'browser'}>
       {store ? <DashboardProvider store={store}>
-        <div className="hud-scene-surface"><SceneCanvas assets={catalogAssets} className="hud-canvas" wheelZoom plugins={plugins} onReady={onReady} onSelect={onSelect} onPointer={onPointer} /></div>
+        <div className="sb-scene-surface"><SceneCanvas assets={catalogAssets} className="sb-canvas" wheelZoom plugins={plugins} onReady={onReady} onSelect={onSelect} onPointer={onPointer} /></div>
 
         <DataPanel className="editor-bar editor-topbar editor-navigation" label="Document" density="compact">
-          <div className="editor-document"><span className="hud-symbol dp-tone" data-tone="info"><PenTool size={16} /></span><div className="editor-document-title"><span className="hud-eyebrow">SCENE EDITOR</span><h1 title={fileName}>{fileName}</h1></div></div>
+          <div className="editor-document"><span className="sb-symbol dp-tone" data-tone="info"><PenTool size={16} /></span><div className="editor-document-title"><span className="sb-eyebrow">SCENE EDITOR</span><h1 title={fileName}>{fileName}</h1></div></div>
           <div className="editor-file-actions">
             <button type="button" onClick={newScene}><FilePlus2 size={14} />New</button>
             <button type="button" onClick={() => fileInput.current?.click()}><FolderOpen size={14} />Open</button>
@@ -375,7 +370,7 @@ export function SceneEditor({ bridge, header }: SceneEditorProps = {}) {
         </DataPanel>
 
         <div className="editor-left">
-          <DataPanel className="editor-browser" label="Scene and catalog" density="compact" slots={{ header: <div className="hud-side-tabs" role="group" aria-label="Left panel">
+          <DataPanel className="editor-browser" label="Scene and catalog" density="compact" slots={{ header: <div className="sb-side-tabs" role="group" aria-label="Left panel">
             <button type="button" aria-pressed={tab === 'scene'} onClick={() => setTab('scene')}><Layers size={14} />Scene<small>{snapshot.document.definition.nodes.length}</small></button>
             <button type="button" aria-pressed={tab === 'add'} onClick={() => setTab('add')}><Plus size={14} />Add</button>
           </div> }}>
@@ -383,43 +378,43 @@ export function SceneEditor({ bridge, header }: SceneEditorProps = {}) {
           </DataPanel>
         </div>
 
-        <DataPanel className="hud-side-panel editor-inspector-panel" label="Inspector" density="compact">
+        <DataPanel className="sb-side-panel editor-inspector-panel" label="Inspector" density="compact">
           <Inspector session={session} snapshot={snapshot} step={gridStep} onRefused={refuse} />
         </DataPanel>
 
-        {floating && <DataPanel className="editor-floating" title={FLOATING[floating].title} label={FLOATING[floating].title} density="compact" slots={{ icon: FLOATING[floating].icon, actions: <button type="button" className="hud-icon-button" aria-label={`Close ${FLOATING[floating].title.toLowerCase()}`} onClick={() => setFloating(null)}><X size={16} /></button> }}>
+        {floating && <DataPanel className="editor-floating" title={FLOATING[floating].title} label={FLOATING[floating].title} density="compact" slots={{ icon: FLOATING[floating].icon, actions: <button type="button" className="sb-icon-button" aria-label={`Close ${FLOATING[floating].title.toLowerCase()}`} onClick={() => setFloating(null)}><X size={16} /></button> }}>
           {floating === 'arrange' ? <ArrangePanel snapshot={snapshot} actions={arrangeActions} /> : <ReviewPanel view={floating} snapshot={snapshot} onSelect={id => session.select([id])} />}
         </DataPanel>}
 
         {(notice || snapLabel) && <div className="editor-notice" role={notice?.tone === 'error' && !snapLabel ? 'alert' : 'status'} data-tone={snapLabel ? 'snap' : notice?.tone}>
-          {snapLabel ? <><Anchor size={14} aria-hidden="true" /><span>Snapped to {snapLabel}</span></> : <><span>{notice!.text}</span><button type="button" className="hud-icon-button" aria-label="Dismiss" onClick={() => setNotice(null)}><X size={14} /></button></>}
+          {snapLabel ? <><Anchor size={14} aria-hidden="true" /><span>Snapped to {snapLabel}</span></> : <><span>{notice!.text}</span><button type="button" className="sb-icon-button" aria-label="Dismiss" onClick={() => setNotice(null)}><X size={14} /></button></>}
         </div>}
 
-        <DataPanel className="editor-bar editor-bottombar hud-viewport-toolbar editor-toolbar" label="Editor tools" density="compact">
-          <div className="hud-toolbar-group" role="group" aria-label="History">
+        <DataPanel className="editor-bar editor-bottombar sb-viewport-toolbar editor-toolbar" label="Editor tools" density="compact">
+          <div className="sb-toolbar-group" role="group" aria-label="History">
             <button type="button" onClick={() => session.undo()} disabled={!snapshot.undo.length} title={snapshot.undo.at(-1) ? `Undo ${snapshot.undo.at(-1)!.label} (Ctrl+Z)` : 'Nothing to undo'}><Undo2 size={14} />Undo</button>
             <button type="button" onClick={() => session.redo()} disabled={!snapshot.redo.length} title={snapshot.redo.at(-1) ? `Redo ${snapshot.redo.at(-1)!.label} (Ctrl+Shift+Z)` : 'Nothing to redo'}><Redo2 size={14} />Redo</button>
           </div>
-          <div className="hud-toolbar-group editor-tool-divider" role="group" aria-label="Selection">
+          <div className="sb-toolbar-group editor-tool-divider" role="group" aria-label="Selection">
             <button type="button" onClick={() => rotateSelection(1)} disabled={!hasSelection} title="Rotate 15° (R, Shift+R back)"><RotateCw size={14} />Rotate</button>
             <button type="button" onClick={duplicateSelection} disabled={!hasSelection} title="Duplicate (Ctrl+D)"><Copy size={14} />Duplicate</button>
             <button type="button" onClick={removeSelection} disabled={!hasSelection} title="Remove (Delete)"><Trash2 size={14} />Remove</button>
             <button type="button" aria-pressed={floating === 'arrange'} onClick={() => toggle('arrange')} title="Align, distribute, group and array"><LayoutGrid size={14} />Arrange</button>
           </div>
-          <div className="hud-toolbar-group editor-tool-divider" role="group" aria-label="Snapping">
+          <div className="sb-toolbar-group editor-tool-divider" role="group" aria-label="Snapping">
             <label className="editor-snap"><span>Grid</span><select aria-label="Grid snapping" value={gridStep} onChange={event => setGridStep(Number(event.target.value))}>{GRID_STEPS.map(step => <option key={step} value={step}>{step ? `${step} m` : 'Off'}</option>)}</select></label>
             <button type="button" aria-pressed={anchorSnap} onClick={() => setAnchorSnap(value => !value)} title="Snap dragged nodes to the anchors of other models"><Anchor size={14} />Anchors</button>
           </div>
-          <div className="hud-toolbar-group editor-tool-divider" role="group" aria-label="Review">
+          <div className="sb-toolbar-group editor-tool-divider" role="group" aria-label="Review">
             <button type="button" aria-pressed={floating === 'problems'} onClick={() => toggle('problems')}><AlertTriangle size={14} />Problems{snapshot.problems.length ? <span className="editor-count" data-tone={errors ? 'critical' : 'warning'}>{snapshot.problems.length}</span> : null}</button>
             <button type="button" aria-pressed={floating === 'history'} onClick={() => toggle('history')}><History size={14} />History</button>
             <button type="button" aria-pressed={floating === 'json'} onClick={() => toggle('json')}><Braces size={14} />JSON</button>
           </div>
-          <label className="hud-motion"><input type="checkbox" checked={motion} onChange={event => setMotion(event.target.checked)} />Preview motion</label>
+          <label className="sb-motion"><input type="checkbox" checked={motion} onChange={event => setMotion(event.target.checked)} />Preview motion</label>
           <span className="editor-shortcuts">Drag to move · ring turns · arrow lifts · Shift+click adds</span>
-          <HudZoom rendererRef={rendererRef} defaultZoom={DEFAULT_ZOOM} />
+          <BuilderZoom rendererRef={rendererRef} defaultZoom={DEFAULT_ZOOM} />
         </DataPanel>
-      </DashboardProvider> : <div className="hud-scene-surface" />}
+      </DashboardProvider> : <div className="sb-scene-surface" />}
     </section>
-  </main>;
+  </div>;
 }

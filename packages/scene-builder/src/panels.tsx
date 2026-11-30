@@ -1,11 +1,10 @@
 'use client';
 import { useEffect, useState, type DragEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
-import Image from 'next/image';
 import { AlignHorizontalDistributeCenter, AlignHorizontalJustifyCenter, AlignVerticalDistributeCenter, AlignVerticalJustifyCenter, Box, ChevronRight, CornerLeftUp, Group, LayoutGrid, Search, Ungroup } from 'lucide-react';
 import type { SceneNode } from '@opsorama/core';
 import { MAX_ARRAY_COPIES, type EditorSnapshot } from '@opsorama/editor';
 import { CATALOG_KITS, type CatalogKit } from '@opsorama/objects';
-import { catalogObjects } from '@/features/docs/objects';
+import { renderThumbnails } from './thumbnails';
 import { editorPrimitives, kitName, searchCatalog, type NodeTemplate } from './catalog';
 
 /** MIME type of node IDs dragged inside the outliner. */
@@ -56,8 +55,7 @@ function useThumbnails(assets: readonly string[]) {
   const key = assets.join('|');
   useEffect(() => {
     const abort = new AbortController();
-    const items = assets.map(asset => catalogObjects.find(item => item.asset === asset && item.slug === asset)).filter(item => !!item);
-    void import('@/features/docs/object-rendering').then(({ renderThumbnails }) => abort.signal.aborted ? undefined : renderThumbnails(items, (slug, image) => setImages(previous => previous[slug] === image ? previous : { ...previous, [slug]: image }), abort.signal)).catch(() => {});
+    void renderThumbnails(assets, (asset, image) => setImages(previous => previous[asset] === image ? previous : { ...previous, [asset]: image }), abort.signal).catch(() => {});
     return () => abort.abort();
     // `key` stands for the asset list.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -80,7 +78,7 @@ export function AddPanel({ onAdd }: { onAdd: (base: string, template: NodeTempla
     <div className="editor-primitives">{editorPrimitives.map(primitive => <button type="button" key={primitive.key} onClick={() => onAdd(primitive.key, primitive.node as NodeTemplate)}>{primitive.name}</button>)}</div>
     <h3>Catalog · {results.length}</h3>
     <ul className="editor-catalog">{results.map((entry, index) => <li key={entry.asset}><button type="button" onClick={() => onAdd(entry.asset, { kind: 'asset', asset: entry.asset })} title={entry.purpose}>
-      <span className="editor-thumb">{images[entry.asset] && index < VISIBLE_THUMBNAILS ? <Image unoptimized src={images[entry.asset]} alt="" width={120} height={85} /> : <Box size={20} strokeWidth={1.3} aria-hidden="true" />}</span>
+      <span className="editor-thumb">{images[entry.asset] && index < VISIBLE_THUMBNAILS ? <img src={images[entry.asset]} alt="" width={120} height={85} /> : <Box size={20} strokeWidth={1.3} aria-hidden="true" />}</span>
       <strong>{entry.name}</strong><small>{kitName(entry.kit)}</small></button></li>)}</ul>
     <p className="editor-hint">A new node lands at the centre of the view, snapped to the grid. Thumbnails show the first {VISIBLE_THUMBNAILS} results.</p>
   </div>;

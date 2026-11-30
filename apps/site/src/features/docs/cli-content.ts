@@ -7,11 +7,13 @@ export const cliArticle: DocArticle = {
   sections: [
     { id: 'install', title: 'Install', paragraphs: [
       '@opsorama/cli provides the opsorama command for Node.js 22 or newer. It checks scene files (SceneDefinition JSON) against the scene rules and the object catalog, renders them with the same renderer and catalog your application uses, and gives coding agents the catalog, the documentation pages and the agent skill of the installed version, with no network access.',
-      'Checking needs nothing else. Rendering runs headless Chromium through playwright-core, an optional peer dependency: install it and its browser once, or use an installed Chrome or Edge with --channel chrome or --channel msedge.',
+      'Checking needs nothing else. Rendering runs headless Chromium through playwright-core, an optional peer dependency: install it and its browser once, or use an installed Chrome or Edge with --channel chrome or --channel msedge. The editor page of opsorama edit comes from @opsorama/scene-builder, another optional peer dependency.',
     ], code: `npm install --save-dev @opsorama/cli
 # for opsorama render:
 npm install --save-dev playwright-core
-npx playwright install chromium`, language: 'bash' },
+npx playwright install chromium
+# for the editor page of opsorama edit:
+npm install --save-dev @opsorama/scene-builder`, language: 'bash' },
     { id: 'check', title: 'Check scene files', paragraphs: [
       'opsorama check runs validateScene with assetValidator over the whole object catalog, so it reports the scene rules, unknown asset names (with the closest catalog name) and options a model does not accept. It accepts several files and prints every problem with its JSON Pointer path, rule, message and fix.',
       'Warnings (unknown-key, usually a typo) do not fail the check unless you pass --strict. A file that cannot be read or is not JSON is reported as an error.',
@@ -48,7 +50,7 @@ npx opsorama docs camera
 npx opsorama skill            # .claude/skills/opsorama/SKILL.md
 npx opsorama skill --print > docs/opsorama-skill.md`, language: 'bash' },
     { id: 'edit', title: 'Edit a scene file visually, with an agent', paragraphs: [
-      'opsorama edit scene.json opens the visual scene editor on a scene file and keeps the file in sync in both directions until you stop it with Ctrl+C. It starts a local bridge on 127.0.0.1 with a random session token, serves the editor page from the installed package and opens it in your browser (--no-open prints the address instead). A missing file is created with an empty scene; a file with scene errors opens so you can fix it. Every change in the editor is written to the file at once, and a change another program makes to the file appears in the editor as one undoable step. Settings are saved only with --settings settings.json.',
+      'opsorama edit scene.json opens the visual scene editor on a scene file and keeps the file in sync in both directions until you stop it with Ctrl+C. It starts a local bridge on 127.0.0.1 with a random session token, serves the page of the scene builder (@opsorama/scene-builder, an optional peer dependency) and opens it in your browser (--no-open prints the address instead). A missing file is created with an empty scene; a file with scene errors opens so you can fix it. Every change in the editor is written to the file at once, and a change another program makes to the file appears in the editor as one undoable step. Settings are saved only with --settings settings.json.',
       'Coding agents drive the open editor with opsorama editor commands from the same directory or below it (opsorama edit writes .opsorama/editor.json there, with the session token: keep .opsorama/ out of version control). They print JSON. editor state returns the scene, the revision, the person\'s selection, so "this rack" means what the person selected, and the problems; --selection and --region=x,z,width,depth narrow the nodes. editor apply takes a JSON file (or - for stdin) with an array of scene operations or { "operations": [...], "label": "..." } and applies them as one transaction with the editor\'s rules: all or nothing, no new scene errors, and with --base-revision no node the person changed since. The change appears live in the editor and the person can undo it. editor capture saves the current view (--node centres one node) as a PNG, and editor watch prints one JSON line for each change and selection, so the agent sees the person\'s edits.',
       'This is how a Claude Pro or Max subscription, or any other coding agent plan, edits scenes with you: the agent runs on your machine and uses these commands; no API key is needed and nothing leaves your machine. Without an editor page open, editor apply still works on the file, with the same rules.',
     ], code: `npx opsorama edit warehouse.json
