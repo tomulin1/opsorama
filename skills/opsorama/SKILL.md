@@ -39,6 +39,14 @@ Opsorama draws a 3D scene of an operational space (a warehouse, shop, office, da
 
 `npx opsorama docs` lists the documentation pages of the installed version, and `npx opsorama docs <topic>` prints one as Markdown, for example `docs camera`, `docs validation`, `docs primitives`, `docs api/renderer` or `docs objects/forklift`. Read the page for the feature you are about to use instead of guessing its API. `npx opsorama skill` installs or updates this skill in `.claude/skills/opsorama` for the installed version (`--force` replaces a changed copy).
 
+## Editing a scene with the person in the visual editor
+
+When the person runs `npx opsorama edit scene.json`, the scene file is open in the visual editor in their browser and kept in sync. Work through the editor instead of rewriting the file, so your changes appear live and the person can undo them:
+
+1. `npx opsorama editor state` (from the directory where `opsorama edit` runs, or below it) prints JSON: the scene, `revision`, the person's `selection` (the last ID is the primary one: "this", "the selected rack") and `problems`. `--selection` keeps only the selected nodes; `--region=x,z,width,depth` only nodes in that ground rectangle.
+2. Write scene operations (`add` with a `node`, `update` with `set`/`unset`, `remove`, `rename` with `newId`, `settings`) and apply them as one step: `npx opsorama editor apply ops.json --label "Add aisle B" --base-revision <revision>` (or `-` to read stdin). It is all or nothing; a refusal (exit status 1) lists each problem with its path, rule and fix, and `stale-node` means the person changed that node since: read the state again and redo the operations. Use one `--group` for several applies of one task so the person undoes them together.
+3. `npx opsorama editor capture -o view.png` (optionally `--node <id>`) saves the person's view as an image; look at it to check the result. `npx opsorama editor watch` prints the person's edits as JSON lines.
+
 ## Lifecycle rules
 
 - `SceneCanvas` disposes its renderer on unmount. The store belongs to your component: call `store.dispose()` when the dashboard goes away for good. In plain JavaScript dispose in reverse order: listeners, subscriptions, `renderer.dispose()`, `store.dispose()`.

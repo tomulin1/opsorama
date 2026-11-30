@@ -1,6 +1,6 @@
 # Scene editor (proposal)
 
-Status: **proposal, phases 1 and 2 implemented**. The editor core (`@opsorama/editor`, [README](../packages/editor/README.md)) and the editor page `/editor` exist (see [Phases](#phases)); the rest of this document is a proposal. It expands the "scene editor producing scene JSON" item of the [roadmap](ROADMAP.md#after-the-first-release) into a design for review. Names of packages, types and commands in the parts not yet implemented are proposed and may change.
+Status: **proposal, phases 1 to 3 implemented**. The editor core (`@opsorama/editor`, [README](../packages/editor/README.md)), the editor page `/editor` and the local bridge `opsorama edit` ([CLI README](../packages/cli/README.md)) exist (see [Phases](#phases)); the rest of this document is a proposal. It expands the "scene editor producing scene JSON" item of the [roadmap](ROADMAP.md#after-the-first-release) into a design for review. Names of packages, types and commands in the parts not yet implemented are proposed and may change.
 
 ## Summary
 
@@ -138,14 +138,18 @@ person ────────────────────────�
                                                                           scene.json on disk
 ```
 
-- `opsorama edit scene.json` starts the local bridge on `127.0.0.1` with a random session token, opens the editor served from the installed package and keeps `scene.json` in sync in both directions (atomic writes; a change on disk that conflicts with unsaved edits is shown as a diff to resolve).
-- **File channel:** any agent that edits `scene.json` directly is shown live; the editor validates the new file and loads it as one `origin: 'file'` transaction, or shows its problems and keeps the last valid scene.
+Implemented (phase 3) as described below; differences from the first proposal are noted.
+
+- `opsorama edit scene.json` starts the local bridge on `127.0.0.1` with a random session token, opens the editor served from the installed package (`dist/editor-app`) and keeps `scene.json` in sync in both directions with atomic writes. Every change is written at once, so the editor has no unsaved edits and there is no conflict to resolve (the proposal's diff view is not needed). Settings are synced only with `--settings settings.json`. Requests must carry the token and name 127.0.0.1 or localhost as their host.
+- While an editor page is connected it holds the document: the bridge forwards agent operations and file changes to it and writes what it reports. Without a page, the bridge applies operations itself with an `EditorSession` and the same rules. The bridge counts its own revision across all sources and checks `baseRevision` itself.
+- **File channel:** any agent that edits `scene.json` directly is shown live; the editor validates the new file and loads it as one `origin: 'file'` transaction, or reports its problems and keeps the last valid scene.
 - **Command channel** for finer control and visual feedback, all printing JSON:
-  - `opsorama editor state [--selection] [--region x,z,w,d]` — the scene summary and the person's current selection, so "this rack" means what the person selected;
-  - `opsorama editor apply ops.json` (or `-` for stdin) — the same `apply_operations` transaction, with problems on failure;
-  - `opsorama editor capture --out view.png [--node id]` — the current view as an image;
-  - `opsorama editor watch` — a stream of the person's edits, so the agent sees manual changes.
-- `opsorama skill` adds an editor section to the agent skill, so an agent knows these commands without the repository.
+  - `opsorama editor state [--selection] [--region=x,z,w,d]` — the scene, the revision, the person's current selection, so "this rack" means what the person selected, and the problems;
+  - `opsorama editor apply ops.json` (or `-` for stdin) `[--label] [--base-revision] [--group]` — the same `apply_operations` transaction, with problems on failure (exit status 1);
+  - `opsorama editor capture --out view.png [--node id]` — the current view as an image, optionally centred on a node (labels are not drawn);
+  - `opsorama editor watch` — a stream of the person's edits and selections as JSON lines, so the agent sees manual changes.
+- The commands find the bridge through `.opsorama/editor.json` in the directory where `opsorama edit` runs (or a parent of the agent's directory); it holds the token and belongs out of version control.
+- The agent skill has an editor section, so an agent knows these commands without the repository.
 - Works offline from opsorama.dev, uses no API key and spends only the person's agent plan.
 
 ### Shared rules for both modes
@@ -174,7 +178,7 @@ person ────────────────────────�
 
 1. **Editor core (implemented):** `@opsorama/editor` with operations, transactions, history, selection, previews and problems; tests in `tests/editor-session.test.ts`.
 2. **Manual editor (implemented):** the editor page at `/editor` (`apps/site/src/features/editor/`), a full-viewport scene with the HUD panels of the examples in a more translucent dark variant. A document bar docked to the top edge holds new, open, save and validity, and a tool bar docked to the bottom edge holds the tools and zoom; between them float a browser with the outliner (drag rows onto a group or asset to reparent in place) and the catalog with live thumbnails and primitives, an inspector that starts with a live 3D copy of the node (identity, transform, appearance, model options from the descriptor, node JSON) or shows scene settings, The tool bar has undo and redo, rotate, duplicate, remove, grid and anchor snapping, preview motion, zoom and the floating Arrange (align, distribute, group, ungroup, array), Problems, History and JSON panels. In the scene, the selection drags over the ground (`createEditorDragPlugin`, snapping to the grid or to declared anchors of other models), and the primary selection shows a ring that turns it and an arrow that lifts it (`createEditorHandlesPlugin`). Layout helpers live in `@opsorama/editor` (`reparentOperations`, `groupOperations`, `arrayOperations` and others). Not done: snapping to interaction slots, which the renderer does not expose as world poses yet. A standalone editor bundle belongs to phase 3, with the local bridge.
-3. **Local bridge:** `opsorama edit`, file sync and the `opsorama editor` commands; skill update (subscription mode).
+3. **Local bridge (implemented):** `opsorama edit` with file sync and the `opsorama editor` commands in `@opsorama/cli` (`startEditBridge`, `tests/cli-bridge.test.ts`), the protocol types in `@opsorama/editor` (`BridgeState`, `BridgeEvent` and others) and `createEditorCapturePlugin`, the standalone editor page (`apps/site/src/features/editor/standalone.tsx`, bundled into `dist/editor-app` by `scripts/build-editor-app.mjs`) and the skill section. Not done: `--assets` for custom models in the editor page.
 4. **AI with API key:** `@opsorama/editor/ai`, streaming ghost previews, review and cost display.
 5. **Embeddable editor:** React and Vue `<SceneEditor>` components with parity tests, for hosts that want editing inside their own application.
 

@@ -85,6 +85,8 @@ renderer.dispose();
 
 `createEditorHandlesPlugin` draws handles on one node: a ring on the floor that turns it about y in `rotationStep` steps (Shift turns freely) and an arrow above it that raises or lowers it in `heightStep` steps. List it before the drag plugin, so a press on a handle never starts a drag, and commit its `set` the same way as drag moves.
 
+`createEditorCapturePlugin()` returns `{ plugin, capture }`: pass `plugin` to the renderer, and `capture()` draws one frame and returns it as a PNG data URL (HTML labels are not part of it).
+
 ## Arranging
 
 Layout helpers turn an intent into operations for `apply`; they throw an error that names the fix when a selection does not fit.
@@ -100,4 +102,8 @@ Layout helpers turn an intent into operations for `apply`; they throw an error t
 
 Poses compose `position` and the y rotation of `parentId` containers; containers turned about x or z or scaled are not converted, and attached nodes are refused.
 
-The website's scene editor (`/editor`, `apps/site/src/features/editor/`) composes these parts with the React adapter.
+## Local bridge protocol
+
+`opsorama edit` from `@opsorama/cli` serves the editor page on 127.0.0.1 and lets coding agents change the open scene with `opsorama editor` commands. The messages between the bridge, the page and the commands are typed here (`BridgeState`, `BridgeApplyRequest`, `BridgeApplyResult`, `BridgeRequest`, `BridgeReply`, `BridgeUpdate`, `BridgeEvent`, protocol version `EDITOR_BRIDGE_PROTOCOL`). The bridge counts its own revision across every source of change and refuses agent operations that touch a node changed after their `baseRevision` (`operationNodeIds` lists the nodes an operation list touches) before it forwards them to the page, which applies them as `origin: 'ai'` transactions. See docs/SCENE_EDITOR.md, "Mode B".
+
+The website's scene editor (`/editor`, `apps/site/src/features/editor/`) composes these parts with the React adapter; `opsorama edit` serves the same editor, built by `scripts/build-editor-app.mjs`.

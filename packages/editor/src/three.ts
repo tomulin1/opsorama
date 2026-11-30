@@ -357,3 +357,30 @@ export function createEditorHandlesPlugin(options: EditorHandlesOptions): Render
     },
   };
 }
+
+/** The plugin and the capture function of `createEditorCapturePlugin`. */
+export interface EditorCapture {
+  /** Pass it in the renderer's `plugins`. */
+  plugin: RendererPlugin;
+  /**
+   * Draws the current frame and returns it as a PNG data URL (`data:image/png;base64,...`), at the canvas's pixel size.
+   * HTML overlays such as node labels are not part of the image. Throws until the renderer has set the plugin up.
+   */
+  capture(): string;
+}
+
+/**
+ * Captures the editor's view as an image, for the bridge command `opsorama editor capture`. It draws one frame and reads the
+ * canvas in the same task, so the renderer needs no `preserveDrawingBuffer`.
+ */
+export function createEditorCapturePlugin(): EditorCapture {
+  let context: Parameters<RendererPlugin['setup']>[0] | null = null;
+  return {
+    plugin: { name: 'editor-capture', setup(value) { context = value; return () => { context = null; }; } },
+    capture() {
+      if (!context) throw new Error('The view cannot be captured before the renderer is ready. Wait for SceneRenderer.loaded, then capture again.');
+      context.renderer.render(context.scene, context.camera());
+      return context.renderer.domElement.toDataURL('image/png');
+    },
+  };
+}

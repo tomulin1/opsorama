@@ -29,6 +29,7 @@
   },
   "dependencies": {
     "@opsorama/core": "workspace:*",
+    "@opsorama/editor": "workspace:*",
     "@opsorama/objects": "workspace:*",
     "@opsorama/three": "workspace:*",
     "esbuild": "0.28.2",

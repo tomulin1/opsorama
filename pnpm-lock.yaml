@@ -162,6 +162,9 @@ importers:
       '@opsorama/core':
         specifier: workspace:*
         version: link:../core
+      '@opsorama/editor':
+        specifier: workspace:*
+        version: link:../editor
       '@opsorama/objects':
         specifier: workspace:*
         version: link:../objects

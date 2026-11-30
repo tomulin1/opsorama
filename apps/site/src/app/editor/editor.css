@@ -208,3 +208,10 @@
   .editor-tool-divider { border-left: 0; padding-left: 0; }
   .editor-catalog { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* The agent bridge of opsorama edit, in place of Save: every change is written to the scene file. */
+.editor-bridge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 4px 4px 9px; border: 1px solid var(--panel-border); border-radius: 999px; color: var(--panel-muted); font-size: 11px; white-space: nowrap; }
+.editor-bridge svg { color: var(--hud-accent); }
+.editor-standalone-message { display: grid; place-content: center; gap: 6px; min-height: 100dvh; padding: 24px; text-align: center; color: #263d51; font-family: system-ui, sans-serif; }
+.editor-standalone-message h1 { margin: 0; font-size: 20px; }
+.editor-standalone-message p { max-width: 520px; margin: 0; color: #5f7688; line-height: 1.6; }

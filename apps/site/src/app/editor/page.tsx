@@ -1,4 +1,5 @@
 import { SceneEditor } from '@/features/editor/SceneEditor';
+import { SiteHeader } from '@/components/toolkit/SiteHeader';
 import { pageMetadata } from '@/features/seo/site';
 import './editor.css';
 
@@ -8,4 +9,4 @@ export const metadata = pageMetadata({
   path: '/editor',
 });
 
-export default function EditorPage() { return <SceneEditor />; }
+export default function EditorPage() { return <SceneEditor header={<SiteHeader active="editor" />} />; }

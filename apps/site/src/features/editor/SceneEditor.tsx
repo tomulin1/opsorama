@@ -1,14 +1,15 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ChangeEvent, type ReactNode } from 'react';
-import { AlertTriangle, Anchor, Braces, Copy, FilePlus2, FolderOpen, History, LayoutGrid, Layers, PenTool, Plus, Redo2, RotateCw, Save, Trash2, Undo2, X } from 'lucide-react';
+import { AlertTriangle, Anchor, Bot, Braces, Copy, FilePlus2, FolderOpen, History, LayoutGrid, Layers, PenTool, Plus, Redo2, RotateCw, Save, Trash2, Undo2, X } from 'lucide-react';
 import { createSceneStore, type SceneDefinition, type SceneNode, type SceneSettingsPatch, type SceneStore, type Selection, type Vec3 } from '@opsorama/core';
 import { alignOperations, arrayOperations, createEditorSession, distributeOperations, editorViewNodes, groupOperations, reparentOperations, ungroupOperations, uniqueNodeId, type EditorProblem, type EditorSession, type EditorSnapshot, type SceneOperation } from '@opsorama/editor';
-import { createEditorDragPlugin, createEditorHandlesPlugin, type EditorSnapTarget } from '@opsorama/editor/three';
+import { createEditorCapturePlugin, createEditorDragPlugin, createEditorHandlesPlugin, type EditorSnapTarget } from '@opsorama/editor/three';
+import type { BridgeReply, BridgeRequest } from '@opsorama/editor';
+import { describeSnapshotChange, type BridgeStatus, type EditorBridgeLink } from './bridge-client';
 import { assetValidator, type ScenePointerEvent, type SceneRenderer } from '@opsorama/three';
 import { assetDescriptors, catalogAssets } from '@opsorama/objects';
 import { DashboardProvider, SceneCanvas } from '@opsorama/react';
 import { DataPanel, StatusBadge } from '@opsorama/react/ui';
-import { SiteHeader } from '@/components/toolkit/SiteHeader';
 import { HudZoom } from '@/features/example-hud';
 import { snapToGrid, starterScene, type NodeTemplate } from './catalog';
 import { Inspector } from './Inspector';
@@ -68,9 +69,23 @@ function gestureCommitter(session: EditorSession, refuse: (problems: readonly Ed
   };
 }
 
-/** The website's visual scene editor: a full-viewport scene with floating panels, in the style of the example HUDs. */
-export function SceneEditor() {
-  const [session] = useState(() => createEditorSession({ definition: starterScene, validateAsset }));
+const BRIDGE_STATUS: Record<BridgeStatus, { label: string; tone: 'success' | 'warning' | 'critical' }> = {
+  live: { label: 'Live', tone: 'success' }, reconnecting: { label: 'Reconnecting', tone: 'warning' }, replaced: { label: 'Open in another tab', tone: 'critical' }, closed: { label: 'Disconnected', tone: 'critical' },
+};
+
+export interface SceneEditorProps {
+  /**
+   * The local bridge of `opsorama edit`. With it the editor opens the bridge's scene file, applies the requests of coding
+   * agents and changes on disk as undoable steps, reports every edit so the file stays in sync, and keeps no browser copy.
+   */
+  bridge?: EditorBridgeLink;
+  /** Rendered above the editor, for example the website header. */
+  header?: ReactNode;
+}
+
+/** The visual scene editor: a full-viewport scene with docked bars and floating panels, in the style of the example HUDs. */
+export function SceneEditor({ bridge, header }: SceneEditorProps = {}) {
+  const [session] = useState(() => createEditorSession(bridge ? { definition: bridge.initial.document.definition, settings: bridge.initial.document.settings, validateAsset } : { definition: starterScene, validateAsset }));
   const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getSnapshot);
   const [store, setStore] = useState<SceneStore | null>(null);
   const [renderer, setRenderer] = useState<SceneRenderer | null>(null);
@@ -82,7 +97,9 @@ export function SceneEditor() {
   const [snapLabel, setSnapLabel] = useState<string | null>(null);
   const [tab, setTab] = useState<'scene' | 'add'>('scene');
   const [floating, setFloating] = useState<FloatingPanel | null>(null);
-  const [fileName, setFileName] = useState('Starter warehouse');
+  const [fileName, setFileName] = useState(() => bridge ? bridge.initial.file.split(/[\\/]/).pop()! : 'Starter warehouse');
+  const [bridgeStatus, setBridgeStatus] = useState<BridgeStatus | null>(bridge ? 'live' : null);
+  const [capture] = useState(() => createEditorCapturePlugin());
   const latest = useRef({ snapshot, gridStep, anchorSnap }); latest.current = { snapshot, gridStep, anchorSnap };
   const fileInput = useRef<HTMLInputElement>(null);
   const viewportRef = useRef<HTMLElement>(null);
@@ -109,18 +126,77 @@ export function SceneEditor() {
     return true;
   }, [session, refuse]);
 
-  // Restore the last document from this browser once, as an undoable step; a missing or unreadable copy is ignored.
+  // Restore the last document from this browser once, as an undoable step; a missing or unreadable copy is ignored. With
+  // the bridge the file on disk is the copy.
   useEffect(() => {
+    if (bridge) return;
     let saved: string | null = null;
     try { saved = window.localStorage.getItem(AUTOSAVE_KEY); } catch { /* storage unavailable */ }
     if (!saved) return;
     try { const result = session.load(readSceneFile(JSON.parse(saved)), { label: 'Restore last session', origin: 'file' }); if (result.ok) { setFileName('Last session'); setNotice({ tone: 'info', text: 'Restored the scene from your last visit. Undo returns to the starter scene.' }); } }
     catch { /* not JSON: keep the starter scene */ }
-  }, [session]);
+  }, [bridge, session]);
   useEffect(() => {
+    if (bridge) return;
     const timer = setTimeout(() => { try { window.localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(snapshot.document)); } catch { /* storage unavailable */ } }, 500);
     return () => clearTimeout(timer);
-  }, [snapshot.document]);
+  }, [bridge, snapshot.document]);
+
+  // The bridge: report each change of the document or selection, and handle the bridge's requests as undoable steps.
+  const reported = useRef(session.getSnapshot());
+  useEffect(() => {
+    if (!bridge) return;
+    // A request's own change goes back in its reply, not as a separate report.
+    let handling = false;
+    const report = () => {
+      if (handling) return;
+      const before = reported.current, after = session.getSnapshot();
+      if (before.revision === after.revision && before.selection === after.selection) return;
+      reported.current = after;
+      const { label, origin } = before.revision === after.revision ? { label: 'Select', origin: 'user' as const } : describeSnapshotChange(before, after);
+      bridge.report(() => ({ document: after.revision === before.revision ? undefined : after.document, selection: after.selection, label, origin }));
+    };
+    const unsubscribe = session.subscribe(report);
+    const stop = bridge.onStatus((status, problem) => { setBridgeStatus(status); if (problem) setNotice({ tone: 'error', text: `${problem.message} ${problem.fix}` }); });
+    const answer = (label: string, origin: 'ai' | 'file', extra: { image?: string } = {}): BridgeReply => {
+      const current = session.getSnapshot(); reported.current = current;
+      return { ok: true, document: current.document, selection: current.selection, label, origin, ...extra };
+    };
+    bridge.setRequestHandler(async (request: BridgeRequest): Promise<BridgeReply> => {
+      if (request.kind === 'apply') {
+        handling = true;
+        let result; try { result = session.apply({ operations: request.operations as SceneOperation[], label: request.label, origin: 'ai', group: request.group }); } finally { handling = false; }
+        if (!result.ok) return result;
+        setNotice({ tone: 'info', text: `Agent: ${request.label}. Undo reverts it.` });
+        return answer(request.label, 'ai');
+      }
+      if (request.kind === 'load') {
+        handling = true;
+        let result; try { result = session.load(request.document, { label: request.label, origin: 'file' }); } finally { handling = false; }
+        if (!result.ok) return result;
+        setNotice({ tone: 'info', text: `${request.label}. Undo reverts it.` });
+        return answer(request.label, 'file');
+      }
+      try {
+        const view = rendererRef.current;
+        if (request.node !== undefined) {
+          if (!view) throw new Error('The view is still loading.');
+          if (!session.getSnapshot().document.definition.nodes.some(node => node.id === request.node)) return { ok: false, problems: [{ path: '/node', rule: 'unknown-node', severity: 'error', nodeId: request.node, message: `There is no node ${request.node}.`, fix: 'Use a node ID from opsorama editor state.' }] };
+          // Centre the node for the image only (the zoom stays), then return to the person's view.
+          const previous = view.getCameraView();
+          await view.frame(request.node);
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          const image = capture.capture();
+          void view.setCameraView(previous);
+          return answer('Capture', 'ai', { image });
+        }
+        return answer('Capture', 'ai', { image: capture.capture() });
+      } catch (error) {
+        return { ok: false, problems: [{ path: '', rule: 'transaction-object', severity: 'error', message: (error as Error).message, fix: 'Wait until the editor page shows the scene, then capture again.' }] };
+      }
+    });
+    return () => { unsubscribe(); stop(); };
+  }, [bridge, session, capture]);
 
   // The viewport draws its own store, fed from the editor snapshot.
   useEffect(() => {
@@ -176,6 +252,7 @@ export function SceneEditor() {
       return targets;
     };
     return [
+      capture.plugin,
       createEditorHandlesPlugin({
         target: () => { const { snapshot: current } = latest.current; const node = current.selection.length === 1 ? findNode(current, current.selection[0]) : undefined; return node && !node.attachment && node.kind !== 'ground' ? node.id : null; },
         node: id => findNode(latest.current.snapshot, id),
@@ -193,7 +270,7 @@ export function SceneEditor() {
         },
       }),
     ];
-  }, [session, refuse]);
+  }, [session, refuse, capture]);
 
   const placeAt = useCallback((): Vec3 => snapToGrid((renderer?.getCameraView().target ?? [0, 0, 0]) as Vec3, latest.current.gridStep), [renderer]);
   const addNode = useCallback((base: string, template: NodeTemplate) => {
@@ -279,7 +356,7 @@ export function SceneEditor() {
   const status = errors ? { label: `${errors} error${errors === 1 ? '' : 's'}`, tone: 'critical' as const } : warnings ? { label: `${warnings} warning${warnings === 1 ? '' : 's'}`, tone: 'warning' as const } : { label: 'Valid', tone: 'success' as const };
 
   return <main className="hud-page editor-page">
-    <SiteHeader active="editor" />
+    {header}
     <section ref={viewportRef} className="hud-viewport editor-viewport" aria-label="Scene editor" data-floating={floating ?? 'none'} data-left-panel={hasSelection ? 'none' : 'browser'}>
       {store ? <DashboardProvider store={store}>
         <div className="hud-scene-surface"><SceneCanvas assets={catalogAssets} className="hud-canvas" wheelZoom plugins={plugins} onReady={onReady} onSelect={onSelect} onPointer={onPointer} /></div>
@@ -289,7 +366,9 @@ export function SceneEditor() {
           <div className="editor-file-actions">
             <button type="button" onClick={newScene}><FilePlus2 size={14} />New</button>
             <button type="button" onClick={() => fileInput.current?.click()}><FolderOpen size={14} />Open</button>
-            <button type="button" onClick={saveScene}><Save size={14} />Save</button>
+            {bridge && bridgeStatus
+              ? <span className="editor-bridge" title={`Every change is saved to ${bridge.initial.file}. Agents use opsorama editor state, apply, capture and watch.`}><Bot size={14} aria-hidden="true" />Agent bridge<StatusBadge label={BRIDGE_STATUS[bridgeStatus].label} tone={BRIDGE_STATUS[bridgeStatus].tone} /></span>
+              : <button type="button" onClick={saveScene}><Save size={14} />Save</button>}
             <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={openFile} />
             <button type="button" className="editor-status" onClick={() => setFloating('problems')} aria-label={`${status.label}. Show problems`}><StatusBadge label={status.label} tone={status.tone} /></button>
           </div>
