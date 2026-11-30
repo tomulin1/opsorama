@@ -23,6 +23,10 @@ test('datacenter uses shared panels inside a full-size interactive viewport on d
   expect(initial.width).toBe(page.viewportSize()!.width); expect(initial.height).toBeGreaterThan(page.viewportSize()!.height - 70);
   await expectPanelsInsideViewport(page);
   await page.screenshot({ path: 'artifacts/datacenter-hud-desktop.png', fullPage: true });
+  // Fixed readings: the incident snapshot instead of the live feed.
+  await page.getByRole('button', { name: 'Alerts', exact: true }).click();
+  await page.getByRole('button', { name: 'Incident snapshot', exact: true }).click();
+  await page.getByRole('button', { name: 'Alerts', exact: true }).click();
 
   await page.getByRole('button', { name: 'Racks', exact: true }).click();
   const racks = page.getByRole('region', { name: 'Rack readings', exact: true });

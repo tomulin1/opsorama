@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState, type ReactNode } from 'react';
+import type { DatacenterFacilityState } from '../../../examples/datacenter-data';
 import { useScene, useSceneRenderer, useSceneStore } from '@opsorama/react';
 import { exampleSelectionNodeId } from '../example-selection';
 import { HudNodePreview } from '../example-hud';
@@ -51,9 +52,9 @@ function WarehouseSide({ panel, onPanel, snapshot }: SidePanelState & { snapshot
   return <WarehouseSidePanel snapshot={snapshot} panel={panel as WarehouseSidePanelId} selection={exampleSelectionNodeId(scene)} onPanel={onPanel} onSelect={select} />;
 }
 
-function DatacenterSide({ panel, onPanel }: SidePanelState) {
+function DatacenterSide({ panel, onPanel, facility }: SidePanelState & { facility: () => DatacenterFacilityState }) {
   const selected = useScene().selection?.nodeId ?? null, select = useSelect(onPanel);
-  return <DatacenterSidePanel scenario="incident" panel={panel as DatacenterSidePanelId} selected={selected} preview={<HudNodePreview nodeId={selected} />} onPanel={onPanel} onSelect={select} />;
+  return <DatacenterSidePanel facility={facility()} panel={panel as DatacenterSidePanelId} selected={selected} preview={<HudNodePreview nodeId={selected} />} onPanel={onPanel} onSelect={select} />;
 }
 
 /** The shop's areas and inspector; the shoppers panel opens the areas, as in the example. */
@@ -67,7 +68,7 @@ export const warehouseSide = (snapshot: WarehouseSnapshot): SceneSide => ({
   metrics: { putaway: { label: 'Open receiving alerts', panel: 'alerts' } },
 });
 /** The datacenter's incident queue and inspector; the inlet panel inspects the hottest rack and the alerts panel opens the queue. */
-export const datacenterSide = (peakRack: string): SceneSide => ({
-  render: state => <DatacenterSide {...state} />,
+export const datacenterSide = (facility: () => DatacenterFacilityState, peakRack: string): SceneSide => ({
+  render: state => <DatacenterSide {...state} facility={facility} />,
   metrics: { inlet: { label: 'Inspect the rack with the peak inlet', inspect: peakRack }, alerts: { label: 'Open alert queue', panel: 'alerts' } },
 });

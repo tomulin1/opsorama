@@ -1,7 +1,8 @@
 import { createSceneStore, type SceneStore } from '@opsorama/core';
 import type { MetricAction, RingAction } from '@opsorama/react/ui';
 import type { ReactNode } from 'react';
-import { makeDatacenterStore } from '../../../examples/datacenter-data';
+import { applyDatacenterState, makeDatacenterStore } from '../../../examples/datacenter-data';
+import { createDatacenterLive } from '../../../examples/datacenter-live';
 import type { HudMetric } from '../example-hud';
 import { pushSource, type PushSource } from '@opsorama/core/data';
 import type { SceneRenderer } from '@opsorama/three';
@@ -112,11 +113,23 @@ function warehouseScene(): LandingScene {
   return { store, zoom: WAREHOUSE_ZOOM, metrics, side: warehouseSide(WAREHOUSE.dispatch), dispose: () => store.dispose() };
 }
 
-/** The datacenter example's incident snapshot. */
+/** The datacenter example's live monitoring feed: readings drift and its incidents open, escalate and close. */
 function datacenterScene(): LandingScene {
-  const store = makeDatacenterStore();
-  const metrics = fixedMetrics('Facility metrics', actions => withActions(datacenterHudMetrics('incident', noActions(['cpu', 'load', 'inlet', 'alerts'])), actions));
-  return { store, zoom: store.getSnapshot().settings.zoom, metrics, side: datacenterSide(datacenterPeakRack('incident').rack.id), dispose: () => store.dispose() };
+  const store = makeDatacenterStore(), feed = createDatacenterLive(), records = liveRecords(feed.snapshot());
+  applyDatacenterState(store, records.get());
+  const metrics: SceneMetrics = { label: 'Facility metrics', subscribe: records.subscribe, version: records.version, read: actions => withActions(datacenterHudMetrics(records.get(), noActions(['cpu', 'load', 'inlet', 'alerts'])), actions) };
+  // The feed advances with the renderer's frames and publishes about once a second; each value updates racks and alert pins.
+  const run = (renderer: Pick<SceneRenderer, 'onFrame'>) => {
+    let seen = feed.revision, publishedAt = 0;
+    const unfollow = records.subscribe(() => applyDatacenterState(store, records.get()));
+    const stop = renderer.onFrame(frame => {
+      feed.advance(frame.delta);
+      const now = performance.now() / 1000;
+      if (feed.revision !== seen && now - publishedAt >= 1) { seen = feed.revision; publishedAt = now; records.source.publish(feed.snapshot()); }
+    });
+    return () => { stop(); unfollow(); };
+  };
+  return { store, zoom: store.getSnapshot().settings.zoom, metrics, side: datacenterSide(records.get, datacenterPeakRack(records.get()).rack.id), run, dispose: () => { records.dispose(); store.dispose(); } };
 }
 
 /** The actor whose open menu the game scene shows. */

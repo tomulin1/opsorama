@@ -104,6 +104,16 @@ test('datacenter domain example updates, selects, recovers and resizes its React
   for (const adapter of ['React', 'Vue', 'JavaScript']) await expect(page.getByRole('button', { name: adapter, exact: true })).toHaveCount(0);
   await expect(page.locator('canvas')).toHaveCount(1); await expect.poll(() => canvasPixels(page), { timeout: 20_000 }).toBeGreaterThan(30);
   await expect(page.getByLabel('Focus room')).toHaveValue('overview');
+  // The live monitoring feed is the default: the thermal and uplink incidents are open and the readings keep changing.
+  await page.getByRole('button', { name: 'Alerts', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Live feed', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  for (const id of ['thermal', 'network']) await expect(page.locator(`[data-node-id="alert-${id}"]`)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Incident queue' }).locator('.dp-freshness')).toHaveAttribute('data-freshness', 'fresh');
+  const summary = page.locator('.dc-viewport .hud-summary'), first = await summary.textContent();
+  await expect.poll(() => summary.textContent(), { timeout: 15_000 }).not.toBe(first);
+  // The rest of the test checks the fixed incident snapshot.
+  await page.getByRole('button', { name: 'Incident snapshot', exact: true }).click();
+  await page.getByRole('button', { name: 'Alerts', exact: true }).click();
   for (const id of ['thermal', 'network', 'power']) await expect(page.locator(`[data-node-id="alert-${id}"]`)).toBeVisible();
   await page.getByLabel('Focus room').selectOption('hall-02');
   await page.getByRole('button', { name: 'Racks', exact: true }).click();
