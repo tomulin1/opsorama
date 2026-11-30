@@ -1,6 +1,7 @@
 'use client';
 import { exampleSelectionNodeId } from '../example-selection';
 import { useSnapshotScene } from '../example-data';
+import { liveAquatics } from '../example-live';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Activity, Crosshair, Droplets, Eye, EyeOff, Info, LifeBuoy, Maximize2, Minimize2, Palette, Waves, X } from 'lucide-react';
 import { DashboardProvider, SceneCanvas, useScene, useSceneStore } from '@opsorama/react';
@@ -35,7 +36,7 @@ function AquaticsViewport() {
   const [expanded, setExpanded] = useState(false), [panelsVisible, setPanelsVisible] = useState(true);
   const { metricSize, setMetricSize } = useHudMetricSize();
   // The current mock snapshot is a push source; bindScene maps it into the scene and the panels read it.
-  const { snapshot, source: snapshots, freshness } = useSnapshotScene(store, () => SCENARIOS[scenario], aquaticsNodes, 'Mock rota · no staffing connection');
+  const { snapshot, show, freshness } = useSnapshotScene(store, () => SCENARIOS[scenario], aquaticsNodes, 'Mock rota · no staffing connection', liveAquatics);
   const selection = exampleSelectionNodeId(scene);
   const [kind, id] = (selection ?? '').split(':') as [string, string | undefined];
   const selectedLane = kind === 'lane' ? snapshot.lanes.find(session => session.laneId === id) : undefined;
@@ -57,7 +58,7 @@ function AquaticsViewport() {
   // Re-selecting the current record does not change the selection, so list clicks open the inspector directly.
   const select = (nodeId: string) => { store.select(nodeId, 'keyboard'); openInspector(); };
   const overview = () => { const view = renderer.current; if (view && !view.getDiagnostics().disposed) view.overview(); store.select(null); };
-  const changeScenario = (value: AquaticsScenario) => { snapshots.publish(SCENARIOS[value]); setScenario(value); };
+  const changeScenario = (value: AquaticsScenario) => { show(SCENARIOS[value]); setScenario(value); };
   const toggleLeft = (panel: LeftPanel) => { setPanelsVisible(true); setLeftPanel(value => value === panel ? null : panel); if (window.matchMedia(NARROW_QUERY).matches) setSidePanel(null); };
   const toggleSide = (panel: SidePanel) => { setPanelsVisible(true); setSidePanel(value => value === panel ? null : panel); if (window.matchMedia(NARROW_QUERY).matches) setLeftPanel(null); };
   const closeLeft = <button type="button" className="hud-icon-button" aria-label="Close information panel" onClick={() => setLeftPanel(null)}><X size={15} /></button>;

@@ -1,6 +1,7 @@
 'use client';
 import { exampleSelectionNodeId } from '../example-selection';
 import { useSnapshotScene } from '../example-data';
+import { liveWarehouse } from '../example-live';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Activity, AlertTriangle, Boxes, Crosshair, Eye, EyeOff, Forklift, Info, Maximize2, Minimize2, PackageCheck, Palette, Truck, Warehouse, X } from 'lucide-react';
 import { DashboardProvider, SceneCanvas, useScene, useSceneStore } from '@opsorama/react';
@@ -38,7 +39,7 @@ function WarehouseViewport() {
   const [expanded, setExpanded] = useState(false), [panelsVisible, setPanelsVisible] = useState(true);
   const { metricSize, setMetricSize } = useHudMetricSize();
   // The current mock snapshot is a push source; bindScene maps it into the scene and the panels read it.
-  const { snapshot, source: snapshots } = useSnapshotScene(store, () => SCENARIOS[scenario], warehouseNodes, 'Mock snapshot · no live feed');
+  const { snapshot, show } = useSnapshotScene(store, () => SCENARIOS[scenario], warehouseNodes, 'Mock snapshot · no live feed', liveWarehouse);
   const selection = exampleSelectionNodeId(scene), metrics = warehouseMetrics(snapshot);
 
   // A selection from the scene or a list opens the inspector; narrow layouts close the left panel that would cover it.
@@ -56,7 +57,7 @@ function WarehouseViewport() {
   // Re-selecting the current node does not change the selection, so list clicks open the inspector directly.
   const select = (nodeId: string) => { store.select(nodeId, 'keyboard'); openInspector(); };
   const overview = () => { const view = renderer.current; if (view && !view.getDiagnostics().disposed) view.overview(); store.select(null); };
-  const changeScenario = (value: WarehouseScenario) => { snapshots.publish(SCENARIOS[value]); setScenario(value); };
+  const changeScenario = (value: WarehouseScenario) => { show(SCENARIOS[value]); setScenario(value); };
   const toggleLeft = (panel: LeftPanel) => { setPanelsVisible(true); setLeftPanel(value => value === panel ? null : panel); if (window.matchMedia(NARROW_QUERY).matches) setSidePanel(null); };
   const toggleSide = (panel: SidePanel) => { setPanelsVisible(true); setSidePanel(value => value === panel ? null : panel); if (window.matchMedia(NARROW_QUERY).matches) setLeftPanel(null); };
   const closeLeft = <button type="button" className="hud-icon-button" aria-label="Close information panel" onClick={() => setLeftPanel(null)}><X size={15} /></button>;

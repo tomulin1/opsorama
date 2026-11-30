@@ -41,7 +41,7 @@ function OfficeViewport() {
   const [expanded, setExpanded] = useState(false), [panelsVisible, setPanelsVisible] = useState(true);
   const { metricSize, setMetricSize } = useHudMetricSize();
   // The current mock snapshot is a push source; bindScene maps it into the scene and the panels read it.
-  const { snapshot, source: snapshots, freshness } = useSnapshotScene(store, () => SCENARIOS[scenario], officeNodes, 'Mock snapshot · no live feed');
+  const { snapshot, show, freshness } = useSnapshotScene(store, () => SCENARIOS[scenario], officeNodes, 'Mock snapshot · no live feed');
   const selection = scene.selection?.nodeId ?? null;
   const [kind, id = ''] = (selection ?? '').split(':') as [string, string | undefined];
   const people = EMPLOYEES.filter(person => (!teamFilter || person.team === teamFilter) && (!projectFilter || currentTicket(snapshot, person.id)?.project === projectFilter));
@@ -72,7 +72,7 @@ function OfficeViewport() {
   const filterProject = (value: ProjectId) => { const next = projectFilter === value ? null : value; setProjectFilter(next); if (next) { setLeftPanel('people'); if (window.matchMedia(NARROW_QUERY).matches) setSidePanel(null); } };
   const locate = (nodeId: string) => { const view = renderer.current; if (view && !view.getDiagnostics().disposed) view.frame(nodeId); };
   const overview = () => { const view = renderer.current; if (view && !view.getDiagnostics().disposed) view.overview(); store.select(null); setDetail(null); };
-  const changeScenario = (value: OfficeScenario) => { snapshots.publish(SCENARIOS[value]); setScenario(value); setDetail(null); };
+  const changeScenario = (value: OfficeScenario) => { show(SCENARIOS[value]); setScenario(value); setDetail(null); };
   const toggleLeft = (panel: LeftPanel) => { setPanelsVisible(true); setLeftPanel(value => value === panel ? null : panel); if (window.matchMedia(NARROW_QUERY).matches) setSidePanel(null); };
   const toggleSide = (panel: SidePanel) => { setPanelsVisible(true); setSidePanel(value => value === panel ? null : panel); if (window.matchMedia(NARROW_QUERY).matches) setLeftPanel(null); };
   const clearFilters = () => { setTeamFilter(null); setProjectFilter(null); };

@@ -33,7 +33,7 @@ function RestaurantViewport() {
   const [expanded, setExpanded] = useState(false), [panelsVisible, setPanelsVisible] = useState(true);
   const { metricSize, setMetricSize } = useHudMetricSize();
   // The current mock snapshot is a push source; bindScene maps it into the scene and the panels read it.
-  const { snapshot, source: snapshots, freshness } = useSnapshotScene(store, () => SCENARIOS[scenario], restaurantNodes, 'Mock tickets · no kitchen display connection');
+  const { snapshot, show, freshness } = useSnapshotScene(store, () => SCENARIOS[scenario], restaurantNodes, 'Mock tickets · no kitchen display connection');
   const selection = exampleSelectionNodeId(scene);
   const [kind, id] = (selection ?? '').split(':') as [string, string | undefined];
   const selectedTable = kind === 'table' ? snapshot.tables.find(table => table.tableId === id) : undefined;
@@ -68,7 +68,7 @@ function RestaurantViewport() {
   const changeScenario = (value: RestaurantScenario) => {
     const next = SCENARIOS[value], keep = new Set(restaurantNodes(next).map(node => node.id));
     store.apply({ remove: store.getSnapshot().nodes.filter(node => node.id.startsWith('plate:') && !keep.has(node.id)).map(node => node.id) });
-    snapshots.publish(next); setScenario(value);
+    show(next); setScenario(value);
   };
   const toggleLeft = (panel: LeftPanel) => { setPanelsVisible(true); setLeftPanel(value => value === panel ? null : panel); if (window.matchMedia(NARROW_QUERY).matches) setSidePanel(null); };
   const toggleSide = (panel: SidePanel) => { setPanelsVisible(true); setSidePanel(value => value === panel ? null : panel); if (window.matchMedia(NARROW_QUERY).matches) setLeftPanel(null); };

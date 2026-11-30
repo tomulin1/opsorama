@@ -35,7 +35,7 @@ function FarmViewport() {
   const [expanded, setExpanded] = useState(false), [panelsVisible, setPanelsVisible] = useState(true);
   const { metricSize, setMetricSize } = useHudMetricSize();
   // The current mock snapshot is a push source; bindScene maps it into the scene and the panels read it.
-  const { snapshot, source: snapshots, freshness } = useSnapshotScene(store, () => SCENARIOS[scenario], farmNodes, 'Mock snapshot · no live feed');
+  const { snapshot, show, freshness } = useSnapshotScene(store, () => SCENARIOS[scenario], farmNodes, 'Mock snapshot · no live feed');
   const selection = exampleSelectionNodeId(scene), metrics = farmMetrics(snapshot);
   const [kind, id = '', index] = (selection ?? '').split(':') as [string, string | undefined, string | undefined];
 
@@ -54,7 +54,7 @@ function FarmViewport() {
   // Re-selecting the current node does not change the selection, so list clicks open the inspector directly.
   const select = (nodeId: string) => { store.select(nodeId, 'keyboard'); openInspector(); };
   const overview = () => { const view = renderer.current; if (view && !view.getDiagnostics().disposed) view.overview(); store.select(null); };
-  const changeScenario = (value: FarmScenario) => { snapshots.publish(SCENARIOS[value]); setScenario(value); };
+  const changeScenario = (value: FarmScenario) => { show(SCENARIOS[value]); setScenario(value); };
   const toggleLeft = (panel: LeftPanel) => { setPanelsVisible(true); setLeftPanel(value => value === panel ? null : panel); if (window.matchMedia(NARROW_QUERY).matches) setSidePanel(null); };
   const toggleSide = (panel: SidePanel) => { setPanelsVisible(true); setSidePanel(value => value === panel ? null : panel); if (window.matchMedia(NARROW_QUERY).matches) setLeftPanel(null); };
   const closeLeft = <button type="button" className="hud-icon-button" aria-label="Close information panel" onClick={() => setLeftPanel(null)}><X size={15} /></button>;
