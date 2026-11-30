@@ -3,7 +3,9 @@ import type { MetricAction, RingAction } from '@opsorama/react/ui';
 import type { ReactNode } from 'react';
 import { makeDatacenterStore } from '../../../examples/datacenter-data';
 import type { HudMetric } from '../example-hud';
-import { runFeedLoop, type LoopFeed } from '../ecommerce/feed-loop';
+import { pushSource, type PushSource } from '@opsorama/core/data';
+import type { SceneRenderer } from '@opsorama/three';
+import { runFeed, type LoopFeed } from '../ecommerce/feed-sources';
 import { ecommerceHudMetrics } from '../ecommerce/components';
 import type { EcommerceSnapshot } from '../ecommerce/model';
 import { DEFAULT_ZOOM as SHOP_ZOOM, ecommerceControllers } from '../ecommerce/scene';
@@ -61,20 +63,20 @@ export interface LandingScene {
   menu?: SceneMenu;
   /** The example's right-hand panel, opened by a selection or by the metric panels that open it in the example. */
   side?: SceneSide;
-  /** Starts the scene's feed on its store; returns the stop function. */
-  run?(): () => void;
+  /** Starts the scene's feed on its store from the renderer's frames; returns the stop function. */
+  run?(renderer: Pick<SceneRenderer, 'onFrame'>): () => void;
   dispose(): void;
 }
 
-/** Records that change over time, with the `version` and `subscribe` the panels read them by. */
+/** Records that change over time: a push source, read by the panels through `subscribe` and its revision. */
 function liveRecords<T>(initial: T) {
-  let value = initial, version = 0;
-  const listeners = new Set<() => void>();
+  const source = pushSource<T>({ initial });
   return {
-    get: () => value,
-    set(next: T) { value = next; version++; listeners.forEach(listener => listener()); },
-    version: () => version,
-    subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
+    source,
+    get: () => source.getSnapshot().value as T,
+    version: () => source.getSnapshot().revision,
+    subscribe: source.subscribe,
+    dispose: source.dispose,
   };
 }
 /** Panels from records that never change. */
@@ -84,9 +86,9 @@ const NO_ACTION: MetricAction = { label: '', onActivate: () => {} };
 const noActions = <K extends string>(ids: readonly K[]) => Object.fromEntries(ids.map(id => [id, NO_ACTION])) as Record<K, MetricAction>;
 const withActions = (metrics: readonly HudMetric[], actions: Readonly<Record<string, MetricAction>>): readonly HudMetric[] => metrics.map(metric => ({ ...metric, action: actions[metric.id] }));
 
-/** The scene's feed drives the store at the scene clock, so pause and speed apply to both. */
-function feedStore<S>(store: SceneStore, feed: LoopFeed<S>, onRecords: (records: S) => void = () => {}) {
-  return runFeedLoop({ feed: () => feed, clock: () => store.getSnapshot().settings, onScene: nodes => store.replace(nodes), onRecords });
+/** The scene's feed runs from the renderer's frames, so pause and speed apply to it and to node motion alike. */
+function feedStore<S>(renderer: Pick<SceneRenderer, 'onFrame'>, store: SceneStore, feed: LoopFeed<S>, records: PushSource<S>) {
+  return runFeed(renderer, store, feed, records);
 }
 
 /** The shop and warehouse example at its Monday morning peak. */
@@ -94,7 +96,7 @@ function shopScene(): LandingScene {
   const simulation = createEcommerceSimulation('peak'), store = createEcommerceStore('peak', simulation);
   const records = liveRecords<EcommerceSnapshot>(simulation.snapshot());
   const metrics: SceneMetrics = { label: 'Operations metrics', subscribe: records.subscribe, version: records.version, read: actions => withActions(ecommerceHudMetrics(records.get(), noActions(['orders', 'cutoff', 'stock', 'shoppers'])), actions) };
-  return { store, zoom: SHOP_ZOOM, controllers: ecommerceControllers, metrics, side: shopSide(records.get), run: () => feedStore(store, simulation, records.set), dispose: () => { store.dispose(); simulation.dispose(); } };
+  return { store, zoom: SHOP_ZOOM, controllers: ecommerceControllers, metrics, side: shopSide(records.get), run: renderer => feedStore(renderer, store, simulation, records.source), dispose: () => { records.dispose(); store.dispose(); simulation.dispose(); } };
 }
 
 /** The rack bay A05-07-L, whose inspector the distribution centre opens with. */
@@ -136,8 +138,8 @@ function cutoffScene(): LandingScene {
     get sceneRevision() { return game.sceneRevision; }, get recordsRevision() { return game.recordsRevision; },
     advance: seconds => game.advance(seconds), nodes: () => playNodes(game, []), snapshot: view,
   };
-  const onRecords = (value: View) => {
-    records.set(value);
+  // The light follows the shift clock whenever the records change.
+  const followLight = () => {
     const lighting = lightingAt(game.clock);
     if (store.getSnapshot().settings.lighting !== lighting) store.configure({ lighting });
   };
@@ -149,7 +151,7 @@ function cutoffScene(): LandingScene {
       return actor ? { title: actor.label, tone: MACHINES.has(actor.id) ? 'warning' : 'success', actions: actorActions(actor, ring, game, noop, { picking: false, available: true, toggle: noop }) } : null;
     },
   };
-  return { store, zoom: SHOP_ZOOM, controllers: ecommerceControllers, metrics, menu, run: () => feedStore(store, feed, onRecords), dispose: () => { store.dispose(); game.dispose(); } };
+  return { store, zoom: SHOP_ZOOM, controllers: ecommerceControllers, metrics, menu, run: renderer => { const stopLight = records.subscribe(followLight), stop = feedStore(renderer, store, feed, records.source); return () => { stop(); stopLight(); }; }, dispose: () => { records.dispose(); store.dispose(); game.dispose(); } };
 }
 
 const FACTORIES: Readonly<Record<LandingSceneId, () => LandingScene>> = { shop: shopScene, warehouse: warehouseScene, datacenter: datacenterScene, cutoff: cutoffScene, office: createAgentBuild };

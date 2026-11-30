@@ -1,7 +1,9 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Boxes, ChevronDown, Crosshair, Eye, EyeOff, FastForward, Flag, Hand, MapPin, Pause, Play, RotateCcw, Timer, Trophy } from 'lucide-react';
-import { DashboardProvider, NodeHtml, SceneCanvas, useScene, useSceneStore } from '@opsorama/react';
+import { DashboardProvider, NodeHtml, SceneCanvas, useScene, useSceneFrame, useSceneStore } from '@opsorama/react';
+import { useDataset, useSource } from '@opsorama/react/data';
+import { bindScene, pushSource } from '@opsorama/core/data';
 import { ActionRing, DataPanel, type Tone } from '@opsorama/react/ui';
 import { DEFAULT_CAMERA_SETTINGS, createSceneStore, type SceneStore } from '@opsorama/core';
 import type { NodeHighlight, PickTarget, ScenePointerEvent, SceneRenderer } from '@opsorama/three';
@@ -9,7 +11,7 @@ import { catalogAssets } from '@opsorama/objects';
 import '@opsorama/ui/styles.css';
 import { SiteHeader } from '@/components/toolkit/SiteHeader';
 import { HudDockStatus, HudMetrics, HudZoom, useHudMetricSize } from '../example-hud';
-import { runFeedLoop, type LoopFeed } from '../ecommerce/feed-loop';
+import { feedFrameListener, type FeedSources, type LoopFeed } from '../ecommerce/feed-sources';
 import { DEPARTMENTS, GOODS_LABELS, SKUS, minutesOf, skuGoods, type EcommerceSnapshot } from '../ecommerce/model';
 import { DEFAULT_ZOOM, ecommerceControllers } from '../ecommerce/scene';
 import type { Move } from '../ecommerce/simulation';
@@ -50,7 +52,7 @@ function createStore(game: ShiftGame): SceneStore {
 function CutoffViewport({ game }: { game: { current: ShiftGame } }) {
   const store = useSceneStore(), scene = useScene(), renderer = useRef<SceneRenderer | null>(null), [ready, setReady] = useState<SceneRenderer | null>(null);
   const onReady = useCallback((value: SceneRenderer) => { renderer.current = value; setReady(value); }, []);
-  const [view, setView] = useState(() => viewOf(game.current)), [generation, setGeneration] = useState(0);
+  const [generation, setGeneration] = useState(0);
   const [scenario, setScenario] = useState<ShiftScenario>(game.current.level.scenario), [seed, setSeed] = useState(game.current.seed);
   const [started, setStarted] = useState(false), [panelsVisible, setPanelsVisible] = useState(true), [panelOpen, setPanelOpen] = useState(true), [folding, setFolding] = useState(false);
   const [message, setMessage] = useState<{ text: string; tone: Tone } | null>(null);
@@ -59,17 +61,21 @@ function CutoffViewport({ game }: { game: { current: ShiftGame } }) {
   const nextFloat = useRef(1), floats = useRef<Floating[]>([]);
   const quiet = useRef(false), quietRevision = useRef(0);
 
-  // The scene clock drives the game: pause and speed apply to both.
-  useEffect(() => {
-    const feed: LoopFeed<GameView> = {
-      // While point changes float, every step republishes so they rise.
-      get sceneRevision() { return game.current.sceneRevision + quietRevision.current * 1e6 + (floats.current.length ? Math.round(game.current.time * 10) : 0); }, get recordsRevision() { return game.current.recordsRevision; },
-      advance: seconds => game.current.advance(seconds),
-      nodes: () => { const time = game.current.time; floats.current = floats.current.filter(item => time - item.start < FLOAT_SECONDS); return playNodes(game.current, floats.current, quiet.current); },
-      snapshot: () => viewOf(game.current),
-    };
-    return runFeedLoop({ feed: () => feed, clock: () => store.getSnapshot().settings, onScene: nodes => store.replace(nodes), onRecords: setView });
-  }, [store, game]);
+  // The game publishes its nodes and its view through two sources; the scene's frame clock advances it, so pause and speed
+  // apply to the game and to node motion alike.
+  const feed = useMemo<LoopFeed<GameView>>(() => ({
+    // While point changes float, every step republishes so they rise.
+    get sceneRevision() { return game.current.sceneRevision + quietRevision.current * 1e6 + (floats.current.length ? Math.round(game.current.time * 10) : 0); }, get recordsRevision() { return game.current.recordsRevision; },
+    advance: seconds => game.current.advance(seconds),
+    nodes: () => { const time = game.current.time; floats.current = floats.current.filter(item => time - item.start < FLOAT_SECONDS); return playNodes(game.current, floats.current, quiet.current); },
+    snapshot: () => viewOf(game.current),
+  }), [game]);
+  const scenePush = useSource(() => pushSource({ initial: feed.nodes() })), records = useSource(() => pushSource({ initial: feed.snapshot() }));
+  const feedSources = useMemo<FeedSources<GameView>>(() => ({ scene: scenePush, records }), [scenePush, records]);
+  useEffect(() => bindScene(scenePush, store, nodes => nodes, { throttle: 0 }), [scenePush, store]);
+  const [onFrame] = useState(() => feedFrameListener(() => feed, feedSources));
+  useSceneFrame(onFrame);
+  const view = useDataset(records).value!;
   // Sales float their points over the scene; a command that could no longer start says why.
   useEffect(() => game.current.subscribe((notice: ShiftNotice) => {
     if (notice.type === 'scored') floats.current.push({ id: nextFloat.current++, points: notice.points, at: notice.at, start: notice.time });
@@ -89,8 +95,8 @@ function CutoffViewport({ game }: { game: { current: ShiftGame } }) {
   const marks = useMemo(() => !commanding?.picking ? [] : source ? targetMarks(source, view.snapshot) : sourceMarks(sources), [commanding, source, sources, view]);
   useEffect(() => {
     quiet.current = !!commanding?.picking; quietRevision.current++;
-    store.replace(playNodes(game.current, floats.current, quiet.current));
-  }, [commanding, store, game]);
+    scenePush.publish(playNodes(game.current, floats.current, quiet.current));
+  }, [commanding, scenePush, game]);
   // The scene shows the command: what the actor can take is tinted; once a source is taken it stays tinted, and a ghost of the
   // material stands at each place it can go (a target that has to wait, such as a full pick face, is tinted instead). A click on
   // a ghost queues the move. Both are set again only when they change, not on every update of the records.
@@ -107,7 +113,7 @@ function CutoffViewport({ game }: { game: { current: ShiftGame } }) {
   // A source that is gone (a pallet taken by someone else, a truck that left) falls back to choosing a source.
   useEffect(() => { if (commanding?.source && !source) setCommanding({ ...commanding, source: null }); }, [commanding, source]);
 
-  const refresh = () => setView(viewOf(game.current));
+  const refresh = () => records.publish(viewOf(game.current));
   const command = (run: () => void, text: string) => {
     try { run(); setMessage({ text, tone: 'success' }); return true; } catch (failure) { setMessage({ text: failure instanceof Error ? failure.message : String(failure), tone: 'critical' }); return false; } finally { refresh(); }
   };
@@ -169,7 +175,7 @@ function CutoffViewport({ game }: { game: { current: ShiftGame } }) {
     game.current = createShiftGame({ scenario: level, seed: value });
     floats.current = []; quiet.current = false;
     setCommanding(null);
-    store.select(null); store.replace(playNodes(game.current, [])); store.configure({ paused: true, lighting: lightingAt(game.current.clock) });
+    store.select(null); scenePush.publish(playNodes(game.current, [])); store.configure({ paused: true, lighting: lightingAt(game.current.clock) });
     setMessage(null); setStarted(false); setScenario(level); setSeed(value); setGeneration(current => current + 1); refresh();
   };
   const start = () => { setStarted(true); store.configure({ paused: false }); };

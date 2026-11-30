@@ -1,10 +1,23 @@
-import type { SceneNode } from '@opsorama/core';
-import { pushSource, type PushSource } from '@opsorama/core/data';
-import type { SceneFrame } from '@opsorama/three';
-import { RECORDS_INTERVAL, SCENE_INTERVAL, type LoopFeed } from './feed-loop';
+import type { SceneNode, SceneStore } from '@opsorama/core';
+import { bindScene, pushSource, type PushSource } from '@opsorama/core/data';
+import type { SceneFrame, SceneRenderer } from '@opsorama/three';
 import type { EcommerceSnapshot } from './model';
 
-/** The mock feed as two sources: the scene nodes for `bindScene` and the records for the panels. */
+/** Seconds of real time between scene publishes and between record publishes; the feed itself advances every frame. */
+export const SCENE_INTERVAL = .1, RECORDS_INTERVAL = .25;
+
+/** A simulation the examples run from the scene's frames: the e-commerce simulation, or a game built on it. */
+export interface LoopFeed<S = EcommerceSnapshot> {
+  /** Changes whenever `nodes()` would return something new. */
+  readonly sceneRevision: number;
+  /** Changes whenever `snapshot()` would return something new. */
+  readonly recordsRevision: number;
+  advance(seconds: number): void;
+  nodes(): SceneNode[];
+  snapshot(): S;
+}
+
+/** The feed as two sources: the scene nodes for `bindScene` and the records for the panels. */
 export interface FeedSources<S = EcommerceSnapshot> {
   scene: PushSource<SceneNode[]>;
   records: PushSource<S>;
@@ -37,4 +50,15 @@ export function feedFrameListener<S>(feed: () => LoopFeed<S>, sources: FeedSourc
     if (active.sceneRevision !== sceneSeen && seconds - sceneAt >= SCENE_INTERVAL) { sceneSeen = active.sceneRevision; sceneAt = seconds; sources.scene.publish(active.nodes()); }
     if (active.recordsRevision !== recordsSeen && seconds - recordsAt >= RECORDS_INTERVAL) { recordsSeen = active.recordsRevision; recordsAt = seconds; sources.records.publish(active.snapshot()); }
   };
+}
+
+/**
+ * Runs a feed on a mounted renderer outside React: binds its scene source to the store and advances it from the renderer's
+ * frames. Returns the stop function, which unbinds and disposes the scene source (the records source stays the caller's).
+ */
+export function runFeed<S>(renderer: Pick<SceneRenderer, 'onFrame'>, store: SceneStore, feed: LoopFeed<S>, records: PushSource<S> = pushSource({ initial: feed.snapshot() })): () => void {
+  const sources: FeedSources<S> = { scene: pushSource({ initial: feed.nodes() }), records };
+  const unbind = bindScene(sources.scene, store, nodes => nodes, { throttle: 0 });
+  const stop = renderer.onFrame(feedFrameListener(() => feed, sources));
+  return () => { stop(); unbind(); sources.scene.dispose(); };
 }
