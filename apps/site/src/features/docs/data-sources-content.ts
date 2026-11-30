@@ -90,7 +90,7 @@ const demo = replaySource(recording, {
       '@opsorama/core/data/testing has createFakeClock(start?), whose time moves only with advance(ms) and runs due timers in order, and manualSource(options?), a push source with fail(error, state?) and the running and starts properties for lifecycle checks. Pass the fake clock as clock to sources, bindScene, replaySource and recordSource. Notifications arrive in a microtask, so await a resolved promise before asserting on listeners.',
     ] },
     { id: 'example', title: 'Example', paragraphs: [
-      '/examples/data-sources runs a yard fed by a polled mock API and a replayed recording of pallet events in native React, Vue and plain JavaScript, with a switch that simulates an outage of the API. The e-commerce example advances its simulation from the scene frame hook and publishes its nodes and records through push sources.',
+      '/examples/data-sources runs a yard fed by a polled mock API and a replayed recording of pallet events in native React, Vue and plain JavaScript, with a switch that simulates an outage of the API. The e-commerce example advances its simulation from the scene frame hook and publishes its nodes and records through push sources, and the datacenter example runs a simulated monitoring feed whose incidents open, escalate and close while its panels and alert pins follow.',
     ] },
   ],
 };
