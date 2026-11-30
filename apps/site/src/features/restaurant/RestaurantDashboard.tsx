@@ -1,5 +1,6 @@
 'use client';
 import { exampleSelectionNodeId } from '../example-selection';
+import { useSnapshotScene } from '../example-data';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Activity, ChefHat, ClipboardList, Crosshair, Eye, EyeOff, Info, Maximize2, Minimize2, Palette, UtensilsCrossed, X } from 'lucide-react';
 import { DashboardProvider, SceneCanvas, useScene, useSceneStore } from '@opsorama/react';
@@ -8,7 +9,7 @@ import type { SceneStore } from '@opsorama/core';
 import type { SceneRenderer } from '@opsorama/three';
 import { SiteHeader } from '@/components/toolkit/SiteHeader';
 import { HudMetrics, HudNodePreview, HudZoom, MetricSizeControl, useHudMetricSize } from '../example-hud';
-import { SCENARIOS, STATIONS, TABLE_LAYOUT, applyRestaurantSnapshot, createRestaurantStore, stationTickets, type RestaurantScenario, type StationId } from './model';
+import { SCENARIOS, STATIONS, TABLE_LAYOUT, restaurantNodes, createRestaurantStore, stationTickets, type RestaurantScenario, type StationId } from './model';
 import { runServiceLoop } from './service-loop';
 import { CoolerInspector, EmptyInspector, RestaurantLibrary, restaurantHudMetrics, StationInspector, StationStrip, TableChips, TableInspector, TableLegend, TicketTable } from './components';
 import '@opsorama/ui/styles.css';
@@ -31,7 +32,9 @@ function RestaurantViewport() {
   const [leftPanel, setLeftPanel] = useState<LeftPanel | null>(null), [sidePanel, setSidePanel] = useState<SidePanel | null>(null);
   const [expanded, setExpanded] = useState(false), [panelsVisible, setPanelsVisible] = useState(true);
   const { metricSize, setMetricSize } = useHudMetricSize();
-  const snapshot = SCENARIOS[scenario], selection = exampleSelectionNodeId(scene);
+  // The current mock snapshot is a push source; bindScene maps it into the scene and the panels read it.
+  const { snapshot, source: snapshots, freshness } = useSnapshotScene(store, () => SCENARIOS[scenario], restaurantNodes, 'Mock tickets · no kitchen display connection');
+  const selection = exampleSelectionNodeId(scene);
   const [kind, id] = (selection ?? '').split(':') as [string, string | undefined];
   const selectedTable = kind === 'table' ? snapshot.tables.find(table => table.tableId === id) : undefined;
   const selectedStation = kind === 'station' ? id as StationId : null;
@@ -61,7 +64,12 @@ function RestaurantViewport() {
   // A station filters the ticket panel and opens its inspector; choosing it again clears the filter.
   const selectStation = (value: StationId | null) => { setStation(value); if (value) select(`station:${value}`); };
   const overview = () => { const view = renderer.current; if (view && !view.getDiagnostics().disposed) view.overview(); store.select(null); };
-  const changeScenario = (value: RestaurantScenario) => { applyRestaurantSnapshot(store, SCENARIOS[value]); setScenario(value); };
+  // Plates the service loop put down are not the binding's nodes, so a new scenario removes those its own scene lacks.
+  const changeScenario = (value: RestaurantScenario) => {
+    const next = SCENARIOS[value], keep = new Set(restaurantNodes(next).map(node => node.id));
+    store.apply({ remove: store.getSnapshot().nodes.filter(node => node.id.startsWith('plate:') && !keep.has(node.id)).map(node => node.id) });
+    snapshots.publish(next); setScenario(value);
+  };
   const toggleLeft = (panel: LeftPanel) => { setPanelsVisible(true); setLeftPanel(value => value === panel ? null : panel); if (window.matchMedia(NARROW_QUERY).matches) setSidePanel(null); };
   const toggleSide = (panel: SidePanel) => { setPanelsVisible(true); setSidePanel(value => value === panel ? null : panel); if (window.matchMedia(NARROW_QUERY).matches) setLeftPanel(null); };
   const closeLeft = <button type="button" className="hud-icon-button" aria-label="Close information panel" onClick={() => setLeftPanel(null)}><X size={15} /></button>;
@@ -87,7 +95,7 @@ function RestaurantViewport() {
       })} />
     </div>}
 
-    {panelsVisible && sidePanel === 'stations' && <DataPanel className="hud-side-panel" label="Kitchen stations" density="compact" slots={{ header: sideTabs }} freshness={{ label: 'Mock tickets · no kitchen display connection', state: 'unknown' }}>
+    {panelsVisible && sidePanel === 'stations' && <DataPanel className="hud-side-panel" label="Kitchen stations" density="compact" slots={{ header: sideTabs }} freshness={freshness}>
       <StationStrip snapshot={snapshot} selected={station} onSelect={selectStation} />
     </DataPanel>}
     {panelsVisible && sidePanel === 'inspector' && <DataPanel className="hud-side-panel rs-inspector-panel" label="Restaurant inspector" density="compact" slots={{ header: sideTabs }}><HudNodePreview nodeId={selection} />{inspector}</DataPanel>}
