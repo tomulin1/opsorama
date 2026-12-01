@@ -161,7 +161,7 @@ describe('static part merging', () => {
   });
 
   it('merged catalog models animate exactly like unmerged ones in every variant and state', () => {
-    const frames = [{ time: .37, delta: .37 }, { time: 1.91, delta: 1.54 }, { time: 2.6, delta: .7, locomotion: { moving: true } }];
+    const frames = [{ time: .37, delta: .37 }, { time: 1.91, delta: 1.54 }, { time: 2.6, delta: .7, locomotion: { moving: true, speed: 4, turnRate: .6 } }];
     const checked: string[] = [];
     for (const item of catalogObjects.filter(entry => entry.asset)) for (const variant of item.variants ?? [undefined]) for (const state of item.states ?? [undefined]) {
       const sceneNode = objectNode(item, { variant, state }); if (sceneNode.kind !== 'asset' || !catalogAssets[sceneNode.asset]) continue;
@@ -176,7 +176,7 @@ describe('static part merging', () => {
   }, 30_000);
 
   it('every catalog animator declares each part it changes, and merged models still animate', () => {
-    const frames = [{ time: .37, delta: .37 }, { time: 1.91, delta: 1.54 }, { time: 2.6, delta: .7, locomotion: { moving: true } }, { time: 3.3, delta: .7, locomotion: { moving: false } }];
+    const frames = [{ time: .37, delta: .37 }, { time: 1.91, delta: 1.54 }, { time: 2.6, delta: .7, locomotion: { moving: true, speed: 4, turnRate: .6 } }, { time: 3.3, delta: .7, locomotion: { moving: false, speed: 0, turnRate: 0 } }];
     const snapshot = (model: THREE.Object3D) => {
       const values = new Map<THREE.Object3D, string>();
       model.traverse(part => {

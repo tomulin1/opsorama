@@ -1,10 +1,25 @@
 import type { Object3D } from 'three';
 /**
- * `locomotion` is present only while a route follower or a motion controller owns
- * the instance's root transform; local animators then animate pose in place and
- * never move the root.
+ * How the root moved in this frame, measured by the renderer from the root transform that a route follower or a
+ * motion controller set. Models use it to animate parts that follow travel, e.g. a walking gait or steered wheels.
  */
-export interface AssetFrame { time: number; delta: number; locomotion?: { moving: boolean }; }
+export interface AssetLocomotion {
+  /** The route or controller reports travel; false while the node waits, dwells or has arrived. */
+  moving: boolean;
+  /** Metres per second of scene time along the model's forward axis (+z); negative while reversing. 0 when `delta` is 0. */
+  speed: number;
+  /**
+   * Radians per second of scene time of heading change around +y; positive turns the forward axis toward +x, which is
+   * the model's left. 0 when `delta` is 0. A steered model's angle is `atan(wheelbase * turnRate / speed)`.
+   */
+  turnRate: number;
+}
+/**
+ * One frame of the shared visual clock. `time` and `delta` are seconds of scene time (scene speed applied; nothing runs
+ * while motion is off, reduced or paused). `locomotion` is present only while a route follower or a motion controller
+ * owns the instance's root transform; local animators then animate pose in place and never move the root.
+ */
+export interface AssetFrame { time: number; delta: number; locomotion?: AssetLocomotion; }
 export type AssetAnimator = (frame: AssetFrame) => void;
 const animators = new WeakMap<Object3D, { animator: AssetAnimator; parts: readonly Object3D[] }>();
 /**

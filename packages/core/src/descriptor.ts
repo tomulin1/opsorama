@@ -90,6 +90,12 @@ export interface StateDescriptor {
 export interface MotionDescriptor {
   /** `none`: the model never animates itself; `local`: it has a built-in animator on the scene clock. */
   animation: 'none' | 'local';
+  /**
+   * Parts that follow host-driven travel through `AssetFrame.locomotion`, e.g. front wheels that steer along the
+   * driven curve; absent when no part does. Such a model registers an animator although `animation` stays `none`:
+   * it never moves on its own, and without a route or motion controller it keeps its built pose.
+   */
+  locomotion?: string;
   staticPose: string;
   /** How the root moves to a new record position; routes and controllers take over when present. */
   transform: string;
@@ -116,6 +122,7 @@ export interface LifecycleDescriptor {
   ownership: 'instance';
   /** Instance-owned textures, e.g. surface-label artwork, or `none`. */
   textures: string;
+  /** True when the model registers an animator: `motion.animation` is `local` or `motion.locomotion` is declared. */
   animator: boolean;
   update: string;
   disposal: string;
@@ -156,7 +163,8 @@ export function validateObjectDescriptor(descriptor: ObjectDescriptor): void {
   if (listed.length !== known.length || !known.every(state => listed.includes(state))) throw new Error(`${label}: list every visual state once, as shown or unchanged.`);
   if (!nonEmpty(states.alternative)) throw new Error(`${label}: states need a non-color alternative.`);
   if (!['none', 'local'].includes(motion.animation) || !nonEmpty(motion.staticPose) || !nonEmpty(motion.policy)) throw new Error(`${label}: motion needs an animation class, static pose and policy.`);
-  if ((motion.animation === 'local') !== lifecycle.animator) throw new Error(`${label}: lifecycle.animator must match motion.animation.`);
+  if (motion.locomotion !== undefined && !nonEmpty(motion.locomotion)) throw new Error(`${label}: motion.locomotion must describe the parts that follow travel, or be omitted.`);
+  if ((motion.animation === 'local' || motion.locomotion !== undefined) !== lifecycle.animator) throw new Error(`${label}: lifecycle.animator must be true exactly when motion.animation is local or motion.locomotion is declared.`);
   const anchors = new Set<string>();
   for (const anchor of interaction.anchors) {
     if (!/^[a-z0-9][a-z0-9-]*$/.test(anchor.name) || anchors.has(anchor.name) || !nonEmpty(anchor.purpose)) throw new Error(`${label}: anchors need unique names and a purpose.`);
