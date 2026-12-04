@@ -12,6 +12,7 @@ import { DataPanel, StatusBadge } from '@opsorama/react/ui';
 import { BuilderZoom } from './hud';
 import { snapToGrid, starterScene, type NodeTemplate } from './catalog';
 import { Inspector } from './Inspector';
+import { settingsChange, viewSettings } from './view-settings';
 import { AddPanel, ArrangePanel, Outliner, ReviewPanel } from './panels';
 
 const validateAsset = assetValidator(catalogAssets);
@@ -36,10 +37,6 @@ const isTyping = (target: EventTarget | null) => target instanceof HTMLElement &
 const describe = (problems: readonly EditorProblem[]) => { const problem = problems.find(item => item.rule !== 'new-error') ?? problems[0]; return problem ? `${problem.nodeId ? `${problem.nodeId}: ` : ''}${problem.message} ${problem.fix}` : 'The change was refused.'; };
 const normalizeAngle = (angle: number) => Number(Math.atan2(Math.sin(angle), Math.cos(angle)).toFixed(6)) || 0;
 
-/** Settings the viewport draws with: the document's, plus the editor's view choices, which are never saved. */
-function viewSettings(settings: SceneSettingsPatch, gridStep: number, motion: boolean): SceneSettingsPatch {
-  return { ...settings, grid: settings.grid || gridStep > 0, motion, camera: { ...settings.camera, frameOnSelect: false } };
-}
 
 /**
  * The builder keeps nodes on the floor: every transaction, from the person or an agent, goes through `placeOnFloor`, so a
@@ -214,7 +211,13 @@ export function SceneBuilder({ bridge }: SceneBuilderProps = {}) {
     try { store.replace(editorViewNodes(snapshot)); }
     catch (error) { setNotice({ tone: 'error', text: `The viewport keeps the last drawable scene: ${(error as Error).message}` }); }
   }, [store, snapshot]);
-  useEffect(() => { store?.configure(viewSettings(snapshot.document.settings, gridStep, motion)); }, [store, snapshot.document.settings, gridStep, motion]);
+  const configured = useRef<SceneSettingsPatch>({});
+  useEffect(() => {
+    if (!store) return;
+    const next = viewSettings(snapshot.document.settings, gridStep, motion);
+    store.configure(settingsChange(configured.current, next));
+    configured.current = next;
+  }, [store, snapshot.document.settings, gridStep, motion]);
   // The renderer marks the primary selection; other selected nodes are tinted.
   useEffect(() => {
     if (!store) return;
