@@ -304,3 +304,30 @@
 /* A node an opened file placed above the floor, with the action that puts it down. */
 .editor-floor-note { margin: 0; padding: 7px 9px; border-radius: 8px; background: var(--sb-tint); color: var(--panel-muted); font-size: 11px; line-height: 1.5; }
 .editor-floor-note button { margin-left: 4px; color: var(--sb-accent-strong); font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+
+/* The agent guide: a modal dialog over the builder. */
+.editor-dialog { position: fixed; inset: 0; margin: auto; height: fit-content; width: min(560px, calc(100% - 32px)); max-height: calc(100% - 48px); overflow: auto; padding: 18px 20px 16px; border: 1px solid #ffffff24; border-radius: 16px; background: color-mix(in srgb, #101a2e 92%, transparent); color: #f1f5fb; box-shadow: 0 24px 60px #08101f80; -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); font: 13px/1.55 Inter, "Segoe UI", Arial, sans-serif; color-scheme: dark; --sb-accent: #3fd0ff; --sb-accent-soft: #3fd0ff24; --sb-accent-strong: #7fe2ff; --sb-focus: #7fe2ff; --panel-muted: #a8b6cc; }
+.editor-dialog::backdrop { background: #08101f73; }
+.editor-dialog :focus-visible { outline: 2px solid var(--sb-focus); outline-offset: 2px; }
+.editor-dialog > header { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.editor-dialog > header > div { flex: 1; min-width: 0; }
+.editor-dialog .sb-symbol { --sb-symbol-size: 36px; color: #0d1a2e; background: var(--sb-accent); }
+.editor-dialog h2 { margin: 1px 0 0; font-size: 17px; line-height: 1.25; font-weight: 650; letter-spacing: -.2px; }
+.editor-dialog code { padding: 1px 5px; border-radius: 5px; background: #ffffff14; font: 12px "Cascadia Code", Consolas, monospace; overflow-wrap: anywhere; }
+.editor-dialog-lead { margin: 0 0 12px; color: #c9d4e4; }
+.editor-steps { display: grid; gap: 10px; margin: 0 0 12px; padding: 0; list-style: none; counter-reset: step; }
+.editor-steps > li { position: relative; padding-left: 32px; color: #c9d4e4; counter-increment: step; }
+.editor-steps > li::before { content: counter(step); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--sb-accent-soft); color: var(--sb-accent-strong); font-size: 11px; font-weight: 700; }
+.editor-steps strong { color: #f1f5fb; font-weight: 650; }
+.editor-steps em { color: #f1f5fb; }
+.editor-command { display: flex; align-items: center; gap: 6px; margin-top: 6px; padding: 4px 4px 4px 10px; border: 1px solid #ffffff1f; border-radius: 9px; background: #00000033; }
+.editor-command code { flex: 1; min-width: 0; padding: 0; background: none; color: #f1f5fb; }
+.editor-dialog-more { padding-top: 10px; border-top: 1px solid #ffffff1f; color: #c9d4e4; font-size: 12px; }
+.editor-dialog-more summary { cursor: pointer; color: var(--panel-muted); font-size: 11px; font-weight: 650; letter-spacing: .6px; text-transform: uppercase; }
+.editor-dialog-more ul { display: grid; gap: 5px; margin: 8px 0 0; padding-left: 18px; }
+:where(.editor-dialog) :where(h2, p, ol, ul) { margin: 0; }
+:where(.editor-dialog) :where(button) { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.editor-dialog .sb-icon-button { color: var(--panel-muted); }
+.editor-dialog .sb-icon-button:hover { background: var(--sb-accent-soft); color: var(--sb-accent-strong); }
+button.editor-bridge { cursor: pointer; }
+button.editor-bridge:hover { border-color: var(--sb-accent); }

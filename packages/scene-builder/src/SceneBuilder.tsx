@@ -12,6 +12,7 @@ import { DataPanel, StatusBadge } from '@opsorama/react/ui';
 import { BuilderZoom } from './hud';
 import { snapToGrid, starterScene, type NodeTemplate } from './catalog';
 import { Inspector } from './Inspector';
+import { AgentGuide } from './AgentGuide';
 import { settingsChange, viewSettings } from './view-settings';
 import { AddPanel, ArrangePanel, Outliner, ReviewPanel } from './panels';
 
@@ -99,6 +100,7 @@ export function SceneBuilder({ bridge }: SceneBuilderProps = {}) {
   const [snapLabel, setSnapLabel] = useState<string | null>(null);
   const [tab, setTab] = useState<'scene' | 'add'>('scene');
   const [floating, setFloating] = useState<FloatingPanel | null>(null);
+  const [guide, setGuide] = useState(false);
   const [fileName, setFileName] = useState(() => bridge ? bridge.initial.file.split(/[\\/]/).pop()! : 'Starter warehouse');
   const [bridgeStatus, setBridgeStatus] = useState<BridgeStatus | null>(bridge ? 'live' : null);
   const [capture] = useState(() => createEditorCapturePlugin());
@@ -335,7 +337,8 @@ export function SceneBuilder({ bridge }: SceneBuilderProps = {}) {
   // Keyboard shortcuts, except while typing in a field or while a gesture handles the key.
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || isTyping(event.target)) return;
+      // Shortcuts act on the scene, not while typing or while a dialog (the agent guide) is open.
+      if (event.defaultPrevented || isTyping(event.target) || (event.target instanceof Element && event.target.closest('dialog'))) return;
       const command = event.ctrlKey || event.metaKey, step = latest.current.gridStep || 0.1;
       const actions: Record<string, () => void> = {
         z: () => command && (event.shiftKey ? session.redo() : session.undo()),
@@ -373,12 +376,16 @@ export function SceneBuilder({ bridge }: SceneBuilderProps = {}) {
             <button type="button" onClick={newScene}><FilePlus2 size={14} />New</button>
             <button type="button" onClick={() => fileInput.current?.click()}><FolderOpen size={14} />Open</button>
             {bridge && bridgeStatus
-              ? <span className="editor-bridge" title={`Every change is saved to ${bridge.initial.file}. Agents use opsorama editor state, apply, capture and watch.`}><Bot size={14} aria-hidden="true" />Agent bridge<StatusBadge label={BRIDGE_STATUS[bridgeStatus].label} tone={BRIDGE_STATUS[bridgeStatus].tone} /></span>
-              : <button type="button" onClick={saveScene}><Save size={14} />Save</button>}
+              ? <button type="button" className="editor-bridge" onClick={() => setGuide(true)} title={`Every change is saved to ${bridge.initial.file}. Shows how to work with a coding agent.`}><Bot size={14} aria-hidden="true" />Agent bridge<StatusBadge label={BRIDGE_STATUS[bridgeStatus].label} tone={BRIDGE_STATUS[bridgeStatus].tone} /></button>
+              : <>
+                <button type="button" onClick={saveScene}><Save size={14} />Save</button>
+                <button type="button" onClick={() => setGuide(true)} title="Build the scene with a coding agent"><Bot size={14} />Agent</button>
+              </>}
             <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={openFile} />
             <button type="button" className="editor-status" onClick={() => setFloating('problems')} aria-label={`${status.label}. Show problems`}><StatusBadge label={status.label} tone={status.tone} /></button>
           </div>
         </DataPanel>
+        <AgentGuide open={guide} onClose={() => setGuide(false)} file={bridge?.initial.file} />
 
         <div className="editor-left">
           <DataPanel className="editor-browser" label="Scene and catalog" density="compact" slots={{ header: <div className="sb-side-tabs" role="group" aria-label="Left panel">

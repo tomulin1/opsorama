@@ -34,6 +34,15 @@ test.describe('scene editor', () => {
     expect(await historyLength(page)).toBe(1);
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(page.locator('.kit-node-label[data-node-id="rack-1"]')).toContainText('A01');
+
+    // The agent guide opens over the builder; Escape closes it and keeps the selection.
+    await page.getByRole('button', { name: 'Agent', exact: true }).click();
+    const guide = page.getByRole('dialog', { name: 'Build the scene with an agent' });
+    await expect(guide).toBeVisible();
+    await expect(guide).toContainText('npx opsorama edit scene.json');
+    await page.keyboard.press('Escape');
+    await expect(guide).toBeHidden();
+    await expect(page.locator('.editor-inspector-head h2')).toHaveText('A01');
     expect(errors).toEqual([]);
   });
 
