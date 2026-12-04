@@ -202,7 +202,7 @@ export function SceneBuilder({ bridge }: SceneBuilderProps = {}) {
 
   // The viewport draws its own store, fed from the editor snapshot.
   useEffect(() => {
-    const created = createSceneStore({ schemaVersion: 1, nodes: [] }, viewSettings(latest.current.snapshot.document.settings, latest.current.gridStep, false), { validateAsset });
+    const created = createSceneStore({ schemaVersion: 1, nodes: [] }, viewSettings(latest.current.snapshot.document.settings, false), { validateAsset });
     setStore(created);
     return () => created.dispose();
   }, []);
@@ -214,10 +214,10 @@ export function SceneBuilder({ bridge }: SceneBuilderProps = {}) {
   const configured = useRef<SceneSettingsPatch>({});
   useEffect(() => {
     if (!store) return;
-    const next = viewSettings(snapshot.document.settings, gridStep, motion);
+    const next = viewSettings(snapshot.document.settings, motion);
     store.configure(settingsChange(configured.current, next));
     configured.current = next;
-  }, [store, snapshot.document.settings, gridStep, motion]);
+  }, [store, snapshot.document.settings, motion]);
   // The renderer marks the primary selection; other selected nodes are tinted.
   useEffect(() => {
     if (!store) return;

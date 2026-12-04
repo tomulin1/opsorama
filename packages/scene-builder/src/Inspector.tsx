@@ -173,7 +173,7 @@ function SettingsInspector({ session, snapshot, onRefused }: InspectorProps) {
   const saved = Object.keys(snapshot.document.settings);
   return <div className="editor-inspector">
     <header className="editor-inspector-head"><span className="sb-eyebrow">SCENE</span><h2>Scene settings</h2>
-      <p className="editor-hint">Nothing is selected. These settings are saved with the scene. The editor shows the grid while snapping and keeps motion off unless Preview motion is on.</p></header>
+      <p className="editor-hint">Nothing is selected. These settings are saved with the scene and show as the scene will look. Motion stays off unless Preview motion is on.</p></header>
     <Section title="Look">
       <Field label="Theme"><select aria-label="Theme" value={settings.theme} onChange={event => change('Change theme', 'theme', event.target.value)}><option>light</option><option>midnight</option></select></Field>
       <Field label="Lighting"><select aria-label="Lighting" value={settings.lighting} onChange={event => change('Change lighting', 'lighting', event.target.value)}>{LIGHTING_PRESETS.map(preset => <option key={preset}>{preset}</option>)}</select></Field>

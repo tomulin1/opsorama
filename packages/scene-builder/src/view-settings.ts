@@ -1,8 +1,12 @@
 import { DEFAULT_SETTINGS, type SceneSettingsPatch } from '@opsorama/core';
 
-/** Settings the viewport draws with: the document's, plus the editor's view choices, which are never saved. */
-export function viewSettings(settings: SceneSettingsPatch, gridStep: number, motion: boolean): SceneSettingsPatch {
-  return { ...settings, grid: settings.grid || gridStep > 0, motion, camera: { ...settings.camera, frameOnSelect: false } };
+/**
+ * Settings the viewport draws with: the document's, plus the editor's view choices, which are never saved: motion only while
+ * previewed and no framing on select. Everything else, the grid included, shows as the scene will (grid snapping works
+ * without the grid being drawn).
+ */
+export function viewSettings(settings: SceneSettingsPatch, motion: boolean): SceneSettingsPatch {
+  return { ...settings, motion, camera: { ...settings.camera, frameOnSelect: false } };
 }
 
 /**

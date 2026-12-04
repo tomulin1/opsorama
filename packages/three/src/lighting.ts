@@ -98,3 +98,19 @@ export function setShadowMapSize(sun: THREE.DirectionalLight, size: number): voi
   if (sun.shadow.mapSize.x === size && sun.shadow.mapSize.y === size) return;
   sun.shadow.mapSize.set(size, size); sun.shadow.map?.dispose(); sun.shadow.map = null;
 }
+
+/**
+ * Switches the renderer's shadow map on or off and sets its type. Three.js compiles shadows into each material's shader and
+ * does not recompile when only `shadowMap.enabled` or `shadowMap.type` changes, so a change marks every material in `scene`
+ * for recompilation; otherwise the scene would keep drawing shadows as before (turning `shadows` off or on would show no
+ * change). Returns true when the mode changed.
+ */
+export function setShadowMapMode(renderer: Pick<THREE.WebGLRenderer, 'shadowMap'>, scene: THREE.Object3D, enabled: boolean, type: THREE.ShadowMapType): boolean {
+  if (renderer.shadowMap.enabled === enabled && renderer.shadowMap.type === type) return false;
+  renderer.shadowMap.enabled = enabled; renderer.shadowMap.type = type; renderer.shadowMap.needsUpdate = true;
+  scene.traverse(object => {
+    const material = (object as THREE.Mesh).material;
+    if (material) for (const item of Array.isArray(material) ? material : [material]) item.needsUpdate = true;
+  });
+  return true;
+}

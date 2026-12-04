@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { createSceneStore, DEFAULT_SETTINGS, LIGHTING_PRESETS, QUALITY_LEVELS, SETTING_DEFINITIONS } from '@opsorama/core';
-import { applyLights, fogRange, lightingLook, QUALITY_PROFILES, setShadowMapSize, skyTexture } from '../packages/three/src/lighting';
+import { applyLights, fogRange, lightingLook, QUALITY_PROFILES, setShadowMapMode, setShadowMapSize, skyTexture } from '../packages/three/src/lighting';
 
 describe('lighting, sky, fog and quality settings', () => {
   it('default to the original look and validate their values', () => {
@@ -67,5 +67,21 @@ describe('lighting, sky, fog and quality settings', () => {
     sun.shadow.mapSize.set(2048, 2048); sun.shadow.map = { dispose } as unknown as THREE.WebGLRenderTarget;
     setShadowMapSize(sun, 2048); expect(dispose).not.toHaveBeenCalled();
     setShadowMapSize(sun, 512); expect(dispose).toHaveBeenCalledTimes(1); expect(sun.shadow.map).toBeNull(); expect(sun.shadow.mapSize.toArray()).toEqual([512, 512]);
+  });
+
+  it('recompile materials when the shadow map is switched or changes type, so shadows really turn on and off', () => {
+    const renderer = { shadowMap: { enabled: true, type: THREE.PCFSoftShadowMap, needsUpdate: false } } as unknown as THREE.WebGLRenderer;
+    const scene = new THREE.Scene(), shared = new THREE.MeshStandardMaterial(), other = new THREE.MeshBasicMaterial();
+    scene.add(new THREE.Mesh(new THREE.BoxGeometry(), shared), new THREE.Mesh(new THREE.BoxGeometry(), [shared, other]));
+    const versions = () => [shared.version, other.version];
+    const before = versions();
+    expect(setShadowMapMode(renderer, scene, true, THREE.PCFSoftShadowMap)).toBe(false);
+    expect(versions()).toEqual(before);
+    expect(setShadowMapMode(renderer, scene, false, THREE.PCFSoftShadowMap)).toBe(true);
+    expect(renderer.shadowMap).toMatchObject({ enabled: false, needsUpdate: true });
+    expect(versions().every((version, index) => version > before[index])).toBe(true);
+    const off = versions();
+    expect(setShadowMapMode(renderer, scene, false, THREE.BasicShadowMap)).toBe(true);
+    expect(versions().every((version, index) => version > off[index])).toBe(true);
   });
 });
