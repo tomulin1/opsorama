@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ChangeEvent, type ReactNode } from 'react';
 import { AlertTriangle, Anchor, Bot, Braces, Copy, FilePlus2, FolderOpen, History, LayoutGrid, Layers, PenTool, Plus, Redo2, RotateCw, Save, Trash2, Undo2, X } from 'lucide-react';
 import { createSceneStore, type SceneDefinition, type SceneNode, type SceneSettingsPatch, type SceneStore, type Selection, type Vec3 } from '@opsorama/core';
-import { alignOperations, arrayOperations, createEditorSession, distributeOperations, editorViewNodes, groupOperations, reparentOperations, ungroupOperations, uniqueNodeId, type EditorProblem, type EditorSession, type EditorSnapshot, type SceneOperation } from '@opsorama/editor';
-import { createEditorCapturePlugin, createEditorDragPlugin, createEditorHandlesPlugin, type EditorSnapTarget } from '@opsorama/editor/three';
+import { alignOperations, arrayOperations, createEditorSession, placeOnFloor, distributeOperations, editorViewNodes, groupOperations, reparentOperations, ungroupOperations, uniqueNodeId, type EditorProblem, type EditorSession, type EditorSnapshot, type SceneOperation } from '@opsorama/editor';
+import { createEditorCapturePlugin, createEditorDragPlugin, createEditorRotateHandlePlugin, type EditorSnapTarget } from '@opsorama/editor/three';
 import type { BridgeReply, BridgeRequest } from '@opsorama/editor';
 import { describeSnapshotChange, type BridgeStatus, type EditorBridgeLink } from './bridge-client';
 import { assetValidator, type ScenePointerEvent, type SceneRenderer } from '@opsorama/three';
@@ -39,6 +39,15 @@ const normalizeAngle = (angle: number) => Number(Math.atan2(Math.sin(angle), Mat
 /** Settings the viewport draws with: the document's, plus the editor's view choices, which are never saved. */
 function viewSettings(settings: SceneSettingsPatch, gridStep: number, motion: boolean): SceneSettingsPatch {
   return { ...settings, grid: settings.grid || gridStep > 0, motion, camera: { ...settings.camera, frameOnSelect: false } };
+}
+
+/**
+ * The builder keeps nodes on the floor: every transaction, from the person or an agent, goes through `placeOnFloor`, so a
+ * position's height is 0 unless the node is carried by another one. Opened files keep their heights; the inspector offers to
+ * put a raised node on the floor.
+ */
+function onTheFloor(session: EditorSession): EditorSession {
+  return { ...session, apply: transaction => session.apply({ ...transaction, operations: placeOnFloor(transaction.operations ?? [], session.getSnapshot().document.definition.nodes).operations }) };
 }
 
 /** Reads a scene file: a scene definition, or `{ definition, settings }` as the editor's autosave writes it. */
@@ -81,7 +90,7 @@ export interface SceneBuilderProps {
 
 /** The scene builder: a full-size scene with docked bars and floating panels. Mounted by `mountSceneBuilder`. */
 export function SceneBuilder({ bridge }: SceneBuilderProps = {}) {
-  const [session] = useState(() => createEditorSession(bridge ? { definition: bridge.initial.document.definition, settings: bridge.initial.document.settings, validateAsset } : { definition: starterScene, validateAsset }));
+  const [session] = useState(() => onTheFloor(createEditorSession(bridge ? { definition: bridge.initial.document.definition, settings: bridge.initial.document.settings, validateAsset } : { definition: starterScene, validateAsset })));
   const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getSnapshot);
   const [store, setStore] = useState<SceneStore | null>(null);
   const [renderer, setRenderer] = useState<SceneRenderer | null>(null);
@@ -249,11 +258,10 @@ export function SceneBuilder({ bridge }: SceneBuilderProps = {}) {
     };
     return [
       capture.plugin,
-      createEditorHandlesPlugin({
+      createEditorRotateHandlePlugin({
         target: () => { const { snapshot: current } = latest.current; const node = current.selection.length === 1 ? findNode(current, current.selection[0]) : undefined; return node && !node.attachment && node.kind !== 'ground' ? node.id : null; },
         node: id => findNode(latest.current.snapshot, id),
-        heightStep: () => latest.current.gridStep > 0 ? 0.1 : 0,
-        onChange: event => handle(event.phase, event.handle === 'rotate' ? `Rotate ${event.id}` : `Raise ${event.id}`, Object.keys(event.set).length ? [{ op: 'update', id: event.id, set: event.set }] : []),
+        onChange: event => handle(event.phase, `Rotate ${event.id}`, event.rotation ? [{ op: 'update', id: event.id, set: { rotation: event.rotation } }] : []),
       }),
       createEditorDragPlugin({
         draggable: () => latest.current.snapshot.selection,
@@ -268,7 +276,7 @@ export function SceneBuilder({ bridge }: SceneBuilderProps = {}) {
     ];
   }, [session, refuse, capture]);
 
-  const placeAt = useCallback((): Vec3 => snapToGrid((renderer?.getCameraView().target ?? [0, 0, 0]) as Vec3, latest.current.gridStep), [renderer]);
+  const placeAt = useCallback((): Vec3 => { const [x, , z] = snapToGrid((renderer?.getCameraView().target ?? [0, 0, 0]) as Vec3, latest.current.gridStep); return [x, 0, z]; }, [renderer]);
   const addNode = useCallback((base: string, template: NodeTemplate) => {
     const id = uniqueNodeId(base, session.getSnapshot().document.definition.nodes.map(node => node.id));
     if (apply(`Add ${id}`, [{ op: 'add', node: { ...template, id, position: placeAt() } as SceneNode }], [id])) setTab('scene');
@@ -411,7 +419,7 @@ export function SceneBuilder({ bridge }: SceneBuilderProps = {}) {
             <button type="button" aria-pressed={floating === 'json'} onClick={() => toggle('json')}><Braces size={14} />JSON</button>
           </div>
           <label className="sb-motion"><input type="checkbox" checked={motion} onChange={event => setMotion(event.target.checked)} />Preview motion</label>
-          <span className="editor-shortcuts">Drag to move · ring turns · arrow lifts · Shift+click adds</span>
+          <span className="editor-shortcuts">Drag to move · ring turns · Shift+click adds</span>
           <BuilderZoom rendererRef={rendererRef} defaultZoom={DEFAULT_ZOOM} />
         </DataPanel>
       </DashboardProvider> : <div className="sb-scene-surface" />}

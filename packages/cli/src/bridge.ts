@@ -5,7 +5,7 @@ import http from 'node:http';
 import path from 'node:path';
 import type { SceneDefinition, SceneSettingsPatch } from '@opsorama/core';
 import {
-  changesSettings, createEditorSession, EDITOR_BRIDGE_PROTOCOL, operationNodeIds,
+  changesSettings, createEditorSession, EDITOR_BRIDGE_PROTOCOL, operationNodeIds, placeOnFloor,
   type BridgeApplyResult, type BridgeDocument, type BridgeEvent, type BridgeReply, type BridgeRequest, type BridgeState, type BridgeUpdate,
   type EditorOrigin, type EditorProblem, type EditorSession, type NodeChanges,
 } from '@opsorama/editor';
@@ -191,17 +191,19 @@ export async function startEditBridge(options: EditBridgeOptions): Promise<EditB
       if (changesSettings(operations) && settingsRevision > base) stale.push({ path: '/baseRevision', rule: 'stale-node', severity: 'error', message: `The settings changed after revision ${base} (now ${settingsRevision}).`, fix: 'Read the scene again with opsorama editor state and write the operations against the current revision.' });
       if (stale.length) return { ok: false, problems: stale };
     }
+    // Nodes stand on the floor, as in the scene builder: heights of positions become 0 (and are reported).
+    const floor = placeOnFloor(operations, document.definition.nodes), placed = floor.placed.length ? { placedOnFloor: floor.placed } : {};
     if (editor) {
-      const reply = await forward({ kind: 'apply', operations, label, group: group as string | undefined });
+      const reply = await forward({ kind: 'apply', operations: floor.operations, label, group: group as string | undefined });
       if (!reply.ok) return reply;
       const changes = commit(reply.document, 'ai', label) ?? { added: [], changed: [], removed: [] };
       setSelection(reply.selection);
-      return { ok: true, revision, changes };
+      return { ok: true, revision, changes, ...placed };
     }
-    const result = local.apply({ operations: operations as never, label, origin: 'ai' });
+    const result = local.apply({ operations: floor.operations, label, origin: 'ai' });
     if (!result.ok) return result;
     const changes = commit(local.getSnapshot().document as BridgeDocument, 'ai', label) ?? { added: [], changed: [], removed: [] };
-    return { ok: true, revision, changes };
+    return { ok: true, revision, changes, ...placed };
   };
 
   // The scene and settings files on disk: a change by another program is loaded as one undoable step.

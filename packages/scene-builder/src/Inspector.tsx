@@ -34,10 +34,10 @@ function Section({ title, children, open = true }: { title: string; children: Re
   return <details className="editor-section" open={open}><summary>{title}</summary><div className="editor-section-body">{children}</div></details>;
 }
 
-/** Three number inputs for a vector field; `scale` converts between the stored value and the shown one. */
-function VectorField({ label, value, fallback, step, scale = 1, suffix, onCommit }: { label: string; value: readonly number[] | undefined; fallback: number; step: number; scale?: number; suffix?: string; onCommit: (value: [number, number, number]) => void }) {
+/** Number inputs for a vector field, one per shown axis (default x, y and z); `scale` converts between the stored value and the shown one. */
+function VectorField({ label, value, fallback, step, scale = 1, suffix, axes = [0, 1, 2], onCommit }: { label: string; value: readonly number[] | undefined; fallback: number; step: number; scale?: number; suffix?: string; axes?: readonly number[]; onCommit: (value: [number, number, number]) => void }) {
   const current = [0, 1, 2].map(index => value?.[index] ?? fallback);
-  return <Field label={label}>{['x', 'y', 'z'].map((axis, index) => <span key={axis} className="editor-axis" data-axis={axis}><CommitInput type="number" step={step} label={`${label} ${axis}`} suffix={suffix} value={String(round(current[index] * scale))} onCommit={text => {
+  return <Field label={label}>{axes.map(index => [['x', 'y', 'z'][index], index] as const).map(([axis, index]) => <span key={axis} className="editor-axis" data-axis={axis}><CommitInput type="number" step={step} label={`${label} ${axis}`} suffix={suffix} value={String(round(current[index] * scale))} onCommit={text => {
     const number = Number(text);
     if (text.trim() === '' || !Number.isFinite(number)) return;
     const next = [...current] as [number, number, number]; next[index] = round(number / scale, 6); onCommit(next);
@@ -110,7 +110,9 @@ function NodeInspector({ node, session, snapshot, step, onRefused }: { node: Sce
     </Section>
 
     <Section title="Transform">
-      <VectorField label="Position" value={node.position} fallback={0} step={step || 0.1} suffix="m" onCommit={position => update(`Move ${node.id}`, { position })} />
+      {/* Nodes stand on the floor: the height is shown only for carried nodes, whose position is an offset from an anchor. */}
+      <VectorField label="Position" value={node.position} fallback={0} step={step || 0.1} suffix="m" axes={node.attachment ? [0, 1, 2] : [0, 2]} onCommit={position => update(`Move ${node.id}`, { position })} />
+      {!node.attachment && (node.position?.[1] ?? 0) !== 0 && <p className="editor-floor-note">{round(node.position![1])} m above the floor, as the opened file placed it. <button type="button" onClick={() => update(`Put ${node.id} on the floor`, { position: [node.position![0], 0, node.position![2]] })}>Put on the floor</button></p>}
       <VectorField label="Rotation" value={node.rotation} fallback={0} step={15} scale={DEGREES} suffix="°" onCommit={rotation => update(`Rotate ${node.id}`, { rotation })} />
       {(node.kind === 'shape' || node.kind === 'line') && <VectorField label="Scale" value={node.scale} fallback={1} step={0.1} onCommit={scale => update(`Scale ${node.id}`, { scale })} />}
       {!node.attachment && <Field label="Parent"><select aria-label="Parent" value={node.parentId ?? ''} onChange={event => event.target.value ? update(`Move ${node.id} into ${event.target.value}`, { parentId: event.target.value }) : update(`Move ${node.id} to the scene`, {}, ['parentId'])}>

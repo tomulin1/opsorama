@@ -46,8 +46,10 @@ describe('editor bridge without an editor page', () => {
     expect(state).toMatchObject({ protocol: 1, file, revision: 0, editor: false, selection: [] });
     expect(state.document.definition.nodes.map(node => node.id)).toEqual(['floor', 'crate']);
 
-    const moved = await api(bridge, 'POST', '/api/apply', { label: 'Move crate', operations: [{ op: 'update', id: 'crate', set: { position: [3, 0, 2] } }], baseRevision: 0 });
-    expect(moved).toMatchObject({ status: 200, body: { ok: true, revision: 1, changes: { changed: ['crate'] } } });
+    // Nodes stand on the floor: a height in a position becomes 0 and is reported.
+    const moved = await api(bridge, 'POST', '/api/apply', { label: 'Move crate', operations: [{ op: 'update', id: 'crate', set: { position: [3, 1.5, 2] } }], baseRevision: 0 });
+    expect(moved).toMatchObject({ status: 200, body: { ok: true, revision: 1, changes: { changed: ['crate'] }, placedOnFloor: ['crate'] } });
+    expect(bridge.state().document.definition.nodes[1].position).toEqual([3, 0, 2]);
     await until(() => readScene(file).nodes[1].position?.[0] === 3, 'the file write');
 
     const stale = await api(bridge, 'POST', '/api/apply', { operations: [{ op: 'remove', id: 'crate' }], baseRevision: 0 });

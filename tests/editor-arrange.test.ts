@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SceneDefinition, SceneNode } from '@opsorama/core';
-import { alignOperations, arrayOperations, createEditorSession, distributeOperations, groupOperations, reparentOperations, ungroupOperations, uniqueNodeId, worldPose } from '@opsorama/editor';
+import { alignOperations, arrayOperations, createEditorSession, distributeOperations, groupOperations, reparentOperations, ungroupOperations, uniqueNodeId, worldPose, placeOnFloor } from '@opsorama/editor';
 
 const QUARTER = Math.PI / 2;
 const scene = (): SceneDefinition => ({ schemaVersion: 1, nodes: [
@@ -80,5 +80,32 @@ describe('arrange helpers', () => {
   it('finds free IDs', () => {
     expect(uniqueNodeId('Pallet rack', ['Pallet-rack-1'])).toBe('Pallet-rack-2');
     expect(uniqueNodeId('***', [])).toBe('node-1');
+  });
+});
+
+describe('placeOnFloor', () => {
+  const nodes: SceneNode[] = [
+    { id: 'lift', kind: 'asset', asset: 'forklift', position: [0, 0, 0] },
+    { id: 'pallet', kind: 'shape', shape: { type: 'box', size: [1, 0.2, 1] }, attachment: { nodeId: 'lift', anchor: 'forks' }, position: [0, 0.3, 0] },
+  ];
+  it('sets the height of added and moved nodes to 0, except carried ones', () => {
+    const operations = [
+      { op: 'add', node: { id: 'crate', kind: 'shape', shape: { type: 'box', size: [1, 1, 1] }, position: [2, 1.5, 3] } },
+      { op: 'update', id: 'lift', set: { position: [1, 2, 1] } },
+      { op: 'update', id: 'pallet', set: { position: [0, 0.5, 0] } },
+      { op: 'update', id: 'lift', set: { label: 'L1' } },
+      { op: 'add', node: { id: 'box', kind: 'shape', shape: { type: 'box', size: [1, 1, 1] }, attachment: { nodeId: 'lift', anchor: 'forks' }, position: [0, 0.4, 0] } },
+      'not an operation',
+    ];
+    const result = placeOnFloor(operations, nodes);
+    expect(result.placed).toEqual(['crate', 'lift']);
+    expect(result.operations[0]).toMatchObject({ node: { position: [2, 0, 3] } });
+    expect(result.operations[1]).toMatchObject({ set: { position: [1, 0, 1] } });
+    expect(result.operations.slice(2)).toEqual(operations.slice(2));
+    expect(operations[0]).toMatchObject({ node: { position: [2, 1.5, 3] } });
+  });
+  it('treats a node as standing once an update removes its attachment', () => {
+    const result = placeOnFloor([{ op: 'update', id: 'pallet', set: { attachment: undefined, position: [3, 0.3, 0] } }], nodes);
+    expect(result.placed).toEqual(['pallet']);
   });
 });

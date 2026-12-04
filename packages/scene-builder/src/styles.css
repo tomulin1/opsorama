@@ -300,3 +300,7 @@
 .editor-standalone-message { display: grid; place-content: center; gap: 6px; min-height: 100dvh; padding: 24px; text-align: center; color: #263d51; font-family: system-ui, sans-serif; }
 .editor-standalone-message h1 { margin: 0; font-size: 20px; }
 .editor-standalone-message p { max-width: 520px; margin: 0; color: #5f7688; line-height: 1.6; }
+
+/* A node an opened file placed above the floor, with the action that puts it down. */
+.editor-floor-note { margin: 0; padding: 7px 9px; border-radius: 8px; background: var(--sb-tint); color: var(--panel-muted); font-size: 11px; line-height: 1.5; }
+.editor-floor-note button { margin-left: 4px; color: var(--sb-accent-strong); font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }

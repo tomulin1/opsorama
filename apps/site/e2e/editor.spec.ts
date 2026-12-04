@@ -25,6 +25,8 @@ test.describe('scene editor', () => {
     await treeNode(page, 'rack-1').click();
     await expect(page.locator('.editor-inspector-head h2')).toHaveText('A01');
     await expect(page.locator('.sb-node-preview canvas')).toBeVisible();
+    // Nodes stand on the floor: the inspector edits x and z only.
+    await expect(page.getByLabel('Position y')).toHaveCount(0);
     const label = page.getByLabel('Label', { exact: true });
     await label.fill('Bay A01');
     await label.press('Enter');
@@ -39,16 +41,16 @@ test.describe('scene editor', () => {
     await openEditor(page);
     await page.getByRole('button', { name: 'Anchors' }).click();
     await treeNode(page, 'rack-1').click();
-    expect(await vector(page, 'Position')).toEqual([-7, 0, -3]);
+    expect(await vector(page, 'Position')).toEqual([-7, -3]);
     const box = (await page.locator('.kit-node-label[data-node-id="rack-1"]').boundingBox())!;
     const x = box.x + box.width / 2, y = box.y + box.height + 30;
     await page.mouse.move(x, y);
     await page.mouse.down();
     for (let step = 1; step <= 10; step += 1) await page.mouse.move(x + step * 15, y + step * 8);
     await page.mouse.up();
-    await expect.poll(() => vector(page, 'Position')).not.toEqual([-7, 0, -3]);
+    await expect.poll(() => vector(page, 'Position')).not.toEqual([-7, -3]);
     const moved = await vector(page, 'Position');
-    for (const value of [moved[0], moved[2]]) expect(Math.abs(value * 2 - Math.round(value * 2))).toBeLessThan(1e-9);
+    for (const value of moved) expect(Math.abs(value * 2 - Math.round(value * 2))).toBeLessThan(1e-9);
     expect(await historyLength(page)).toBe(1);
 
     const again = (await page.locator('.kit-node-label[data-node-id="rack-1"]').boundingBox())!;
@@ -84,7 +86,7 @@ test.describe('scene editor', () => {
     await treeNode(page, 'worker-1').click();
     await expect(page.getByLabel('Parent')).toHaveValue('forklift-1');
     // The starter forklift turns a quarter to the right, so the worker's local position is turned too.
-    expect(await vector(page, 'Position')).toEqual([-3, 0, 2]);
+    expect(await vector(page, 'Position')).toEqual([-3, 2]);
   });
 
   test('adds a catalog model, removes it and reports problems of an opened file', async ({ page }) => {

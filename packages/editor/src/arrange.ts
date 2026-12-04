@@ -173,3 +173,46 @@ export function distributeOperations(nodes: readonly SceneNode[], ids: readonly 
   const first = need(map, sorted[0]).position?.[index] ?? 0, last = need(map, sorted.at(-1)!).position?.[index] ?? 0, gap = (last - first) / (sorted.length - 1);
   return sorted.slice(1, -1).map((id, at) => { const position = [...(need(map, id).position ?? [0, 0, 0])] as [number, number, number]; position[index] = fixed(first + gap * (at + 1)); return { op: 'update', id, set: { position } }; });
 }
+
+/** Result of `placeOnFloor`. */
+export interface FloorPlacement {
+  /** The operations with every floor-standing position at height 0. Operations that needed no change are the same objects. */
+  operations: SceneOperation[];
+  /** IDs of the nodes whose position height was set to 0, in operation order. */
+  placed: string[];
+}
+
+/**
+ * Keeps nodes on the floor: in `add` and `update` operations, sets the height (`position[1]`) to 0 for every node that is not
+ * carried by another node (`attachment`), whose position is an offset from an anchor. A node inside a container
+ * (`parentId`) stands on its container's floor. `nodes` is the current document, used to tell whether an updated node is
+ * carried. The scene builder applies this to every change, so people and agents only place nodes on the ground plane.
+ * Operations that are not objects pass through unchanged; the editor reports them when it applies the list.
+ */
+export function placeOnFloor(operations: readonly unknown[], nodes: readonly SceneNode[]): FloorPlacement {
+  const carried = new Set(nodes.filter(node => node.attachment).map(node => node.id)), placed: string[] = [];
+  const grounded = (position: unknown, id: string) => {
+    if (!Array.isArray(position) || position.length !== 3 || position[1] === 0 || typeof position[1] !== 'number') return position;
+    placed.push(id);
+    return [position[0], 0, position[2]];
+  };
+  const result = operations.map(operation => {
+    if (!operation || typeof operation !== 'object') return operation;
+    const item = operation as Record<string, unknown>;
+    if (item.op === 'add' && item.node && typeof item.node === 'object') {
+      const node = item.node as SceneNode;
+      if (node.attachment) { carried.add(node.id); return operation; }
+      const position = grounded(node.position, node.id);
+      return position === node.position ? operation : { ...item, node: { ...node, position } };
+    }
+    if (item.op === 'update' && typeof item.id === 'string' && item.set && typeof item.set === 'object') {
+      const set = item.set as Record<string, unknown>;
+      if ('attachment' in set ? set.attachment !== undefined : carried.has(item.id)) return operation;
+      const position = grounded(set.position, item.id);
+      return position === set.position ? operation : { ...item, set: { ...set, position } };
+    }
+    if (item.op === 'rename' && typeof item.id === 'string' && typeof item.newId === 'string' && carried.has(item.id)) carried.add(item.newId);
+    return operation;
+  });
+  return { operations: result as SceneOperation[], placed };
+}

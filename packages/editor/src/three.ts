@@ -170,73 +170,62 @@ export function createEditorDragPlugin(options: EditorDragOptions): RendererPlug
   };
 }
 
-/** A rotation or height change from `createEditorHandlesPlugin`, in the node's parent space. */
-export interface EditorHandleEvent {
+/** A turn from `createEditorRotateHandlePlugin`, in the node's parent space. */
+export interface EditorRotateEvent {
   /** `move` while dragging (at most once per frame), `end` on release after a move, `cancel` on Escape or a cancelled pointer. */
   phase: 'move' | 'end' | 'cancel';
-  /** `rotate`: the ring turns the node about y. `lift`: the arrow raises or lowers it. */
-  handle: 'rotate' | 'lift';
   id: string;
-  /** The node's new `rotation` (rotate) or `position` (lift). Empty for `cancel`. */
-  set: { rotation?: Vec3; position?: Vec3 };
+  /** The node's new `rotation`: only the heading (y) changes. Absent for `cancel`. */
+  rotation?: Vec3;
 }
 
-export interface EditorHandlesOptions {
-  /** The node that shows handles, read every frame: usually the primary selection; null hides them. */
+export interface EditorRotateHandleOptions {
+  /** The node that shows the ring, read every frame: usually the primary selection; null hides it. */
   target(): string | null;
-  /** The current node with this ID, read at every press for its `position` and `rotation`. */
+  /** The current node with this ID, read at every press for its `rotation`. */
   node(id: string): SceneNode | undefined;
   /** Rotation step in radians while turning; 0 turns freely. Shift turns freely too. Read at every move. Default π/12 (15°). */
   rotationStep?(): number;
-  /** Height step in metres while lifting; 0 lifts freely. Read at every move. Default 0.1. */
-  heightStep?(): number;
-  /** Receives the changes. Errors are reported to the renderer's `onError`. */
-  onChange(event: EditorHandleEvent): void;
-  /** Ring color (rotation), a CSS color. Default `#3fd0ff`. */
+  /** Receives the turns. Errors are reported to the renderer's `onError`. */
+  onChange(event: EditorRotateEvent): void;
+  /** Ring color, a CSS color. Default `#3fd0ff`. */
   ringColor?: string;
-  /** Arrow color (height), a CSS color. Default `#ffb547`. */
-  arrowColor?: string;
 }
 
 /**
- * A renderer plugin that draws handles on one node: a ring on the floor around it that turns it about y when dragged, and an
- * arrow above it that raises or lowers it. The handles keep a constant size on screen, draw over the scene, change the cursor
- * on hover and take the press before the renderer and `createEditorDragPlugin` (list this plugin first in `plugins`). Like the
- * drag plugin it changes nothing itself: commit `set` as grouped transactions and undo the group on `cancel`. Cleanup removes the
- * handles, their geometry and materials, and every listener.
+ * A renderer plugin that draws a ring on the floor around one node and turns the node about y (its heading) when the ring
+ * is dragged. Nodes stand on the floor, so there is no height handle. The ring keeps a constant width on screen, draws over
+ * the scene, changes the cursor on hover and takes the press before the renderer and `createEditorDragPlugin` (list this
+ * plugin first in `plugins`). Like the drag plugin it changes nothing itself: commit `rotation` as grouped transactions and
+ * undo the group on `cancel`. Cleanup removes the ring, its geometry and materials, and every listener.
  */
-export function createEditorHandlesPlugin(options: EditorHandlesOptions): RendererPlugin {
+export function createEditorRotateHandlePlugin(options: EditorRotateHandleOptions): RendererPlugin {
   return {
-    name: 'opsorama-editor-handles',
+    name: 'opsorama-editor-rotate-handle',
     setup(context) {
       const { container } = context, canvas = context.renderer.domElement;
-      const overlay = (color: string, opacity: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: false, depthWrite: false });
-      const ringMaterial = overlay(options.ringColor ?? '#3fd0ff', 0.85), arrowMaterial = overlay(options.arrowColor ?? '#ffb547', 0.9);
+      const ringMaterial = new THREE.MeshBasicMaterial({ color: options.ringColor ?? '#3fd0ff', transparent: true, opacity: 0.85, depthTest: false, depthWrite: false });
       const ringGeometry = new THREE.TorusGeometry(1, 0.035, 10, 96).rotateX(Math.PI / 2);
-      const shaftGeometry = new THREE.CylinderGeometry(0.035, 0.035, 0.8, 12).translate(0, 0.4, 0);
-      const headGeometry = new THREE.ConeGeometry(0.13, 0.3, 20).translate(0, 0.95, 0);
-      const ring = new THREE.Mesh(ringGeometry, ringMaterial), arrow = new THREE.Group();
-      arrow.add(new THREE.Mesh(shaftGeometry, arrowMaterial), new THREE.Mesh(headGeometry, arrowMaterial));
-      // Wide invisible hit shapes make the thin handles easy to grab.
+      const ring = new THREE.Mesh(ringGeometry, ringMaterial);
+      // A wide invisible hit shape makes the thin ring easy to grab.
       const hitMaterial = new THREE.MeshBasicMaterial({ visible: false });
-      const ringHitGeometry = new THREE.TorusGeometry(1, 0.12, 6, 48).rotateX(Math.PI / 2), arrowHitGeometry = new THREE.CylinderGeometry(0.2, 0.2, 1.15, 8).translate(0, 0.57, 0);
-      const ringHit = new THREE.Mesh(ringHitGeometry, hitMaterial), arrowHit = new THREE.Mesh(arrowHitGeometry, hitMaterial);
-      ring.add(ringHit); arrow.add(arrowHit);
-      const handles = new THREE.Group();
-      handles.name = 'opsorama-editor-handles'; handles.renderOrder = 999; handles.visible = false;
-      for (const object of [ring, arrow]) { object.renderOrder = 999; object.traverse(item => { item.renderOrder = 999; }); handles.add(object); }
-      context.scene.add(handles);
+      const ringHitGeometry = new THREE.TorusGeometry(1, 0.12, 6, 48).rotateX(Math.PI / 2);
+      const ringHit = new THREE.Mesh(ringHitGeometry, hitMaterial);
+      ring.add(ringHit);
+      ring.name = 'opsorama-editor-rotate-handle'; ring.visible = false;
+      ring.renderOrder = 999; ring.traverse(item => { item.renderOrder = 999; });
+      context.scene.add(ring);
 
       const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2(), box = new THREE.Box3(), size = new THREE.Vector3(), centre = new THREE.Vector3();
-      let shownFor: string | null = null, hover: 'rotate' | 'lift' | null = null;
-      let active: { handle: 'rotate' | 'lift'; id: string; pointerId: number; plane: THREE.Plane; pivot: THREE.Vector3; startAngle: number; startPoint: THREE.Vector3; startRotation: Vec3; startPosition: Vec3; moved: boolean; frame: number; last: PointerEvent | null } | null = null;
+      let shownFor: string | null = null, hover = false;
+      let active: { id: string; pointerId: number; plane: THREE.Plane; pivot: THREE.Vector3; startAngle: number; startRotation: Vec3; moved: boolean; frame: number; last: PointerEvent | null } | null = null;
 
       const aim = (event: PointerEvent) => {
         const rect = canvas.getBoundingClientRect();
         pointer.set((event.clientX - rect.left) / rect.width * 2 - 1, -(event.clientY - rect.top) / rect.height * 2 + 1);
         raycaster.setFromCamera(pointer, context.camera());
       };
-      const report = (event: EditorHandleEvent) => { try { options.onChange(event); } catch (error) { context.reportError(error); } };
+      const report = (event: EditorRotateEvent) => { try { options.onChange(event); } catch (error) { context.reportError(error); } };
       /** World length of one CSS pixel at a world point, for a constant on-screen size. */
       const pixel = (at: THREE.Vector3) => {
         const camera = context.camera(), height = canvas.clientHeight || 1;
@@ -248,81 +237,63 @@ export function createEditorHandlesPlugin(options: EditorHandlesOptions): Render
         let id: string | null = null;
         try { id = options.target(); } catch (error) { context.reportError(error); }
         const object = id ? context.nodeObject(id) : null;
-        if (!id || !object) { handles.visible = false; shownFor = null; return; }
+        if (!id || !object) { ring.visible = false; shownFor = null; return; }
         box.setFromObject(object);
-        if (box.isEmpty()) { handles.visible = false; shownFor = null; return; }
+        if (box.isEmpty()) { ring.visible = false; shownFor = null; return; }
         object.getWorldPosition(centre);
         box.getSize(size);
         const unit = pixel(centre);
-        const radius = Math.max(Math.hypot(size.x, size.z) / 2 + 14 * unit, 34 * unit);
-        ring.position.set(centre.x, box.min.y + 0.02, centre.z); ring.scale.setScalar(radius);
-        arrow.position.set(centre.x, box.max.y + 10 * unit, centre.z); arrow.scale.setScalar(70 * unit);
-        handles.visible = true; shownFor = id;
-        ringMaterial.opacity = hover === 'rotate' || active?.handle === 'rotate' ? 1 : 0.8;
-        arrowMaterial.opacity = hover === 'lift' || active?.handle === 'lift' ? 1 : 0.85;
+        ring.position.set(centre.x, box.min.y + 0.02, centre.z); ring.scale.setScalar(Math.max(Math.hypot(size.x, size.z) / 2 + 14 * unit, 34 * unit));
+        ring.visible = true; shownFor = id;
+        ringMaterial.opacity = hover || active ? 1 : 0.8;
       };
       const stopFrames = context.onFrame(place);
 
-      const handleAt = (event: PointerEvent): 'rotate' | 'lift' | null => {
-        if (!handles.visible) return null;
+      const onRing = (event: PointerEvent): boolean => {
+        if (!ring.visible) return false;
         aim(event);
-        handles.updateMatrixWorld(true);
-        const hit = raycaster.intersectObjects([ringHit, arrowHit], false)[0];
-        if (!hit) return null;
-        if (hit.object === arrowHit) return 'lift';
-        // The wide grab area of the ring passes behind the node: when the node is in front, only the drawn ring counts, so a
-        // press on the node itself still drags it.
+        ring.updateMatrixWorld(true);
+        const hit = raycaster.intersectObject(ringHit, false)[0];
+        if (!hit) return false;
+        // The wide grab area passes behind the node: when the node is in front, only the drawn ring counts, so a press on the
+        // node itself still drags it.
         const object = shownFor ? context.nodeObject(shownFor) : null, nodeHit = object ? raycaster.intersectObject(object, true)[0] : undefined;
-        if (nodeHit && nodeHit.distance < hit.distance && !raycaster.intersectObject(ring, false).length) return null;
-        return 'rotate';
+        return !(nodeHit && nodeHit.distance < hit.distance && !raycaster.intersectObject(ring, false).length);
       };
       const angleOf = (point: THREE.Vector3, pivot: THREE.Vector3) => Math.atan2(-(point.z - pivot.z), point.x - pivot.x);
-      const snap = (value: number, step: number) => step > 0 ? Math.round(value / step) * step : value;
       const fixed = (value: number) => Number(value.toFixed(6)) || 0;
 
-      const compute = (event: PointerEvent): EditorHandleEvent['set'] | null => {
+      const compute = (event: PointerEvent): Vec3 | null => {
         if (!active) return null;
         aim(event);
         const hit = raycaster.ray.intersectPlane(active.plane, new THREE.Vector3());
         if (!hit) return null;
-        if (active.handle === 'rotate') {
-          const step = event.shiftKey ? 0 : options.rotationStep?.() ?? Math.PI / 12;
-          const yaw = snap(active.startRotation[1] + angleOf(hit, active.pivot) - active.startAngle, step);
-          return { rotation: [active.startRotation[0], fixed(Math.atan2(Math.sin(yaw), Math.cos(yaw))), active.startRotation[2]] };
-        }
-        const step = options.heightStep?.() ?? 0.1;
-        return { position: [active.startPosition[0], fixed(snap(active.startPosition[1] + hit.y - active.startPoint.y, step)), active.startPosition[2]] };
+        const step = event.shiftKey ? 0 : options.rotationStep?.() ?? Math.PI / 12;
+        const turned = active.startRotation[1] + angleOf(hit, active.pivot) - active.startAngle, yaw = step > 0 ? Math.round(turned / step) * step : turned;
+        return [active.startRotation[0], fixed(Math.atan2(Math.sin(yaw), Math.cos(yaw))), active.startRotation[2]];
       };
       const finish = (phase: 'end' | 'cancel', event?: PointerEvent) => {
         if (!active) return;
-        const current = active, set = phase === 'end' && event ? compute(event) : null; active = null;
+        const current = active, rotation = phase === 'end' && event ? compute(event) ?? undefined : undefined; active = null;
         cancelAnimationFrame(current.frame);
         if (container.hasPointerCapture?.(current.pointerId)) container.releasePointerCapture(current.pointerId);
-        if (current.moved) report({ phase, handle: current.handle, id: current.id, set: phase === 'cancel' ? {} : set ?? {} });
+        if (current.moved) report(phase === 'cancel' ? { phase, id: current.id } : { phase, id: current.id, rotation });
       };
 
       const down = (event: PointerEvent) => {
-        if (active || event.button !== 0 || !shownFor) return;
-        const handle = handleAt(event), node = handle ? options.node(shownFor) : undefined;
-        if (!handle || !node) return;
+        if (active || event.button !== 0 || !shownFor || !onRing(event)) return;
+        const node = options.node(shownFor);
+        if (!node) return;
         event.stopImmediatePropagation(); event.preventDefault();
         container.setPointerCapture?.(event.pointerId);
-        const pivot = ring.position.clone(), hit = raycaster.intersectObjects([ringHit, arrowHit], false)[0].point;
-        let plane: THREE.Plane;
-        if (handle === 'rotate') plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -pivot.y);
-        else {
-          // A vertical plane through the arrow that faces the camera, so the pointer's height maps to the node's height.
-          const facing = context.camera().getWorldDirection(new THREE.Vector3()).setY(0);
-          if (facing.lengthSq() < 1e-6) facing.set(0, 0, 1);
-          plane = new THREE.Plane().setFromNormalAndCoplanarPoint(facing.normalize(), arrow.position);
-        }
-        const start = raycaster.ray.intersectPlane(plane, new THREE.Vector3()) ?? hit;
-        active = { handle, id: shownFor, pointerId: event.pointerId, plane, pivot, startAngle: angleOf(start, pivot), startPoint: start, startRotation: (node.rotation ?? [0, 0, 0]) as Vec3, startPosition: (node.position ?? [0, 0, 0]) as Vec3, moved: false, frame: 0, last: null };
+        const pivot = ring.position.clone(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -pivot.y);
+        const start = raycaster.ray.intersectPlane(plane, new THREE.Vector3()) ?? raycaster.intersectObject(ringHit, false)[0].point;
+        active = { id: shownFor, pointerId: event.pointerId, plane, pivot, startAngle: angleOf(start, pivot), startRotation: (node.rotation ?? [0, 0, 0]) as Vec3, moved: false, frame: 0, last: null };
       };
       const move = (event: PointerEvent) => {
         if (!active) {
-          const next = event.buttons ? null : handleAt(event);
-          if (next !== hover) { hover = next; container.style.cursor = next === 'rotate' ? 'grab' : next === 'lift' ? 'ns-resize' : ''; }
+          const next = !event.buttons && onRing(event);
+          if (next !== hover) { hover = next; container.style.cursor = next ? 'grab' : ''; }
           return;
         }
         if (event.pointerId !== active.pointerId) return;
@@ -332,8 +303,8 @@ export function createEditorHandlesPlugin(options: EditorHandlesOptions): Render
         active.frame = requestAnimationFrame(() => {
           if (!active?.last) return;
           active.frame = 0;
-          const set = compute(active.last);
-          if (set) report({ phase: 'move', handle: active.handle, id: active.id, set });
+          const rotation = compute(active.last);
+          if (rotation) report({ phase: 'move', id: active.id, rotation });
         });
       };
       const up = (event: PointerEvent) => { if (active && event.pointerId === active.pointerId) { event.stopImmediatePropagation(); finish('end', event); } };
@@ -350,9 +321,9 @@ export function createEditorHandlesPlugin(options: EditorHandlesOptions): Render
         stopFrames();
         for (const [target, type, listener, capture] of listeners) target.removeEventListener(type, listener, capture);
         container.style.cursor = '';
-        context.scene.remove(handles);
-        for (const geometry of [ringGeometry, shaftGeometry, headGeometry, ringHitGeometry, arrowHitGeometry]) geometry.dispose();
-        for (const material of [ringMaterial, arrowMaterial, hitMaterial]) material.dispose();
+        context.scene.remove(ring);
+        for (const geometry of [ringGeometry, ringHitGeometry]) geometry.dispose();
+        for (const material of [ringMaterial, hitMaterial]) material.dispose();
       };
     },
   };

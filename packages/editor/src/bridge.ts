@@ -48,7 +48,8 @@ export interface BridgeApplyRequest {
 
 /** Result of an apply: the new bridge revision and what changed, or every problem with nothing changed. */
 export type BridgeApplyResult =
-  | { ok: true; revision: number; changes: NodeChanges }
+  /** `placedOnFloor` lists nodes whose position height the builder set to 0 (see `placeOnFloor`); omitted when none. */
+  | { ok: true; revision: number; changes: NodeChanges; placedOnFloor?: readonly string[] }
   | { ok: false; problems: readonly EditorProblem[] };
 
 /** A request the bridge forwards to the connected editor page, which answers with `BridgeReply`. */

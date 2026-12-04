@@ -2,7 +2,7 @@
 
 The Opsorama scene builder: a visual editor for scene definitions (`SceneDefinition` JSON), shipped as an application.
 
-- Add catalog models (with thumbnails) and primitives, drag them with grid or anchor snapping, turn and lift them with handles, align, distribute, group and repeat them, reparent them in the outliner and edit fields, model options and node JSON in an inspector with a live 3D copy.
+- Add catalog models (with thumbnails) and primitives, drag them over the floor with grid or anchor snapping (nodes always stand on the floor), turn them with a ring handle, align, distribute, group and repeat them, reparent them in the outliner and edit fields, model options and node JSON in an inspector with a live 3D copy.
 - Every change is a validated, undoable transaction of `@opsorama/editor`; a scene with errors opens so it can be fixed.
 - Open and save scene files in the browser, or edit a file on disk together with a coding agent through `opsorama edit` from `@opsorama/cli`, which serves this package's built page.
 
