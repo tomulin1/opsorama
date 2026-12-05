@@ -1,6 +1,6 @@
 {
   "name": "@opsorama/three",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Opsorama Three.js scene renderer: camera, selection, labels, motion playback, instancing and resource disposal. Ships no models; pass an asset registry such as catalogAssets from @opsorama/objects.",
   "license": "MIT",
   "type": "module",

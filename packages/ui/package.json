@@ -1,6 +1,6 @@
 {
   "name": "@opsorama/ui",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Opsorama UI: optional framework-neutral panel contracts and builders, a DOM mount and scoped CSS.",
   "license": "MIT",
   "type": "module",

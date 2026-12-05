@@ -1,6 +1,6 @@
 {
   "name": "@opsorama/react",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Opsorama React adapter: provider, hooks, SceneCanvas and scene components over @opsorama/three.",
   "license": "MIT",
   "type": "module",
