@@ -4,7 +4,7 @@ import { DEFAULT_CAMERA_TRANSITION, validateCameraFollow, validateCameraPath, va
 import { applyOrthographic, applyPerspective, clampPitch, ease, fitBounds, followExtent, followYaw, frameTarget, glideStep, groundExtent, groundRadius, groundTarget, interpolatePose, normalizeAngle, type CameraPose } from './camera-rig';
 import { createCameraPathPlayer } from './camera-path';
 import { disposeObject, setAssetRebuildHandler, type AssetRegistry } from './assets';
-import { animateAsset, hasAssetAnimator } from './animation';
+import { animateAsset, hasAssetAnimator, type AssetLocomotion } from './animation';
 import { createOverlayObject } from './overlay';
 import { bindCameraGestures } from './gestures';
 import { bindWheelZoom } from './wheel-zoom';
@@ -17,7 +17,7 @@ import { createNodeSignatureCache } from './node-signature';
 import { createLabelGrid, labelPriority, placeLabel } from './labels';
 import { createCameraWatch, createPointerQueue, isRestingHover, pointerFrameWork, type QueuedPointer } from './pointer-frame';
 import { canvasPixelRatio, watchPixelRatio } from './pixel-ratio';
-import { applyLights, fogRange, lightingLook, QUALITY_PROFILES, setShadowMapSize, skyTexture } from './lighting';
+import { applyLights, fogRange, lightingLook, QUALITY_PROFILES, setShadowMapMode, setShadowMapSize, skyTexture } from './lighting';
 import { createInstanceBatcher } from './instancing';
 import { advanceCornerMarker, createCornerMarker, createGlowHighlight, refitCornerMarker, selectionColor, showCornerMarker, type CornerMarker } from './selection-marker';
 import { createPickTargetObject, disposePickTargets, highlightPickTarget, pickTargetBoxes, validatePickTarget, type PickTarget, type PickTargetMarker } from './pick-targets';
@@ -63,7 +63,7 @@ export type { ShadowPlacement } from './shadows';
 export { animateAsset, setAssetAnimator, hasAssetAnimator, assetAnimatedParts, clearAssetAnimator } from './animation';
 export { mergeStaticParts, keepPartsSeparate, MERGED_PART_NAME } from './static-merge';
 export type { StaticMergeReport } from './static-merge';
-export type { AssetFrame, AssetAnimator } from './animation';
+export type { AssetFrame, AssetAnimator, AssetLocomotion } from './animation';
 export interface RendererOptions { /** Required. Factories for every `AssetNode.asset` in the scene; the renderer has no built-in models. Use `catalogAssets` from `@opsorama/objects`, your own factories, or both merged with `createAssetRegistry`. An asset name missing from the registry fails with an error when its node is built. A theme or palette change rebuilds every asset node with the new `MaterialContext`, and every shape, line, text and image node with its palette colors. Shape, line, group, text and image nodes need no registry entry. */ assets: AssetRegistry; /** Default true. Draw repeated identical meshes of different nodes as one `InstancedMesh` per batch; false draws every mesh on its own, for comparisons and debugging. Rendering, picking, anchors and bounds are the same either way. Mount-time option: changing it remounts an adapter's renderer. */ instancing?: boolean; /** Default false. Mouse wheel over the canvas and its labels changes `SceneSettings.zoom` around the view centre, within `ZOOM_RANGE`, about 10% per notch. It takes the wheel from the page, so a scene embedded in a scrolling page enables it deliberately; at a zoom bound the wheel scrolls the page again. Hosts observe the change through the store. Mount-time option: changing it remounts an adapter's renderer. */ wheelZoom?: boolean; /** Default false: touch input stays with the page, so a scene embedded in a scrolling page scrolls and zooms with it, and a tap selects. True sets `touch-action: none` on the canvas (restored on dispose) and handles touch: one finger pans (ends following); two fingers pinch-zoom `SceneSettings.zoom` within `ZOOM_RANGE` (written at most once per animation frame) and keep the ground point between them in place (while following, the pinch zooms around the followed node instead); with `camera.controls: 'orbit'` a two-finger twist turns the yaw and a two-finger vertical drag the pitch (both keep following). With `controls: 'none'` one finger does nothing and two fingers only zoom. A tap that moves less than 5 px still selects; a gesture interrupts a running camera move or path like a mouse drag. Pens behave like a mouse either way. Mount-time option: changing it remounts an adapter's renderer. */ touchGestures?: boolean; /** Motion controllers by kind, added to (or overriding) `basicControllers`. */ controllers?: ControllerRegistry; /** Default `DEFAULT_BUILD_BUDGET` (12). Milliseconds of model building per slice during the initial load; the renderer then yields to the browser so the page stays responsive and the loading indicator updates. At least one node is built per slice. `Infinity` builds the whole scene inside `createSceneRenderer`. Later store changes always build at once. In a hidden document the load is not sliced. */ buildBudget?: number; /** Default true. Show the built-in loading indicator over the scene until the first frame. Adapters pass false and render their own. */ loadingIndicator?: boolean;
   /**
    * Each change of the initial load: building progress, shader compilation, then `loaded` once the first frame is drawn,
@@ -295,7 +295,7 @@ export function createSceneRenderer(container: HTMLElement, store: SceneStore, o
     try { options.onLoad?.(next); } catch (error) { options.onError?.(error instanceof Error ? error : new Error(String(error))); }
   };
   const assets = options.assets, controllers: ControllerRegistry = { ...basicControllers, ...options.controllers };
-  type Entry = { node: SceneNode; object: THREE.Object3D; target: THREE.Vector3; label: HTMLButtonElement | null; labelHeight: number; /** Model-local bounds of selectable nodes, measured before instance transforms. */ bounds: THREE.Box3 | null; /** Built on first use. */ corners: CornerMarker | null; signature: string; follower: RouteFollower; controller: ControllerSlot; moving: boolean; transfer?: TransferState; /** Fixed per build: the node or its carrier chain has a parent container (`isContained`). */ contained: boolean; /** Current shadow placement, see `applyShadowPolicy`. */ indoor: boolean;
+  type Entry = { node: SceneNode; object: THREE.Object3D; target: THREE.Vector3; label: HTMLButtonElement | null; labelHeight: number; /** Model-local bounds of selectable nodes, measured before instance transforms. */ bounds: THREE.Box3 | null; /** Built on first use. */ corners: CornerMarker | null; signature: string; follower: RouteFollower; controller: ControllerSlot; moving: boolean; /** Root x, z and yaw before this frame's route or controller step; `locomotionFrame` measures speed and turn rate from it. */ poseBefore: [number, number, number]; transfer?: TransferState; /** Fixed per build: the node or its carrier chain has a parent container (`isContained`). */ contained: boolean; /** Current shadow placement, see `applyShadowPolicy`. */ indoor: boolean;
     /** The node failed to build and `object` is an empty stand-in, until the node's signature changes. */
     failed: boolean;
     /** The owner object whose missing attachment anchor was reported, so it is reported once per owner build. */
@@ -347,7 +347,7 @@ export function createSceneRenderer(container: HTMLElement, store: SceneStore, o
     const profile = QUALITY_PROFILES[level]; pixelRatioCap = profile.maxPixelRatio;
     const ratio = Math.min(canvasPixelRatio(window.devicePixelRatio), pixelRatioCap);
     if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio);
-    renderer.shadowMap.type = profile.shadowType; setShadowMapSize(sun, profile.shadowMapSize);
+    setShadowMapMode(renderer, scene, renderer.shadowMap.enabled, profile.shadowType); setShadowMapSize(sun, profile.shadowMapSize);
   }
   const pivot: [number, number, number] = [0, 0, 0];
   // Indoor nodes neither cast nor receive shadows; moving nodes are re-tested every frame against the interior areas.
@@ -450,7 +450,7 @@ export function createSceneRenderer(container: HTMLElement, store: SceneStore, o
     const environment = `${settings.theme}|${settings.lighting}|${settings.sky}|${settings.fog}`;
     if (environment !== appliedEnvironment) { appliedEnvironment = environment; applyEnvironment(settings); }
     if (settings.quality !== appliedQuality) { appliedQuality = settings.quality; applyQuality(settings.quality); }
-    grid.visible = settings.grid; renderer.shadowMap.enabled = settings.shadows;
+    grid.visible = settings.grid; setShadowMapMode(renderer, scene, settings.shadows, renderer.shadowMap.type);
     labelLayer.dataset.motion = settings.motion && !settings.paused ? 'on' : 'off';
     // A refresh stays pending until a node loop completes, so a sync that throws is not forgotten by the next one.
     const presentation = presentationOf(settings), building = loadState.phase === 'building';
@@ -525,7 +525,7 @@ export function createSceneRenderer(container: HTMLElement, store: SceneStore, o
         if (node.kind === 'marker') { label = createMarkerElement(node, snapshot.settings.palette); label.dataset.nodeId = node.id; const selectable = isSelectableNode(node); label.addEventListener('click', event => labelClick(event, node.id, selectable)); labelLayer.append(label); }
         else if (text) { label = document.createElement('button'); label.className = `kit-node-label${node.kind === 'zone' ? ' kit-zone-label' : ''}${node.state === 'warning' ? ' kit-node-warning' : ''}`; if (object.userData.labelWrap === true) label.style.cssText = 'max-width:220px;white-space:normal;overflow-wrap:anywhere;'; const content = document.createElement('span'); content.className = 'kit-node-label-text'; content.textContent = text; label.append(content); label.setAttribute('aria-label', `Select ${text}`); label.dataset.nodeId = node.id; label.addEventListener('click', event => labelClick(event, node.id, true)); labelLayer.append(label); if (!isSelectableNode(node)) { label.disabled = true; label.style.pointerEvents = 'none'; } }
         // Keep quantity/record markers above models that have their own surface artwork.
-        entry = { node, object, target: new THREE.Vector3(...(node.position || [0, 0, 0])), bounds, corners: null, label, labelHeight, signature, follower: entry?.follower ?? createRouteFollower(), controller: entry?.controller ?? createControllerSlot(), moving: false, contained, indoor: contained, failed: error !== null, anchorReported: null, context: null,
+        entry = { node, object, target: new THREE.Vector3(...(node.position || [0, 0, 0])), bounds, corners: null, label, labelHeight, signature, follower: entry?.follower ?? createRouteFollower(), controller: entry?.controller ?? createControllerSlot(), moving: false, poseBefore: [0, 0, 0], contained, indoor: contained, failed: error !== null, anchorReported: null, context: null,
           labelHidden: false, labelSelected: false, labelWidth: null, projectedX: Number.NaN, projectedY: Number.NaN, behind: false, placedX: Number.NaN, placedY: Number.NaN, shown: null, ...(transfer ? { transfer } : {}) };
         entries.set(node.id, entry); scene.add(object); built.push(entry); rebuilt.add(node.id);
       }
@@ -743,6 +743,13 @@ export function createSceneRenderer(container: HTMLElement, store: SceneStore, o
       const forward = poseForward.set(0, 0, 1).applyQuaternion(quaternion);
       return { position: position.toArray(), yaw: Math.atan2(forward.x, forward.z) };
     },
+  };
+  /** This frame's root motion in the parent's space: forward speed along the heading and yaw change, both per second of scene time. */
+  const locomotionFrame = (entry: Entry, delta: number): AssetLocomotion => {
+    const { position, rotation } = entry.object, [x, z, yaw] = entry.poseBefore;
+    if (!(delta > 0)) return { moving: entry.moving, speed: 0, turnRate: 0 };
+    const turn = Math.atan2(Math.sin(rotation.y - yaw), Math.cos(rotation.y - yaw));
+    return { moving: entry.moving, speed: ((position.x - x) * Math.sin(rotation.y) + (position.z - z) * Math.cos(rotation.y)) / delta, turnRate: turn / delta };
   };
   // `turn` blends heading changes at corners (0–1 per frame); 1 applies the exact heading while turning in place or driving a rounded corner.
   const applySample = (entry: Entry, sample: RouteSample | null, turn = 1) => {
@@ -1052,6 +1059,7 @@ export function createSceneRenderer(container: HTMLElement, store: SceneStore, o
       processPointer();
       clock.steps(dt, { speed: settings.speed, paused: settings.paused, animated, hidden: false });
       for (const entry of entries.values()) {
+        if (entry.follower.route || entry.controller.active) { const pose = entry.poseBefore; pose[0] = entry.object.position.x; pose[1] = entry.object.position.z; pose[2] = entry.object.rotation.y; }
         // Routes own the root transform; motion-off and reduced motion show the confirmed result without travel.
         if (entry.follower.route) { if (!animated) applySample(entry, entry.follower.settle()); else if (!settings.paused) { const sample = entry.follower.advance(dt * settings.speed); applySample(entry, sample, sample?.turning || sample?.curving ? 1 : 1 - Math.exp(-dt * 10 * settings.speed)); } else entry.moving = false; }
         // Controllers own the root transform too; they settle without travel while motion is off or reduced.
@@ -1071,7 +1079,7 @@ export function createSceneRenderer(container: HTMLElement, store: SceneStore, o
       if (!settings.paused && animated) {
         const animationDelta = dt * settings.speed; animationTime += animationDelta;
         // Local part animation only changes what is drawn; nodes without an animator get no frame object.
-        for (const entry of entries.values()) if ((entry.node.kind !== 'asset' || entry.node.localMotion !== false) && hasAssetAnimator(entry.object)) animateAsset(entry.object, { time: animationTime, delta: animationDelta, ...(entry.follower.route || entry.controller.active ? { locomotion: { moving: entry.moving } } : {}) });
+        for (const entry of entries.values()) if ((entry.node.kind !== 'asset' || entry.node.localMotion !== false) && hasAssetAnimator(entry.object)) animateAsset(entry.object, { time: animationTime, delta: animationDelta, ...(entry.follower.route || entry.controller.active ? { locomotion: locomotionFrame(entry, animationDelta) } : {}) });
       }
       for (const entry of entries.values()) if (entry.corners) advanceCornerMarker(entry.corners, animated && !settings.paused ? dt : Infinity);
       // The camera moves after the nodes, so a followed node is met at this frame's pose.

@@ -1,17 +1,19 @@
 import type { DocArticle } from './content';
 
-/** The opsorama command line from @opsorama/cli: checking scene files and rendering scenes to images. */
+/** The opsorama command line from @opsorama/cli: checking, rendering and visually editing scene files. */
 export const cliArticle: DocArticle = {
   slug: 'api/cli', title: 'Command line', category: 'API REFERENCE',
-  description: 'Check scene files without a browser, render a scene to a PNG image in headless Chromium, search the object catalog, read the documentation and install the agent skill, so people, CI jobs and coding agents can build and verify scenes from a terminal.',
+  description: 'Check scene files without a browser, render a scene to a PNG image in headless Chromium, edit a scene file in the visual editor together with a coding agent, search the object catalog, read the documentation and install the agent skill, so people, CI jobs and coding agents can build and verify scenes from a terminal.',
   sections: [
     { id: 'install', title: 'Install', paragraphs: [
       '@opsorama/cli provides the opsorama command for Node.js 22 or newer. It checks scene files (SceneDefinition JSON) against the scene rules and the object catalog, renders them with the same renderer and catalog your application uses, and gives coding agents the catalog, the documentation pages and the agent skill of the installed version, with no network access.',
-      'Checking needs nothing else. Rendering runs headless Chromium through playwright-core, an optional peer dependency: install it and its browser once, or use an installed Chrome or Edge with --channel chrome or --channel msedge.',
+      'Checking needs nothing else. Rendering runs headless Chromium through playwright-core, an optional peer dependency: install it and its browser once, or use an installed Chrome or Edge with --channel chrome or --channel msedge. The editor page of opsorama edit comes from @opsorama/scene-builder, another optional peer dependency.',
     ], code: `npm install --save-dev @opsorama/cli
 # for opsorama render:
 npm install --save-dev playwright-core
-npx playwright install chromium`, language: 'bash' },
+npx playwright install chromium
+# for the editor page of opsorama edit:
+npm install --save-dev @opsorama/scene-builder`, language: 'bash' },
     { id: 'check', title: 'Check scene files', paragraphs: [
       'opsorama check runs validateScene with assetValidator over the whole object catalog, so it reports the scene rules, unknown asset names (with the closest catalog name) and options a model does not accept. It accepts several files and prints every problem with its JSON Pointer path, rule, message and fix.',
       'Warnings (unknown-key, usually a typo) do not fail the check unless you pass --strict. A file that cannot be read or is not JSON is reported as an error.',
@@ -47,6 +49,16 @@ Size: 1.3 × 2.37 × 2.94 m (width × height × depth); pivot model-origin, forw
 npx opsorama docs camera
 npx opsorama skill            # .claude/skills/opsorama/SKILL.md
 npx opsorama skill --print > docs/opsorama-skill.md`, language: 'bash' },
+    { id: 'edit', title: 'Edit a scene file visually, with an agent', paragraphs: [
+      'opsorama edit scene.json opens the visual scene editor on a scene file and keeps the file in sync in both directions until you stop it with Ctrl+C. It starts a local bridge on 127.0.0.1 with a random session token, serves the page of the scene builder (@opsorama/scene-builder, an optional peer dependency) and opens it in your browser (--no-open prints the address instead). A missing file is created with an empty scene; a file with scene errors opens so you can fix it. Every change in the editor is written to the file at once, and a change another program makes to the file appears in the editor as one undoable step. Settings are saved only with --settings settings.json.',
+      'Coding agents drive the open editor with opsorama editor commands from the same directory or below it (opsorama edit writes .opsorama/editor.json there, with the session token: keep .opsorama/ out of version control). They print JSON. editor state returns the scene, the revision, the person\'s selection, so "this rack" means what the person selected, and the problems; --selection and --region=x,z,width,depth narrow the nodes. editor apply takes a JSON file (or - for stdin) with an array of scene operations or { "operations": [...], "label": "..." } and applies them as one transaction with the editor\'s rules: all or nothing, no new scene errors, and with --base-revision no node the person changed since. Nodes stand on the floor: a position height other than 0 is set to 0 (except for nodes carried through an attachment) and the result lists those nodes in placedOnFloor. The change appears live in the editor and the person can undo it. editor capture saves the current view (--node centres one node) as a PNG, and editor watch prints one JSON line for each change and selection, so the agent sees the person\'s edits.',
+      'This is how a Claude Pro or Max subscription, or any other coding agent plan, edits scenes with you: the agent runs on your machine and uses these commands; no API key is needed and nothing leaves your machine. Without an editor page open, editor apply still works on the file, with the same rules.',
+    ], code: `npx opsorama edit warehouse.json
+# in another terminal, or from your coding agent:
+npx opsorama editor state --selection
+echo '[{ "op": "update", "id": "rack-1", "set": { "position": [2, 0, -3] } }]' | npx opsorama editor apply - --label "Move rack-1" --base-revision 4
+npx opsorama editor capture -o view.png
+npx opsorama editor watch`, language: 'bash' },
     { id: 'options', title: 'Options', headers: ['Option', 'Command', 'Meaning'], rows: [
       ['--assets <module>', 'check, render', 'A JavaScript or TypeScript module whose default export or assets export is an object of your own asset factories; they are added to the catalog.'],
       ['--json', 'every command', 'Print the result as JSON: for check, ok and per file the problems; for render also out, errors and diagnostics; for catalog, docs and skill the same data as the text output.'],
@@ -60,6 +72,11 @@ npx opsorama skill --print > docs/opsorama-skill.md`, language: 'bash' },
       ['--scale <ratio>', 'render', 'Device pixel ratio, greater than 0 and at most 4. Default 1.'],
       ['--channel <name>, --executable-path <path>', 'render', 'Use an installed Chrome or Edge, or another Chromium-based browser, instead of Playwright\'s Chromium.'],
       ['--timeout <ms>', 'render', 'Time to wait for the scene to load. Default 60000.'],
+      ['--settings <file.json>', 'edit', 'A settings file to keep in sync too. Default: settings changes last for the session only.'],
+      ['--port <n>, --no-open', 'edit', 'Port on 127.0.0.1 (default: a free port); print the editor address instead of opening a browser.'],
+      ['--selection, --region=<x,z,w,d>', 'editor state', 'Only the selected nodes and the nodes holding them; only nodes positioned in this ground rectangle, in metres.'],
+      ['--label <text>, --base-revision <n>, --group <name>', 'editor apply', 'Undo history label (default Agent edit); refuse the change if a node it touches changed after this revision; consecutive applies of one group undo as one step.'],
+      ['-o, --out <file.png>, --node <id>', 'editor capture', 'Image path (default editor-view.png); centre this node in the image.'],
     ] },
     { id: 'assets', title: 'Your own models', paragraphs: [
       'A scene that uses your own asset factories passes their module with --assets. The module may import three, @opsorama/three and @opsorama/core; the command bundles it with its own copies of these packages, so the factories and the renderer share one three.js. Its names must not repeat catalog names.',
@@ -73,7 +90,7 @@ export default { beacon };
 
 // npx opsorama check scene.json --assets assets.ts`, language: 'typescript' },
     { id: 'exit', title: 'Exit status and JSON output', paragraphs: [
-      'The command exits with 0 when every file passed, 1 when a scene has errors or rendering reported errors, and 2 for a usage or tool error such as an unknown option, an unknown asset or topic, invalid settings or a browser that cannot start. With --json, a render result also carries diagnostics from the renderer: objects, loaded, drawCalls, geometries, textures, instanceBatches and instances.',
+      'The command exits with 0 when every file passed, 1 when a scene has errors, rendering reported errors or the editor refused operations, and 2 for a usage or tool error such as an unknown option, an unknown asset or topic, invalid settings, a browser that cannot start or no running editor. With --json, a render result also carries diagnostics from the renderer: objects, loaded, drawCalls, geometries, textures, instanceBatches and instances.',
     ], code: `{
   "ok": true,
   "file": "scene.json",
@@ -83,12 +100,12 @@ export default { beacon };
   "diagnostics": { "objects": 3, "loaded": true, "drawCalls": 10, "geometries": 7, "textures": 3, "instanceBatches": 0, "instances": 0 }
 }`, language: 'json' },
     { id: 'api', title: 'From code', paragraphs: [
-      'The same functions are exported for scripts and tests: checkScene(input, assets?) and checkSceneFile(file, assets?) return problems, formatReport prints a report, loadAssetModule(file) loads a module of your factories and sceneRegistry(custom?) merges them with the catalog. renderScene(options) returns problems, errors, diagnostics and the PNG bytes, and run(args) runs the command in-process and returns its output and exit status.',
+      'The same functions are exported for scripts and tests: checkScene(input, assets?) and checkSceneFile(file, assets?) return problems, formatReport prints a report, loadAssetModule(file) loads a module of your factories and sceneRegistry(custom?) merges them with the catalog. renderScene(options) returns problems, errors, diagnostics and the PNG bytes, startEditBridge(options) starts the editor bridge of opsorama edit, and run(args) runs the command in-process and returns its output and exit status.',
     ], code: `import { renderScene } from '@opsorama/cli';
 
 const { problems, errors, png, diagnostics } = await renderScene({ scene, settings: { theme: 'midnight' }, out: 'scene.png' });`, language: 'typescript' },
     { id: 'agents', title: 'Working with coding agents', paragraphs: [
-      'An agent that builds a scene can work from the terminal alone: find models with opsorama catalog search and show, read the page for each feature with opsorama docs, write the scene, run opsorama check after each change until it passes, then opsorama render and look at the image to confirm the layout, labels and colors. --json gives machine-readable output. Install the skill once with opsorama skill so the agent knows these steps.',
+      'An agent that builds a scene can work from the terminal alone: find models with opsorama catalog search and show, read the page for each feature with opsorama docs, write the scene, run opsorama check after each change until it passes, then opsorama render and look at the image to confirm the layout, labels and colors. --json gives machine-readable output. Install the skill once with opsorama skill so the agent knows these steps. When the person wants to see and adjust the scene while the agent works, they run opsorama edit and the agent switches to the opsorama editor commands.',
     ] },
   ],
 };

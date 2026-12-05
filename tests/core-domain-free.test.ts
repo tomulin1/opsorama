@@ -82,6 +82,16 @@ describe('domain-free core and renderer', () => {
     }
   });
 
+  it('the editor core imports only @opsorama/core and names no catalog asset', () => {
+    // three.ts is the separate @opsorama/editor/three entry point; it may use Three.js and the renderer, never the catalog.
+    for (const { file, source } of sources('packages/editor/src')) {
+      const allowed = file.endsWith('/three.ts') ? ['@opsorama/core', '@opsorama/three', 'three'] : ['@opsorama/core'];
+      expect(moduleSpecifiers(source).filter(specifier => !specifier.startsWith('.') && !allowed.includes(specifier)), file).toEqual([]);
+      if (!file.endsWith('/three.ts')) expect(moduleSpecifiers(source).filter(specifier => specifier === './three'), file).toEqual([]);
+    }
+    expect(assetLiterals('packages/editor/src')).toEqual([]);
+  });
+
   it('renderer source names no catalog asset', () => {
     // 'building' is also the first phase of the initial load (`SceneLoadPhase`), not the building model.
     expect(assetLiterals('packages/three/src', new Set(['building']))).toEqual([]);

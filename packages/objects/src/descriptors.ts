@@ -748,7 +748,7 @@ export function checkAssetDescriptor(descriptor: ObjectDescriptor, factory: Asse
     // Interaction slots the model declares for behaviors match the descriptor.
     const slotSource = assetInteractionSlots[descriptor.asset], slotNames = slotSource ? slotSource({ id: 'probe', kind: 'asset', asset: descriptor.asset }).map(slot => slot.name) : [];
     check('interaction slots match', JSON.stringify([...slotNames].sort()) === JSON.stringify([...descriptor.interaction.slots].sort()), slotNames.join(', '));
-    check(`animation class is ${descriptor.motion.animation}`, hasAssetAnimator(base) === (descriptor.motion.animation === 'local'));
+    check(`animation class is ${descriptor.motion.animation}${descriptor.motion.locomotion ? ' with locomotion parts' : ''}`, hasAssetAnimator(base) === (descriptor.motion.animation === 'local' || descriptor.motion.locomotion !== undefined));
     if (descriptor.motion.animation === 'local') {
       // Local animation poses parts in place; the root transform belongs to the host, routes and controllers.
       const animated = build(), pose = () => [...animated.position.toArray(), ...animated.quaternion.toArray(), ...animated.scale.toArray()].join(), before = pose();

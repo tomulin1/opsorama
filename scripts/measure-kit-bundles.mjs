@@ -7,7 +7,14 @@
  *
  * Usage:
  *   pnpm measure:bundles   Print the measurements.
- *   pnpm check:bundles     Also fail (exit 1) when an entry exceeds its minified budget in BUDGETS_KIB.
+ *   pnpm check:bundles     Also report each entry over its minified budget in BUDGETS_KIB as a warning, and fail (exit 1)
+ *                          only when the handling rules entry bundles a model or the renderer.
+ *
+ * Budgets are a contribution signal, not a gate: an entry over its budget prints a warning (on GitHub Actions also a
+ * `::warning` annotation on the pull request) and the check still passes. A contributor who sees it either finds the import
+ * that grew the bundle (the metafile lists every input) or, when the growth is the expected cost of the change, raises the
+ * budget in BUDGETS_KIB with a note below that explains it. The handling rules boundary stays an error: it is an
+ * architecture rule, not a size.
  */
 import * as esbuild from 'esbuild';
 import fs from 'node:fs';
@@ -68,9 +75,13 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
  * On November 29, 2026 the data layer entry (@opsorama/core/data: sources, freshnessOf and bindScene) measured 8.5; its
  * budget is 9.5, about 10% above. Later that day keyedCollection, recordings (validateRecording, replaySource, recordSource) and
  * sceneClock brought the whole subpath to 18.7; its budget is 20.5, about 10% above.
+ * On December 1, 2026 steered front wheels (steering.ts with `steeredWheel` and `steerWheels` in the
+ * truck, delivery van and tractor, and the speed and turn rate that the renderer measures for `AssetFrame.locomotion`) grew
+ * the engine from 121.7 to 122.1, the catalog from 384.3 to 385.4 (gzip 132.3 to 132.7) and the vehicles kit from 188.7 to
+ * 189.8, so the catalog budget was raised from 385 to 387, about 2 above the new measurement.
  * Raise a budget only with a note that explains the growth.
  */
-const BUDGETS_KIB = { engine: 123, catalog: 385, kit: 191, handling: 30, data: 9.5, dataAll: 20.5 };
+const BUDGETS_KIB = { engine: 123, catalog: 387, kit: 191, handling: 30, data: 9.5, dataAll: 20.5 };
 const camel = name => name.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase()) + 'Kit';
 // Kits are the subpaths whose source is in src/kits/; the root and other entries such as ./handling are not kits.
 const kits = Object.entries(JSON.parse(fs.readFileSync(path.join(root, 'packages/objects/package.json'), 'utf8')).exports).filter(([, source]) => source.startsWith('./src/kits/')).map(([key]) => key.slice(2));
@@ -86,22 +97,29 @@ const entries = [
   { name: 'two kits (work-items + furniture)', budget: BUDGETS_KIB.kit, contents: `import { createSceneRenderer, createAssetRegistry } from '@opsorama/three'; import { workItemsKit } from '@opsorama/objects/work-items'; import { furnitureKit } from '@opsorama/objects/furniture'; globalThis.x = [createSceneRenderer, createAssetRegistry(workItemsKit, furnitureKit)];` },
 ];
 const check = process.argv.includes('--check');
-const over = [];
+/** Over-budget entries: warnings. Boundary violations: errors. */
+const warnings = [], errors = [];
 for (const { name, budget, contents, rulesOnly, dataOnly } of entries) {
   const result = await esbuild.build({ stdin: { contents, resolveDir: root, loader: 'ts' }, bundle: true, minify: true, format: 'esm', platform: 'browser', external: ['three', 'three/*'], write: false, metafile: true, logLevel: 'silent' });
   const code = result.outputFiles[0].contents, size = code.length / 1024;
   if (rulesOnly) {
     const extra = Object.keys(result.metafile.inputs).filter(file => file.includes('packages/three/src/') || file.includes('packages/objects/src/') && !file.includes('packages/objects/src/handling/'));
     const three = Object.values(result.metafile.outputs).some(output => output.imports.some(item => item.path === 'three' || item.path.startsWith('three/')));
-    if (extra.length || three) over.push(`${name}: must bundle only @opsorama/core and the handling modules, but includes ${[...extra, ...(three ? ['three'] : [])].join(', ')}.`);
+    if (extra.length || three) errors.push(`${name}: must bundle only @opsorama/core and the handling modules, but includes ${[...extra, ...(three ? ['three'] : [])].join(', ')}.`);
   }
   if (dataOnly) {
     const extra = Object.keys(result.metafile.inputs).filter(file => file.includes('packages/') && !file.includes('packages/core/src/data/'));
-    if (extra.length) over.push(`${name}: must bundle only the modules of @opsorama/core/data, but includes ${extra.join(', ')}.`);
+    if (extra.length) errors.push(`${name}: must bundle only the modules of @opsorama/core/data, but includes ${extra.join(', ')}.`);
   }
   const modules = Object.keys(result.metafile.inputs).filter(file => file.includes('packages/objects/src/')).length;
   console.log(`${name.padEnd(36)} ${size.toFixed(1).padStart(7)} KiB min  ${(zlib.gzipSync(code).length / 1024).toFixed(1).padStart(6)} KiB gzip  catalog modules: ${String(modules).padStart(2)}  budget ${budget} KiB`);
-  if (size > budget) over.push(`${name}: ${size.toFixed(1)} KiB exceeds the ${budget} KiB budget. Find the new import with the metafile, or raise BUDGETS_KIB with an explanation.`);
+  if (size > budget) warnings.push(`${name}: ${size.toFixed(1)} KiB exceeds the ${budget} KiB budget. Find the new import with the metafile, or, if the growth is the expected cost of the change, raise BUDGETS_KIB in scripts/measure-kit-bundles.mjs with a note that explains it.`);
 }
-if (check && over.length) { console.error(over.join('\n')); process.exit(1); }
-if (check) console.log('All bundle budgets met.');
+if (check) {
+  // GitHub Actions turns these lines into annotations on the pull request.
+  const annotate = (level, message) => console.log(process.env.GITHUB_ACTIONS ? `::${level} title=Bundle budget::${message}` : `${level}: ${message}`);
+  warnings.forEach(message => annotate('warning', message));
+  errors.forEach(message => annotate('error', message));
+  if (errors.length) process.exit(1);
+  console.log(warnings.length ? `${warnings.length} bundle budget warning(s); the check passes. Explain the growth in the pull request or raise the budget with a note.` : 'All bundle budgets met.');
+}

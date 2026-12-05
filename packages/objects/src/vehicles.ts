@@ -4,6 +4,7 @@ import { resolveObjectColor } from './object-palette';
 import type { AssetNode } from '@opsorama/core';
 import { anchor, block, cylinder, part, wheel } from './parts';
 import { createVehicleOperator, WORKER_SEAT_HEIGHT } from './worker';
+import { steeredWheel, steerWheels } from './steering';
 
 /** Rigid delivery truck in metres: length nose to tail, width of the cargo box, and the cargo interior above `floorTop`, the dock height. */
 export const TRUCK = Object.freeze({ length: 9.6, width: 2.55, height: 3.85, floorTop: 1.2, cargo: Object.freeze({ length: 7.2, width: 2.45, height: 2.6, centerZ: -1.15 }) });
@@ -28,6 +29,7 @@ export function createTruck(node: AssetNode, context?: MaterialContext): THREE.O
   block(truck, [2.2, .3, .12], [0, 1.1, 4.65], frame, 'truck-grille-panel');
   block(truck, [1.7, .5, .03], [0, 1.5, 4.72], '#293c52', 'truck-grille');
   for (let i = 0; i < 4; i++) block(truck, [1.6, .03, .035], [0, 1.32 + i * .12, 4.735], '#3e5570', 'truck-grille');
+  const steered: THREE.Object3D[] = [];
   for (const side of [-1, 1]) {
     block(truck, [.03, .8, .95], [side * 1.205, 2.5, 3.95], '#234063', 'truck-glass', { roughness: .2 });
     block(truck, [.34, .18, .03], [side * .9, 1.1, 4.72], '#f8e5ab', 'truck-light', { emissive: '#f8e5ab' });
@@ -36,7 +38,7 @@ export function createTruck(node: AssetNode, context?: MaterialContext): THREE.O
     block(truck, [.3, .05, .5], [side * 1.08, .62, 2.85], frame, 'truck-step');
     block(truck, [.04, .1, 3.1], [side * 1.25, .82, .65], trim, 'truck-side-guard');
     block(truck, [.5, .45, .02], [side * 1, .42, -2.3], dark, 'truck-mud-flap');
-    wheel(truck, [side * 1.03, TRUCK_TIRE.radius, 3.55], TRUCK_TIRE.radius, TRUCK_TIRE.width);
+    steered.push(steeredWheel(truck, [side * 1.03, TRUCK_TIRE.radius, 3.55], TRUCK_TIRE.radius, TRUCK_TIRE.width, 'truck-steering-pivot'));
     // Twin tires on the driven rear axle.
     for (const x of [.88, 1.12]) wheel(truck, [side * x, TRUCK_TIRE.radius, -1.75], TRUCK_TIRE.radius, TRUCK_TIRE.twin);
     block(truck, [.3, .16, .03], [side * .95, .78, TRUCK_TAIL + .03], '#d65b5b', 'truck-tail-light');
@@ -47,6 +49,8 @@ export function createTruck(node: AssetNode, context?: MaterialContext): THREE.O
   block(truck, [2.4, .3, .1], [0, .72, TRUCK_TAIL + .08], frame, 'truck-underrun');
   block(truck, [.015, height - bodyBase - .1, .015], [0, (height + bodyBase) / 2, TRUCK_TAIL - .005], trim, 'truck-door-seam');
   anchor(truck, 'entrance', [0, floorTop, TRUCK_TAIL]); anchor(truck, 'load', [0, floorTop, cargo.centerZ]);
+  // Front axle at z 3.55, the middle of the twin rear axle at z -1.75.
+  steerWheels(truck, node, steered, { wheelbase: 5.3, maxAngle: .6 });
   return truck;
 }
 
@@ -69,8 +73,9 @@ export function createDeliveryVan(node: AssetNode, context?: MaterialContext): T
   for (const x of [-.72, .72]) block(van, [.32, .16, .03], [x, 1, 2.615], '#f8e5ab', 'van-light', { emissive: '#f8e5ab' });
   for (const x of [-.85, .85]) block(van, [.12, .5, .03], [x, 1.5, -2.615], '#d65b5b', 'van-light');
   block(van, [.02, 2, .03], [0, 1.4, -2.615], '#c3cedc', 'van-door-seam');
+  const steered: THREE.Object3D[] = [];
   for (const x of [-.9, .9]) for (const z of [-1.6, 1.75]) {
-    wheel(van, [x, .35, z], .35, .24);
+    if (z > 0) steered.push(steeredWheel(van, [x, .35, z], .35, .24, 'van-steering-pivot')); else wheel(van, [x, .35, z], .35, .24);
     // Dark half-disc on the body side reads as the wheel well above each tire.
     const well = part(van, new THREE.CylinderGeometry(.43, .43, .02, 18, 1, false, 0, Math.PI), '#273545', 'van-wheel-well'); well.rotation.z = Math.PI / 2; well.position.set(Math.sign(x) * 1.005, .35, z);
   }
@@ -82,6 +87,7 @@ export function createDeliveryVan(node: AssetNode, context?: MaterialContext): T
   }
   for (const x of [-.4, .4]) block(van, [.02, .3, .03], [x, 1.4, -2.615], '#7f8fa6', 'van-handle');
   anchor(van, 'load', [0, .55, -2.72]);
+  steerWheels(van, node, steered, { wheelbase: 3.35, maxAngle: .6 });
   return van;
 }
 

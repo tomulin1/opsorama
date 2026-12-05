@@ -205,13 +205,40 @@ describe('route-driven worker pose', () => {
   it('walks in place while moving and stands at stops without moving the root', () => {
     const worker = catalogAssets.worker({ id: 'w', kind: 'asset', asset: 'worker', variant: 'walking' });
     const rig = worker.getObjectByName('worker-rig')!, leg = worker.getObjectByName('worker-left-leg')!;
-    animateAsset(worker, { time: 1.1, delta: .016, locomotion: { moving: true } });
+    animateAsset(worker, { time: 1.1, delta: .016, locomotion: { moving: true, speed: 1.4, turnRate: 0 } });
     expect(rig.position.z).toBe(0);
     expect(leg.rotation.x).not.toBe(0);
-    animateAsset(worker, { time: 2, delta: .016, locomotion: { moving: false } });
+    animateAsset(worker, { time: 2, delta: .016, locomotion: { moving: false, speed: 0, turnRate: 0 } });
     expect(leg.rotation.x).toBe(0);
     expect(worker.position.toArray()).toEqual([0, 0, 0]);
     disposeObject(worker);
+  });
+});
+
+describe('route-driven vehicle steering', () => {
+  const drive = (model: ReturnType<typeof catalogAssets.truck>, speed: number, turnRate: number, moving = true) => { for (let i = 0; i < 60; i++) animateAsset(model, { time: i / 30, delta: 1 / 30, locomotion: { moving, speed, turnRate } }); };
+  for (const [asset, pivot] of [['truck', 'truck-steering-pivot'], ['delivery-van', 'van-steering-pivot'], ['tractor', 'tractor-steering-pivot']] as const) it(`${asset} steers its front wheels along the driven curve and straightens without a route`, () => {
+    const model = catalogAssets[asset]({ id: 'v', kind: 'asset', asset }), pivots: { rotation: { y: number } }[] = [];
+    model.traverse(part => { if (part.name === pivot) pivots.push(part); });
+    expect(pivots).toHaveLength(2);
+    expect(pivots.every(part => part.rotation.y === 0)).toBe(true);
+    drive(model, 4, .4);
+    const left = pivots[0].rotation.y;
+    expect(left).toBeGreaterThan(.1); expect(left).toBeLessThanOrEqual(.6);
+    expect(pivots[1].rotation.y).toBe(left);
+    drive(model, 0, 0, false);
+    expect(pivots[0].rotation.y).toBe(left);
+    drive(model, 4, -5);
+    expect(pivots[0].rotation.y).toBeCloseTo(-.6, 3);
+    for (let i = 0; i < 60; i++) animateAsset(model, { time: i, delta: 1 / 30 });
+    expect(pivots[0].rotation.y).toBe(0);
+    disposeObject(model);
+  });
+  it('builds no steering animator with localMotion false', () => {
+    const model = catalogAssets['delivery-van']({ id: 'v', kind: 'asset', asset: 'delivery-van', localMotion: false });
+    drive(model, 4, .4);
+    expect(model.getObjectByName('van-steering-pivot')!.rotation.y).toBe(0);
+    disposeObject(model);
   });
 });
 

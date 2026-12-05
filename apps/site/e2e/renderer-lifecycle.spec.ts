@@ -230,3 +230,40 @@ test('a graphics context lost during the load ends it in the error phase and the
   expect(result.framesAfterRestore).toBe(0);
   expect(errors).toEqual([]);
 });
+
+test('a route-driven model receives its forward speed and turn rate, so steered wheels can follow the curve', async ({ page }) => {
+  test.setTimeout(ciScaled(60000));
+  const errors = await openHarness(page);
+  const result = await page.evaluate(async () => {
+    const { THREE, core, three } = (window as unknown as HarnessWindow).opsorama, host = document.getElementById('host')!;
+    const frames: { moving: boolean; speed: number; turnRate: number; x: number; z: number }[] = [];
+    const assets = {
+      probe: () => {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 2), new THREE.MeshStandardMaterial({ color: '#5b8def' }));
+        three.setAssetAnimator(mesh, ({ locomotion }) => { if (locomotion) frames.push({ ...locomotion, x: mesh.position.x, z: mesh.position.z }); }, []);
+        return mesh;
+      },
+    };
+    // Facing +z, the route turns left (toward +x) on a rounded corner: heading grows from 0 to π/2.
+    const route = { points: [[0, 0, -8], [0, 0, 4], [8, 0, 4]] as [number, number, number][], speed: 6, profile: { cornerRadius: 4, turnInPlaceAngle: Math.PI } };
+    const store = core.createSceneStore({ schemaVersion: 1, nodes: [{ id: 'floor', kind: 'ground', size: [30, 30] }, { id: 'car', kind: 'asset', asset: 'probe', position: [0, 0, -8], route }] });
+    const renderer = three.createSceneRenderer(host, store, { assets, buildBudget: Infinity });
+    await renderer.loaded;
+    await new Promise(resolve => setTimeout(resolve, 4000));
+    renderer.dispose();
+    const moving = frames.filter(frame => frame.moving && frame.speed > 0);
+    return {
+      frames: frames.length,
+      straight: moving.filter(frame => frame.z < -2).map(frame => frame.turnRate),
+      curve: moving.filter(frame => frame.z > 1 && frame.x > .3 && frame.x < 3.5).map(frame => ({ speed: frame.speed, turnRate: frame.turnRate })),
+      maxSpeed: Math.max(...moving.map(frame => frame.speed)),
+    };
+  });
+  expect(result.frames).toBeGreaterThan(30);
+  expect(result.maxSpeed).toBeGreaterThan(2); expect(result.maxSpeed).toBeLessThan(7);
+  expect(Math.max(...result.straight.map(Math.abs))).toBeLessThan(1e-6);
+  expect(result.curve.length).toBeGreaterThan(3);
+  // On the arc the heading turns left at about speed / radius.
+  for (const { speed, turnRate } of result.curve) { expect(turnRate).toBeGreaterThan(0); expect(turnRate / speed).toBeLessThan(1); }
+  expect(errors).toEqual([]);
+});

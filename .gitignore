@@ -69,3 +69,6 @@ apps/site/out/
 
 # Development bundle of the opsorama command (scripts/opsorama.mjs)
 packages/cli/.dev/
+
+# Session file of opsorama edit (holds the editor session token)
+.opsorama/

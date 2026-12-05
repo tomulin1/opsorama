@@ -280,6 +280,17 @@ function mergeSettings(current: Readonly<SceneSettings>, patch: SceneSettingsPat
   return { ...next, ...(next.palette ? { palette: Object.freeze({ ...next.palette }) } : {}), camera: next.camera === current.camera && Object.isFrozen(current.camera) ? current.camera : Object.freeze({ ...next.camera }) };
 }
 /**
+ * Resolves a settings patch into complete, frozen settings with the same rules as `createSceneStore` and
+ * `SceneStore.configure`: fields the patch omits come from `base` (default `DEFAULT_SETTINGS`), and a given `palette` or
+ * `camera` replaces the one in `base` (omitted camera fields take their `DEFAULT_CAMERA_SETTINGS` values). Use it to check or
+ * preview settings without a store, for example in an editor. Throws an `Error` that names the invalid setting and its range.
+ */
+export function resolveSceneSettings(patch: SceneSettingsPatch = {}, base: Readonly<SceneSettings> = DEFAULT_SETTINGS): Readonly<SceneSettings> {
+  if (typeof patch !== 'object' || patch === null || Array.isArray(patch)) throw new Error('Scene settings must be an object such as { theme: \'midnight\' }; see SETTING_DEFINITIONS.');
+  if (patch.palette !== undefined) validateMaterialOverrides(patch.palette);
+  return Object.freeze(mergeSettings(base, patch));
+}
+/**
  * Whether two JSON-like values hold the same data: arrays element by element, plain objects key by key, where a key whose
  * value is `undefined` counts as absent; anything else by `Object.is`.
  */
