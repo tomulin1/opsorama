@@ -3,7 +3,6 @@
   "version": "0.0.1",
   "description": "Opsorama scene builder: the visual editor for scene definitions as an application, mounted into any page with mountSceneBuilder, and its built page that opsorama edit serves for editing scene files together with coding agents.",
   "license": "MIT",
-  "private": true,
   "type": "module",
   "sideEffects": [
     "**/*.css"

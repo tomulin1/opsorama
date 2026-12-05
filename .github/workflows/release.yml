@@ -1,6 +1,5 @@
 # Changesets release flow. On main, pending changesets open or update a "Version packages" pull request; merging it publishes
-# the bumped packages to npm with provenance. Packages stay "private": true until the first release, so publishing skips them
-# until then. Publishing uses npm trusted publishing (OIDC, id-token: write); configure the trusted publisher for each package on npm.
+# the bumped packages to npm with provenance. Publishing uses npm trusted publishing (OIDC, id-token: write); configure the trusted publisher for each package on npm.
 # Disabled until the repository variable RELEASE_ENABLED is set to true (Settings → Secrets and variables → Actions → Variables).
 name: Release
 
