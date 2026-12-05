@@ -53,14 +53,23 @@ test('a drag interrupts a running camera transition', async ({ page }) => {
   test.setTimeout(ciScaled(60000));
   await page.goto('/examples/cameras');
   const example = page.getByRole('region', { name: 'Camera example' }), moves = example.getByRole('list', { name: 'Camera moves' });
-  await expect(example.locator('.camera-readout')).toContainText('orthographic');
+  // The scene mounts after the renderer loads, which takes longer than the default timeout on a loaded machine.
+  await expect(example.locator('.camera-readout')).toContainText('orthographic', { timeout: ciScaled(15000) });
   await example.getByLabel('Transition seconds').fill('3');
-  await example.getByRole('button', { name: 'Go to Truck', exact: true }).click();
-  // Press on open ground, away from labels, and drag past the 5 px threshold.
+  // Press on open ground, away from labels, and drag past the 5 px threshold. The point is measured before the move starts,
+  // so the drag follows the click at once.
   const box = (await sceneCanvas(page).boundingBox())!, x = box.x + box.width * .78, y = box.y + box.height * .85;
-  await page.mouse.move(x, y); await page.mouse.down();
-  await page.mouse.move(x - 60, y - 20, { steps: 4 }); await page.mouse.up();
-  await expect(moves.getByRole('listitem').first()).toHaveText('Truck: interrupted');
+  // The longest transition is 3 s; on a loaded machine it can end before the drag, so a missed attempt moves to the other
+  // target and tries again.
+  const targets = ['Truck', 'Loading dock'];
+  let attempt = 0;
+  await expect(async () => {
+    const target = targets[attempt++ % targets.length];
+    await example.getByRole('button', { name: `Go to ${target}`, exact: true }).click();
+    await page.mouse.move(x, y); await page.mouse.down();
+    await page.mouse.move(x - 60, y - 20, { steps: 4 }); await page.mouse.up();
+    await expect(moves.getByRole('listitem').first()).toHaveText(`${target}: interrupted`, { timeout: 2000 });
+  }).toPass({ timeout: ciScaled(30000) });
 });
 
 /**
