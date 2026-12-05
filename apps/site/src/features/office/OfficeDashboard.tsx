@@ -1,5 +1,6 @@
 'use client';
 import { exampleSelectionNodeId } from '../example-selection';
+import { useSnapshotScene } from '../example-data';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Activity, Briefcase, Crosshair, DoorOpen, Eye, EyeOff, Info, KanbanSquare, Maximize2, Minimize2, Palette, Users, X, Building2 } from 'lucide-react';
 import { DashboardProvider, SceneCanvas, useScene, useSceneStore } from '@opsorama/react';
@@ -9,7 +10,7 @@ import type { SceneRenderer } from '@opsorama/three';
 import { SiteHeader } from '@/components/toolkit/SiteHeader';
 import { HudMetrics, HudNodePreview, HudZoom, MetricSizeControl, useHudMetricSize } from '../example-hud';
 import { EMPLOYEES, SCENARIOS, currentTicket, officeMetrics, project, team, ticket, tickets, type AreaId, type FocusPodId, type OfficeScenario, type ProjectId, type RoomId, type TeamId } from './model';
-import { DEFAULT_ZOOM, applyOfficeSnapshot, createOfficeStore, personSceneNode, ticketSceneNode } from './scene';
+import { DEFAULT_ZOOM, officeNodes, createOfficeStore, personSceneNode, ticketSceneNode } from './scene';
 import {
   ActivityList, AreaInspector, BoardInspector, DesksInspector, EmptyInspector, FocusInspector, KitchenInspector, OfficeLibrary, PeopleTable, PersonInspector,
   ProjectInspector, ProjectLegend, ProjectPanel, ReceptionInspector, RoomInspector, SpacesPanel, StatusLegend, TeamInspector, TeamList, TicketInspector, TicketTable, VisitorInspector, officeHudMetrics,
@@ -39,7 +40,9 @@ function OfficeViewport() {
   const [leftPanel, setLeftPanel] = useState<LeftPanel | null>(null), [sidePanel, setSidePanel] = useState<SidePanel | null>(null);
   const [expanded, setExpanded] = useState(false), [panelsVisible, setPanelsVisible] = useState(true);
   const { metricSize, setMetricSize } = useHudMetricSize();
-  const snapshot = SCENARIOS[scenario], selection = scene.selection?.nodeId ?? null;
+  // The current mock snapshot is a push source; bindScene maps it into the scene and the panels read it.
+  const { snapshot, show, freshness } = useSnapshotScene(store, () => SCENARIOS[scenario], officeNodes, 'Mock snapshot · no live feed');
+  const selection = scene.selection?.nodeId ?? null;
   const [kind, id = ''] = (selection ?? '').split(':') as [string, string | undefined];
   const people = EMPLOYEES.filter(person => (!teamFilter || person.team === teamFilter) && (!projectFilter || currentTicket(snapshot, person.id)?.project === projectFilter));
   const sprintTickets = tickets(snapshot).filter(value => (!projectFilter || value.project === projectFilter) && (!teamFilter || (value.assignee ? EMPLOYEES.find(person => person.id === value.assignee)!.team === teamFilter : project(value.project).owner === teamFilter)));
@@ -69,7 +72,7 @@ function OfficeViewport() {
   const filterProject = (value: ProjectId) => { const next = projectFilter === value ? null : value; setProjectFilter(next); if (next) { setLeftPanel('people'); if (window.matchMedia(NARROW_QUERY).matches) setSidePanel(null); } };
   const locate = (nodeId: string) => { const view = renderer.current; if (view && !view.getDiagnostics().disposed) view.frame(nodeId); };
   const overview = () => { const view = renderer.current; if (view && !view.getDiagnostics().disposed) view.overview(); store.select(null); setDetail(null); };
-  const changeScenario = (value: OfficeScenario) => { applyOfficeSnapshot(store, SCENARIOS[value]); setScenario(value); setDetail(null); };
+  const changeScenario = (value: OfficeScenario) => { show(SCENARIOS[value]); setScenario(value); setDetail(null); };
   const toggleLeft = (panel: LeftPanel) => { setPanelsVisible(true); setLeftPanel(value => value === panel ? null : panel); if (window.matchMedia(NARROW_QUERY).matches) setSidePanel(null); };
   const toggleSide = (panel: SidePanel) => { setPanelsVisible(true); setSidePanel(value => value === panel ? null : panel); if (window.matchMedia(NARROW_QUERY).matches) setLeftPanel(null); };
   const clearFilters = () => { setTeamFilter(null); setProjectFilter(null); };
@@ -111,7 +114,7 @@ function OfficeViewport() {
       })} />
     </div>}
 
-    {panelsVisible && sidePanel === 'teams' && <DataPanel className="hud-side-panel" label="Teams panel" density="compact" slots={{ header: sideTabs }} freshness={{ label: 'Mock snapshot · no live feed', state: 'unknown' }}>
+    {panelsVisible && sidePanel === 'teams' && <DataPanel className="hud-side-panel" label="Teams panel" density="compact" slots={{ header: sideTabs }} freshness={freshness}>
       <TeamList snapshot={snapshot} selected={teamFilter} onSelect={selectTeam} />
       <ActivityList snapshot={snapshot} />
     </DataPanel>}

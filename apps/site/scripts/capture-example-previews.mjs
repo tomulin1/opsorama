@@ -38,8 +38,9 @@ try {
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(new URL(`/examples/${name}`, baseUrl).href, { waitUntil: 'load' });
     await page.locator('html[data-hydrated="true"]').waitFor({ state: 'attached', timeout: 60_000 });
-    const surface = page.locator('.hud-scene-surface').first();
-    await surface.locator('canvas').first().waitFor({ state: 'visible', timeout: 180_000 });
+    // Domain examples have a full-viewport scene surface; toolkit examples use the element that holds the canvas.
+    await page.locator('canvas').first().waitFor({ state: 'visible', timeout: 180_000 });
+    const surface = await page.locator('.hud-scene-surface').count() ? page.locator('.hud-scene-surface').first() : page.locator('canvas').first().locator('xpath=..');
     await page.locator('.kit-scene-loading').waitFor({ state: 'detached', timeout: 240_000 });
     // Let the camera and the first movements settle.
     await page.waitForTimeout(2500);

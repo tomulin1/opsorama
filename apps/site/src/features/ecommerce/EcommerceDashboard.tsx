@@ -2,14 +2,16 @@
 import { exampleSelectionNodeId } from '../example-selection';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Activity, Boxes, ClipboardList, Crosshair, Eye, EyeOff, Info, LayoutGrid, Maximize2, Minimize2, Moon, Palette, Pause, Play, Truck, X, Store } from 'lucide-react';
-import { DashboardProvider, SceneCanvas, useScene, useSceneStore } from '@opsorama/react';
+import { DashboardProvider, SceneCanvas, useScene, useSceneFrame, useSceneStore } from '@opsorama/react';
+import { useDataset } from '@opsorama/react/data';
+import { bindScene, freshnessOf } from '@opsorama/core/data';
 import { DataPanel } from '@opsorama/react/ui';
 import type { SceneStore } from '@opsorama/core';
 import type { SceneRenderer } from '@opsorama/three';
 import { SiteHeader } from '@/components/toolkit/SiteHeader';
 import { HudMetrics, HudZoom, MetricSizeControl, useHudMetricSize } from '../example-hud';
 import { AREAS, area, orderArea, type AreaId, type EcommerceScenario, type Order } from './model';
-import { runFeedLoop } from './feed-loop';
+import { createFeedSources, feedFrameListener, publishFeed, type FeedSources } from './feed-sources';
 import { DEFAULT_ZOOM, ecommerceControllers, orderNodeId } from './scene';
 import { createEcommerceSimulation, createEcommerceStore, type EcommerceSimulation } from './simulation';
 import {
@@ -30,10 +32,11 @@ type LeftPanel = 'orders' | 'stock' | 'docks' | 'about';
 type SidePanel = EcommerceSidePanelId;
 
 /** Host-owned HUD over one React scene. Shared panels own presentation; the mock feed and commands stay in this example. */
-function EcommerceViewport({ simulation }: { simulation: { current: EcommerceSimulation } }) {
+function EcommerceViewport({ simulation, sources }: { simulation: { current: EcommerceSimulation }; sources: FeedSources }) {
   const store = useSceneStore(), scene = useScene(), renderer = useRef<SceneRenderer | null>(null);
   const onReady = useCallback((value: SceneRenderer) => { renderer.current = value; }, []);
-  const [scenario, setScenario] = useState<EcommerceScenario>('peak'), [snapshot, setSnapshot] = useState(() => simulation.current.snapshot());
+  const [scenario, setScenario] = useState<EcommerceScenario>('peak'), records = useDataset(sources.records), snapshot = records.value!;
+  const freshness = freshnessOf(records, { labels: { live: 'Simulated feed · no live connection' } });
   const [areaFilter, setAreaFilter] = useState<AreaId | null>(null), [orderId, setOrderId] = useState<string | null>(null);
   const [leftPanel, setLeftPanel] = useState<LeftPanel | null>(null), [sidePanel, setSidePanel] = useState<SidePanel | null>(null);
   const [expanded, setExpanded] = useState(false), [panelsVisible, setPanelsVisible] = useState(true);
@@ -44,8 +47,10 @@ function EcommerceViewport({ simulation }: { simulation: { current: EcommerceSim
   const order = orderId ? snapshot.orders.find(value => value.id === orderId) : undefined;
   const orders = areaFilter ? snapshot.orders.filter(value => orderArea(value) === areaFilter) : snapshot.orders;
 
-  // The scene clock drives the feed: pause and speed apply to both, and motion-off keeps the records running without travel.
-  useEffect(() => runFeedLoop({ feed: () => simulation.current, clock: () => store.getSnapshot().settings, onScene: nodes => store.replace(nodes), onRecords: setSnapshot }), [store, simulation]);
+  // The scene's frame clock drives the feed: pause and speed apply to both, and motion-off keeps the records running without
+  // travel. The feed publishes its nodes and records through sources; the session binds the nodes to the store.
+  const [onFrame] = useState(() => feedFrameListener(() => simulation.current, sources));
+  useSceneFrame(onFrame);
 
   // A selection from the scene or a list opens the inspector; narrow layouts close the left panel that would cover it.
   const openInspector = useCallback(() => {
@@ -68,7 +73,7 @@ function EcommerceViewport({ simulation }: { simulation: { current: EcommerceSim
   // An area filters the order table and opens its inspector; choosing it again clears the filter.
   const selectArea = (value: AreaId) => { const next = areaFilter === value ? null : value; setAreaFilter(next); if (next) select(`area:${next}`); };
   const overview = () => { const view = renderer.current; if (view && !view.getDiagnostics().disposed) view.overview(); store.select(null); setOrderId(null); };
-  const changeScenario = (value: EcommerceScenario) => { simulation.current.dispose(); simulation.current = createEcommerceSimulation(value); store.replace(simulation.current.nodes()); setSnapshot(simulation.current.snapshot()); setScenario(value); setOrderId(null); };
+  const changeScenario = (value: EcommerceScenario) => { simulation.current.dispose(); simulation.current = createEcommerceSimulation(value); publishFeed(simulation.current, sources); setScenario(value); setOrderId(null); };
   const toggleLeft = (panel: LeftPanel) => { setPanelsVisible(true); setLeftPanel(value => value === panel ? null : panel); if (window.matchMedia(NARROW_QUERY).matches) setSidePanel(null); };
   const toggleSide = (panel: SidePanel) => { setPanelsVisible(true); setSidePanel(value => value === panel ? null : panel); if (window.matchMedia(NARROW_QUERY).matches) setLeftPanel(null); };
   const closeLeft = <button type="button" className="hud-icon-button" aria-label="Close information panel" onClick={() => setLeftPanel(null)}><X size={15} /></button>;
@@ -92,7 +97,7 @@ function EcommerceViewport({ simulation }: { simulation: { current: EcommerceSim
       })} />
     </div>}
 
-    {panelsVisible && sidePanel && <EcommerceSidePanel snapshot={snapshot} panel={sidePanel} selection={selection} previewNodeId={exampleSelectionNodeId(scene)} order={order} areaFilter={areaFilter}
+    {panelsVisible && sidePanel && <EcommerceSidePanel snapshot={snapshot} freshness={freshness} panel={sidePanel} selection={selection} previewNodeId={exampleSelectionNodeId(scene)} order={order} areaFilter={areaFilter}
       onPanel={setSidePanel} onSelectArea={selectArea} onInspectOrder={inspectOrder} onLocate={locateOrder} />}
 
     {panelsVisible && leftPanel === 'orders' && <DataPanel className="hud-floating-panel ec-orders-panel" title="Open orders" label="Open orders" description={`${orders.length} of ${snapshot.orders.length} open${areaFilter ? ` · ${area(areaFilter).label}` : ''} · ${snapshot.ordersToday} placed today`} density="compact" slots={{ icon: <ClipboardList size={16} />, actions: closeLeft, footer: areaFilter ? <button type="button" className="hud-text-button" onClick={() => setAreaFilter(null)}>Clear area filter</button> : undefined }}>
@@ -124,12 +129,14 @@ function EcommerceViewport({ simulation }: { simulation: { current: EcommerceSim
 }
 
 export function EcommerceDashboard() {
-  const [session, setSession] = useState<{ store: SceneStore; simulation: { current: EcommerceSimulation } } | null>(null);
-  // The session owns the store and the feed; changing the scenario swaps the feed inside the same holder.
+  const [session, setSession] = useState<{ store: SceneStore; simulation: { current: EcommerceSimulation }; sources: FeedSources } | null>(null);
+  // The session owns the store, the feed and its sources; changing the scenario swaps the feed inside the same holder.
   useEffect(() => {
-    const simulation = { current: createEcommerceSimulation('peak') }, store = createEcommerceStore('peak', simulation.current);
-    setSession({ store, simulation });
-    return () => { simulation.current.dispose(); store.dispose(); };
+    const simulation = { current: createEcommerceSimulation('peak') }, store = createEcommerceStore('peak', simulation.current), sources = createFeedSources(simulation.current);
+    // The feed already throttles its scene publishes, so the binding writes each one.
+    const unbind = bindScene(sources.scene, store, nodes => nodes, { throttle: 0 });
+    setSession({ store, simulation, sources });
+    return () => { unbind(); sources.scene.dispose(); sources.records.dispose(); simulation.current.dispose(); store.dispose(); };
   }, []);
-  return <main className="hud-page ecommerce-page"><SiteHeader />{session ? <DashboardProvider store={session.store}><EcommerceViewport simulation={session.simulation} /></DashboardProvider> : <p className="ec-preparing">Preparing shop and warehouse dashboard…</p>}</main>;
+  return <main className="hud-page ecommerce-page"><SiteHeader />{session ? <DashboardProvider store={session.store}><EcommerceViewport simulation={session.simulation} sources={session.sources} /></DashboardProvider> : <p className="ec-preparing">Preparing shop and warehouse dashboard…</p>}</main>;
 }

@@ -97,7 +97,7 @@ const commandOk = good.ok && !bad.ok && bad.output.includes('Did you mean forkli
 console.log(`opsorama check, catalog show, docs and skill (packed command): ${commandOk ? 'ok' : 'FAILED'}`);
 if (!commandOk) { console.log([good.output, bad.output, show.output.slice(0, 400), docs.output.slice(0, 200), skill.output.slice(0, 200)].join('\n').trim().split('\n').slice(0, 30).join('\n')); failed = true; }
 // opsorama edit serves the scene builder's packed page, found through the optional peer dependency.
-const appCheck = run(process.execPath, ['--input-type=module', '-e', "const { sceneBuilderAppDirectory } = await import('@opsorama/cli'); const directory = sceneBuilderAppDirectory(); if (!directory || !directory.includes('@opsorama/scene-builder')) throw new Error('not found: ' + directory);"], consumer, { shell: false });
+const appCheck = run(process.execPath, ['--input-type=module', '-e', "const { sceneBuilderAppDirectory } = await import('@opsorama/cli'); const directory = sceneBuilderAppDirectory(); if (!directory || !directory.replaceAll('\\\\', '/').includes('@opsorama/scene-builder')) throw new Error('not found: ' + directory);"], consumer, { shell: false });
 console.log(`scene builder page for opsorama edit (packed dist/app): ${appCheck.ok ? 'ok' : 'FAILED'}`);
 if (!appCheck.ok) { console.log(appCheck.output.trim().split('\n').slice(0, 10).join('\n')); failed = true; }
 fs.rmSync(temp, { recursive: true, force: true });

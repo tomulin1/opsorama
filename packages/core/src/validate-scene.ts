@@ -453,12 +453,15 @@ export function attachmentProblems(nodes: readonly unknown[], base: string): Sce
   });
 }
 
-/** Problems of a node array: each node, duplicate IDs, parents and attachments. */
-export function nodeListProblems(nodes: readonly unknown[], base: string, options: SceneStoreOptions = {}): SceneProblem[] {
+/**
+ * Problems of a node array: each node, duplicate IDs, parents and attachments. `checked(index)` marks nodes already known
+ * to be valid on their own (the store's unchanged nodes): their own checks are skipped, the checks across nodes still run.
+ */
+export function nodeListProblems(nodes: readonly unknown[], base: string, options: SceneStoreOptions = {}, checked?: (index: number) => boolean): SceneProblem[] {
   const problems: SceneProblem[] = [];
   const first = new Map<string, number>(), nodeIds = ids(nodes);
   nodes.forEach((node, index) => {
-    problems.push(...nodeProblems(node, pointer(base, index), options));
+    if (!checked?.(index)) problems.push(...nodeProblems(node, pointer(base, index), options));
     const id = nodeIds[index];
     if (id === undefined) return;
     if (first.has(id)) problems.push(...collectProblems(add => add(pointer(base, index, 'id'), 'duplicate-id', `Duplicate scene node ID: ${id}.`, `Give this node a unique id; ${id} is already used by ${pointer(base, first.get(id)!)}.`), id));

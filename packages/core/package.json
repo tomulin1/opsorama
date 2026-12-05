@@ -8,7 +8,10 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
-    "./scene-definition.schema.json": "./schema/scene-definition.schema.json"
+    "./data": "./src/data/index.ts",
+    "./data/testing": "./src/data/testing.ts",
+    "./scene-definition.schema.json": "./schema/scene-definition.schema.json",
+    "./recording.schema.json": "./schema/recording.schema.json"
   },
   "files": [
     "dist",
@@ -20,7 +23,16 @@
         "types": "./dist/index.d.ts",
         "import": "./dist/index.js"
       },
-      "./scene-definition.schema.json": "./schema/scene-definition.schema.json"
+      "./data": {
+        "types": "./dist/data/index.d.ts",
+        "import": "./dist/data/index.js"
+      },
+      "./data/testing": {
+        "types": "./dist/data/testing.d.ts",
+        "import": "./dist/data/testing.js"
+      },
+      "./scene-definition.schema.json": "./schema/scene-definition.schema.json",
+      "./recording.schema.json": "./schema/recording.schema.json"
     }
   },
   "author": {

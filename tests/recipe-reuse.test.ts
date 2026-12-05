@@ -51,10 +51,11 @@ describe('recipe reuse (C4)', () => {
     }
     // Its feedback is made of generic nodes: here, markers such as the one on the truck that waits to unload.
     expect(nodes.filter(node => node.kind === 'marker').length).toBeGreaterThan(0);
-    // The page builds its HUD from the shared panel package and the dashboards' feed loop.
+    // The page builds its HUD from the shared panel package and runs the game through the dashboards' feed sources.
     const page = readFileSync(new URL('../apps/site/src/features/cutoff/CutoffGame.tsx', import.meta.url), 'utf8');
     expect(page).toContain("from '@opsorama/react/ui'");
-    expect(page).toContain("from '../ecommerce/feed-loop'");
+    expect(page).toContain("from '../ecommerce/feed-sources'");
+    expect(page).toContain("from '@opsorama/core/data'");
     expect(page).not.toMatch(/from 'three'/);
   });
 });

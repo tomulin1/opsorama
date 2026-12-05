@@ -7,7 +7,10 @@ import { standingPoint, trackServicePhase } from './service';
 const POLL_MS = 100;
 /** Longest gap the loop catches up on in one poll, so a stalled tab does not run ahead of the renderer. */
 const MAX_STEP = .25;
-/** Scene identity of a loop node; a walker's route `elapsed` only matters to a renderer that mounts later. */
+/**
+ * Scene identity of a loop node; a walker's route `elapsed` only matters to a renderer that mounts later. The store compares
+ * nodes by value including `elapsed`, so the loop keeps this comparison to skip walkers whose route only advanced.
+ */
 const identity = (node: SceneNode) => JSON.stringify({ ...node, route: undefined });
 
 export interface ServiceLoopOptions {

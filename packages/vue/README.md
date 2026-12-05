@@ -1,6 +1,6 @@
 # @opsorama/vue
 
-Native Vue 3 adapter for Opsorama with the same scene contract as the React adapter and no React runtime: `DashboardProvider`, `SceneCanvas`, composables (`useScene`, `useSceneStore`, `useSceneZoom`, `useRendererFps`), scene components (`Ground`, `Zone`, `Path`, `Asset`, `Marker`, `EntityLayer`), a headless `EntityInspector` and `NodePreview`, a live 3D copy of one node for a detail panel. `@opsorama/vue/ui` adds the panel components.
+Native Vue 3 adapter for Opsorama with the same scene contract as the React adapter and no React runtime: `DashboardProvider`, `SceneCanvas`, composables (`useScene`, `useSceneStore`, `useSceneZoom`, `useRendererFps`), scene components (`Ground`, `Zone`, `Path`, `Asset`, `Marker`, `EntityLayer`), a headless `EntityInspector` and `NodePreview`, a live 3D copy of one node for a detail panel. `@opsorama/vue/ui` adds the panel components, and `@opsorama/vue/data` the composables `useSource` and `useDataset` for the sources of `@opsorama/core/data`: `useSource` disposes its source when the component's scope ends, and `useDataset(source, select?, { throttle? })` returns a read-only shallow ref that subscribes when the component mounts, so server rendering starts no work.
 
 ## Install
 

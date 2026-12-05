@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import type { PanelFreshness } from '@opsorama/core/data';
 import type { ReactNode } from 'react';
 import { AlertTriangle, Boxes, ClipboardList, Clock3, Layers3, PackageCheck, PackageOpen, ShoppingBag, ShoppingCart, Store, Truck, Warehouse, X } from 'lucide-react';
 import { ActivityFeed, DataPanel, FieldList, ProcessTracker, ResourceList, StatusBadge, ValueMeter, type MetricAction } from '@opsorama/react/ui';
@@ -308,13 +309,14 @@ export function ecommerceInspector(snapshot: EcommerceSnapshot, selection: strin
 export type EcommerceSidePanelId = 'areas' | 'inspector';
 
 /** The right-hand panel: the process areas with tasks and activity, or the inspector, with tabs between them and a close button. */
-export function EcommerceSidePanel({ snapshot, panel, selection, previewNodeId, order, areaFilter, onPanel, onSelectArea, onInspectOrder, onLocate }: {
+export function EcommerceSidePanel({ snapshot, panel, selection, previewNodeId, order, areaFilter, freshness = { label: 'Simulated feed · no live connection', state: 'unknown' }, onPanel, onSelectArea, onInspectOrder, onLocate }: {
   snapshot: EcommerceSnapshot; panel: EcommerceSidePanelId; selection: string | null; previewNodeId: string | null; order: Order | undefined; areaFilter: AreaId | null;
+  /** The areas panel's freshness; default: a fixed simulated-feed label. */ freshness?: PanelFreshness;
   onPanel(panel: EcommerceSidePanelId | null): void; onSelectArea(id: AreaId): void; onInspectOrder(id: string): void; onLocate(order: Order): void;
 }) {
   const tabs = <div className="hud-side-tabs"><button type="button" aria-pressed={panel === 'areas'} onClick={() => onPanel('areas')}>Areas</button><button type="button" aria-pressed={panel === 'inspector'} onClick={() => onPanel('inspector')}>Inspector</button><button type="button" className="hud-icon-button" aria-label="Hide side panel" onClick={() => onPanel(null)}><X size={15} /></button></div>;
   return panel === 'areas'
-    ? <DataPanel className="hud-side-panel" label="Process areas panel" density="compact" slots={{ header: tabs }} freshness={{ label: 'Simulated feed · no live connection', state: 'unknown' }}>
+    ? <DataPanel className="hud-side-panel" label="Process areas panel" density="compact" slots={{ header: tabs }} freshness={freshness}>
       <AreaList snapshot={snapshot} selected={areaFilter} onSelect={onSelectArea} />
       <TaskList snapshot={snapshot} />
       <ActivityList snapshot={snapshot} />

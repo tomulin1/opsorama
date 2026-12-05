@@ -39,11 +39,45 @@ export const datacenterIncidents: readonly DatacenterIncident[] = [
 
 const facilityNodes = createFacilityNodes(datacenterRecords);
 
+/**
+ * The facility as the panels and the scene read it: every rack's current readings, the open incidents and the recent rack
+ * load. It comes from a fixed snapshot (`datacenterSnapshot`) or from the live simulation in `datacenter-live.ts`.
+ */
+export interface DatacenterFacilityState {
+  /** Where the state comes from. */
+  mode: DatacenterMode;
+  /** Rack records with their current inlet, power and CPU. */
+  records: readonly DatacenterRecord[];
+  incidents: readonly DatacenterIncident[];
+  /** Total rack load in kW, oldest first, ending with the current total. */
+  history: readonly number[];
+  /** What the history covers, for its accessible label. */
+  historyLabel: string;
+}
+/** A fixed snapshot or the live simulation. */
+export type DatacenterMode = 'live' | DatacenterScenario;
+
+/** The fixed incident or recovered snapshot. */
+export function datacenterSnapshot(scenario: DatacenterScenario): DatacenterFacilityState {
+  const records = datacenterRecords.map(record => datacenterReading(record, scenario));
+  return { mode: scenario, records, incidents: scenario === 'incident' ? datacenterIncidents : [], history: datacenterRackLoadHistory(records.reduce((sum, rack) => sum + rack.power, 0)), historyLabel: 'Mock rack load over the last 60 minutes' };
+}
+/** A rack's visual state from the open incidents: the worst severity of its incidents, otherwise normal. */
+export function rackState(state: DatacenterFacilityState, id: string): VisualState {
+  const severities = state.incidents.filter(incident => incident.nodeId === id || (id === 'hall-01' && datacenterRecords.some(record => record.id === incident.nodeId && record.roomId === 'hall-01'))).map(incident => incident.severity);
+  return severities.includes('critical') ? 'critical' : severities.length ? 'warning' : 'normal';
+}
+/** The rack whose inlet reads highest; the inlet panel inspects it. */
+export function peakInletRack(state: DatacenterFacilityState) {
+  const rack = state.records.reduce((peak, record) => record.inlet > peak.inlet ? record : peak);
+  return { rack, inlet: rack.inlet };
+}
+
 /** Icon for each incident's kind of problem. */
 const ALERT_ICONS: Readonly<Record<string, MarkerIcon>> = { thermal: 'thermometer', network: 'network', power: 'plug' };
 /** Each incident is a severity pin on its rack's `top` anchor. Its card shows severity, title and reading. */
-function alertNodes(): MarkerNode[] {
-  return datacenterIncidents.map(incident => ({ id: `alert-${incident.id}`, entityId: incident.id, kind: 'marker', attachment: { nodeId: incident.nodeId, anchor: 'top' }, state: incident.severity,
+function alertNodes(incidents: readonly DatacenterIncident[] = datacenterIncidents): MarkerNode[] {
+  return incidents.map(incident => ({ id: `alert-${incident.id}`, entityId: incident.id, kind: 'marker', attachment: { nodeId: incident.nodeId, anchor: 'top' }, state: incident.severity,
     icon: ALERT_ICONS[incident.id] ?? 'alert', eyebrow: incident.severity === 'critical' ? 'Critical' : 'Warning', label: incident.title, detail: incident.reading, selectable: true }));
 }
 export function datacenterState(id: string, scenario: DatacenterScenario): VisualState {
@@ -66,11 +100,20 @@ export function updateDatacenter(store: SceneStore, ports: number, modules: numb
   store.configure({ motion });
 }
 export function setDatacenterScenario(store: SceneStore, scenario: DatacenterScenario) {
-  const rackIds = new Set(datacenterRecords.map(record => record.id));
-  store.replace([
-    ...store.getSnapshot().nodes.filter(node => !node.id.startsWith('alert-')).map(node => rackIds.has(node.id) || node.id === 'hall-01' ? { ...node, state: node.id === 'hall-01' && scenario === 'incident' ? 'critical' as const : datacenterState(node.id, scenario) } : node),
-    ...(scenario === 'incident' ? alertNodes() : []),
-  ]);
+  applyDatacenterState(store, datacenterSnapshot(scenario));
+}
+/**
+ * Writes a facility state into the store in one commit: the visual state of every rack and of Hall 01, and one alert pin per
+ * open incident with its current reading. Other nodes, such as the cabinets' room-focus variants and the equipment counts,
+ * stay as the host set them; unchanged nodes keep their objects.
+ */
+export function applyDatacenterState(store: SceneStore, state: DatacenterFacilityState) {
+  const rackIds = new Set(datacenterRecords.map(record => record.id)), alerts = alertNodes(state.incidents), alertIds = new Set(alerts.map(node => node.id));
+  const nodes = store.getSnapshot().nodes;
+  store.apply({
+    upsert: [...nodes.filter(node => rackIds.has(node.id) || node.id === 'hall-01').map(node => ({ ...node, state: rackState(state, node.id) })), ...alerts],
+    remove: nodes.filter(node => node.id.startsWith('alert-') && !alertIds.has(node.id)).map(node => node.id),
+  });
 }
 export function datacenterRoomForNode(id: string): string | null {
   if (id === 'plant-yard' || id.startsWith('generator-') || id.startsWith('chiller-')) return 'plant-yard';

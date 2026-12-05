@@ -23,6 +23,7 @@
     "typecheck": "tsc --noEmit",
     "check:boundary": "node scripts/check-public-boundary.mjs --all",
     "measure:bundles": "node scripts/measure-kit-bundles.mjs",
+    "measure:store": "node scripts/measure-store-writes.mjs",
     "check:bundles": "node scripts/measure-kit-bundles.mjs --check",
     "test": "pnpm check:colors && pnpm check:boundary && vitest run",
     "test:e2e": "pnpm --filter @opsorama/site test:e2e",

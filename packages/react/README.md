@@ -1,6 +1,6 @@
 # @opsorama/react
 
-Native React adapter for Opsorama: `DashboardProvider`, `SceneCanvas`, hooks (`useScene`, `useSceneStore`, `useSceneZoom`, `useRendererFps`), declarative scene components (`Ground`, `Zone`, `Path`, `Asset`, `Marker`, `EntityLayer`), a headless `EntityInspector` and `NodePreview`, a live 3D copy of one node for a detail panel. `@opsorama/react/ui` adds the panel components. Works in client components of Next.js and other React frameworks.
+Native React adapter for Opsorama: `DashboardProvider`, `SceneCanvas`, hooks (`useScene`, `useSceneStore`, `useSceneZoom`, `useRendererFps`), declarative scene components (`Ground`, `Zone`, `Path`, `Asset`, `Marker`, `EntityLayer`), a headless `EntityInspector` and `NodePreview`, a live 3D copy of one node for a detail panel. `@opsorama/react/ui` adds the panel components, and `@opsorama/react/data` the hooks `useSource` and `useDataset` for the sources of `@opsorama/core/data`. Works in client components of Next.js and other React frameworks.
 
 ## Install
 
@@ -167,6 +167,21 @@ export function Bar({ value }: { value: number }) {
     <SceneText id="bar-value" text={String(value)} position={[0, value / 20 + 0.35, 0]} size={0.26} billboard />
     <SceneImage id="logo" src="/images/logo.png" size={[1.6, 1.6]} position={[3, 0, 0]} billboard />
   </DashboardProvider>;
+}
+```
+
+## Live data
+
+`useSource(create)` creates a source once per mounted component and disposes it after unmount (a StrictMode remount keeps it). `useDataset(source, select?, { throttle? })` returns the source's snapshot, or the part `select` picks, and re-renders when it changes; on the server it renders the current value without starting the source.
+
+```tsx
+import { pollingSource, freshnessOf } from '@opsorama/core/data';
+import { useDataset, useSource } from '@opsorama/react/data';
+
+export function OpenOrders() {
+  const orders = useSource(() => pollingSource(async signal => (await fetch('/api/orders/count', { signal })).json() as Promise<number>, { interval: 10_000 }));
+  const snapshot = useDataset(orders);
+  return <p>{snapshot.value ?? '…'} open orders · {freshnessOf(snapshot).label}</p>;
 }
 ```
 

@@ -5,7 +5,8 @@ import { Activity, AlertTriangle, ArrowUpRight, Building2, Eye, EyeOff, Info, Li
 import { DataPanel, FieldList, StatusBadge, ZoomControl } from '@opsorama/react/ui';
 import { useRendererFps } from '@opsorama/react';
 import type { SceneRenderer } from '@opsorama/three';
-import { datacenterDefinition, datacenterInletLimit, datacenterReading, datacenterRecords, datacenterRooms, datacenterState, type DatacenterScenario } from '../../../examples/datacenter-data';
+import type { PanelFreshness } from '@opsorama/core/data';
+import { datacenterDefinition, datacenterInletLimit, datacenterRecords, datacenterRooms, rackState, type DatacenterFacilityState, type DatacenterMode } from '../../../examples/datacenter-data';
 import { HudMetrics, HudObjectThumbnail, MetricSizeControl, useHudMetricSize } from '../example-hud';
 import { datacenterHudMetrics, datacenterPeakRack } from './metrics';
 import { DatacenterSidePanel, rackHealth, type DatacenterSidePanelId } from './side-panel';
@@ -17,11 +18,12 @@ export interface DatacenterViewportProps {
   /** Live 3D copy of the inspected equipment, or null while the scene is preparing. */
   preview: ReactNode;
   ports: number; modules: number; motion: boolean; zoom: number;
-  scenario: DatacenterScenario; room: string; rackPage: number; selected: string | null; error: string | null;
+  /** The facility as the panels show it, from the live feed or a snapshot, and how fresh it is. */
+  facility: DatacenterFacilityState; freshness: PanelFreshness; room: string; rackPage: number; selected: string | null; error: string | null;
   rendererRef: RefObject<SceneRenderer | null>;
   onPortsChange(value: number): void; onModulesChange(value: number): void; onMotionChange(value: boolean): void;
   onZoomChange(value: number): void; onZoomReset(): void;
-  onScenarioChange(value: DatacenterScenario): void; onFocusRoom(id: string): void; onResetView(): void; onRackPageChange(page: number): void; onSelect(id: string): void;
+  onModeChange(value: DatacenterMode): void; onFocusRoom(id: string): void; onResetView(): void; onRackPageChange(page: number): void; onSelect(id: string): void;
 }
 
 
@@ -34,7 +36,7 @@ function DatacenterZoom({ zoom, error, rendererRef, onZoomChange, onZoomReset }:
 
 /** Host-owned HUD composition over one scene. Shared panels own presentation; fixture data and commands stay here. */
 export function DatacenterViewport(props: DatacenterViewportProps) {
-  const { scene, ports, modules, motion, scenario, room, rackPage, selected } = props;
+  const { scene, ports, modules, motion, facility, room, rackPage, selected } = props;
   const [leftPanel, setLeftPanel] = useState<'racks' | 'controls' | 'about' | null>(null);
   const [sidePanel, setSidePanel] = useState<DatacenterSidePanelId | null>(null);
   const [expanded, setExpanded] = useState(false), [panelsVisible, setPanelsVisible] = useState(true);
@@ -50,9 +52,9 @@ export function DatacenterViewport(props: DatacenterViewportProps) {
   const roomDetails = datacenterRooms.find(value => value.id === room);
   const tableRecords = roomDetails?.kind === 'hall' ? datacenterRecords.filter(record => record.roomId === room) : datacenterRecords;
   const pageRecords = tableRecords.slice(rackPage * 8, rackPage * 8 + 8);
-  const { rack: peakRack } = datacenterPeakRack(scenario);
+  const { rack: peakRack } = datacenterPeakRack(facility);
   const peakInspected = sidePanel === 'inspector' && selected === peakRack.id;
-  const metrics = datacenterHudMetrics(scenario, {
+  const metrics = datacenterHudMetrics(facility, {
     cpu: { label: 'Open rack overview for CPU', onActivate: () => toggleLeft('racks'), pressed: leftPanel === 'racks' },
     load: { label: 'Open rack overview for power', onActivate: () => toggleLeft('racks'), pressed: leftPanel === 'racks' },
     inlet: { label: 'Inspect the rack with the peak inlet', onActivate: () => { if (peakInspected) setSidePanel(null); else onSelect(peakRack.id); }, pressed: peakInspected },
@@ -74,10 +76,10 @@ export function DatacenterViewport(props: DatacenterViewportProps) {
       <HudMetrics label="Facility metrics" size={metricSize} metrics={metrics} />
     </div>}
 
-    {panelsVisible && sidePanel && <DatacenterSidePanel scenario={scenario} panel={sidePanel} selected={selected} preview={props.preview} onPanel={setSidePanel} onSelect={onSelect} onScenarioChange={props.onScenarioChange} />}
+    {panelsVisible && sidePanel && <DatacenterSidePanel facility={facility} freshness={props.freshness} panel={sidePanel} selected={selected} preview={props.preview} onPanel={setSidePanel} onSelect={onSelect} onModeChange={props.onModeChange} />}
 
     {panelsVisible && leftPanel === 'racks' && <DataPanel className="hud-floating-panel dc-racks" title="Rack overview" label="Rack readings" description={`${tableRecords.length} fixture records · ${roomDetails?.kind === 'hall' ? roomDetails.name : 'all halls'}`} density="compact" slots={{ icon: <List size={16} />, actions: closeLeft, footer: <div className="dc-pagination"><button type="button" disabled={rackPage === 0} onClick={() => props.onRackPageChange(rackPage - 1)}>Previous racks</button><span>{rackPage * 8 + 1}–{Math.min((rackPage + 1) * 8, tableRecords.length)} of {tableRecords.length}</span><button type="button" disabled={(rackPage + 1) * 8 >= tableRecords.length} onClick={() => props.onRackPageChange(rackPage + 1)}>Next racks</button></div> }}>
-      <div className="dc-table-scroll"><table><thead><tr><th>Rack / workload</th><th>Health</th><th>Inlet</th><th>Power</th><th>CPU</th></tr></thead><tbody>{pageRecords.map(record => { const value = datacenterReading(record, scenario), health = rackHealth(datacenterState(record.id, scenario)); return <tr key={record.id} data-selected={selected === record.id}><td><div className="dc-rack-cell"><HudObjectThumbnail model="rack-server" /><div><button type="button" aria-pressed={selected === record.id} onClick={() => onSelect(record.id)}>{record.name}</button><small>{datacenterRooms.find(room => room.id === record.roomId)?.name} · {record.role}</small></div></div></td><td><StatusBadge label={health.label} tone={health.tone} /></td><td><span className="hud-reading dp-tone" data-tone={value.inlet > datacenterInletLimit ? 'critical' : 'neutral'}>{value.inlet.toFixed(1)} °C</span></td><td>{value.power.toFixed(1)} kW</td><td><span className="dc-cpu"><span className="dc-cpu-bar" aria-hidden="true"><span style={{ width: `${value.load}%` }} /></span>{value.load}%</span></td></tr>; })}</tbody></table></div>
+      <div className="dc-table-scroll"><table><thead><tr><th>Rack / workload</th><th>Health</th><th>Inlet</th><th>Power</th><th>CPU</th></tr></thead><tbody>{pageRecords.map(record => { const value = facility.records.find(reading => reading.id === record.id) ?? record, health = rackHealth(rackState(facility, record.id)); return <tr key={record.id} data-selected={selected === record.id}><td><div className="dc-rack-cell"><HudObjectThumbnail model="rack-server" /><div><button type="button" aria-pressed={selected === record.id} onClick={() => onSelect(record.id)}>{record.name}</button><small>{datacenterRooms.find(room => room.id === record.roomId)?.name} · {record.role}</small></div></div></td><td><StatusBadge label={health.label} tone={health.tone} /></td><td><span className="hud-reading dp-tone" data-tone={value.inlet > datacenterInletLimit ? 'critical' : 'neutral'}>{value.inlet.toFixed(1)} °C</span></td><td>{value.power.toFixed(1)} kW</td><td><span className="dc-cpu"><span className="dc-cpu-bar" aria-hidden="true"><span style={{ width: `${value.load}%` }} /></span>{value.load}%</span></td></tr>; })}</tbody></table></div>
     </DataPanel>}
 
     {panelsVisible && leftPanel === 'controls' && <DataPanel className="hud-floating-panel dc-controls-panel" title="Equipment controls" label="Equipment controls" density="compact" slots={{ icon: <Settings2 size={16} />, actions: closeLeft, footer: 'Counts represent connected plugs and installed modules.' }}>

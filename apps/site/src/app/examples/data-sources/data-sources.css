@@ -1,0 +1,7 @@
+/* Data sources example: the scene with its two panels, and the controls below. */
+.data-sources-surface { position: relative; min-height: 380px; }
+.data-sources-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; padding: 12px; border-top: 1px solid var(--opsorama-border); }
+.data-sources-panels ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6; }
+.data-sources-controls { display: flex; gap: 16px; padding: 10px 12px; border-top: 1px solid var(--opsorama-border); font-size: 13px; }
+.data-sources-controls label { display: inline-flex; align-items: center; gap: 6px; }
+.data-sources-note { margin: 0; padding: 0 12px 12px; font-size: 13px; color: var(--opsorama-text); }

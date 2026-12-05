@@ -34,8 +34,9 @@ test('distribution centre fills the viewport with a floating HUD and inspects do
   const dock = page.getByRole('complementary', { name: 'Dock inspector' });
   await expect(dock).toContainText('L-5123'); await expect(dock).toContainText('Route 3 · Riverside');
   await toolbar.getByRole('button', { name: 'Alerts', exact: true }).click();
-  await page.getByRole('navigation', { name: 'Alerts' }).getByRole('button', { name: /Chilled chamber at 6.4/ }).click();
-  await expect(page.getByRole('complementary', { name: 'Chilled chamber inspector' })).toContainText('Open 12 min');
+  // The chamber reads live: it starts at 6.4 °C with the door open 12 min and the door closes after 45 s of scene time.
+  await page.getByRole('navigation', { name: 'Alerts' }).getByRole('button', { name: /Chilled chamber at \d+\.\d/ }).click();
+  await expect(page.getByRole('complementary', { name: 'Chilled chamber inspector' })).toContainText(/Open 1[2-6] min|Closed/);
   await toolbar.getByRole('button', { name: 'Storage', exact: true }).click();
   await page.getByRole('button', { name: /^Inspect Aisle A04:/ }).click();
   await expect(page.getByRole('complementary', { name: 'Aisle inspector' })).toContainText('A04-06-L');

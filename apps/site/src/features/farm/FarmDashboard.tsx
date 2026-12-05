@@ -1,5 +1,6 @@
 'use client';
 import { exampleSelectionNodeId } from '../example-selection';
+import { useSnapshotScene } from '../example-data';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Activity, AlertTriangle, Bird, ClipboardList, Crosshair, Eye, EyeOff, Info, Maximize2, Minimize2, Palette, Wheat, X, Tractor } from 'lucide-react';
 import { DashboardProvider, SceneCanvas, useScene, useSceneStore } from '@opsorama/react';
@@ -9,7 +10,7 @@ import type { SceneRenderer } from '@opsorama/three';
 import { SiteHeader } from '@/components/toolkit/SiteHeader';
 import { HudMetrics, HudNodePreview, HudZoom, MetricSizeControl, useHudMetricSize } from '../example-hud';
 import { FARM_NAME, SCENARIOS, farmMetrics, type FarmScenario, type FieldId, type PenId } from './model';
-import { DEFAULT_ZOOM, applyFarmSnapshot, createFarmStore } from './scene';
+import { DEFAULT_ZOOM, farmNodes, createFarmStore } from './scene';
 import { AlertList, AnimalInspector, EmptyInspector, FarmLibrary, farmHudMetrics, FieldInspector, FieldTable, HerdAnimalInspector, PenChips, PenInspector, TaskList, TroughInspector, YardAnimalInspector, YardInspector } from './components';
 import '@opsorama/ui/styles.css';
 import { catalogAssets } from '@opsorama/objects';
@@ -33,7 +34,9 @@ function FarmViewport() {
   const [leftPanel, setLeftPanel] = useState<LeftPanel | null>(null), [sidePanel, setSidePanel] = useState<SidePanel | null>(null);
   const [expanded, setExpanded] = useState(false), [panelsVisible, setPanelsVisible] = useState(true);
   const { metricSize, setMetricSize } = useHudMetricSize();
-  const snapshot = SCENARIOS[scenario], selection = exampleSelectionNodeId(scene), metrics = farmMetrics(snapshot);
+  // The current mock snapshot is a push source; bindScene maps it into the scene and the panels read it.
+  const { snapshot, show, freshness } = useSnapshotScene(store, () => SCENARIOS[scenario], farmNodes, 'Mock snapshot · no live feed');
+  const selection = exampleSelectionNodeId(scene), metrics = farmMetrics(snapshot);
   const [kind, id = '', index] = (selection ?? '').split(':') as [string, string | undefined, string | undefined];
 
   // A selection from the scene or a list opens the inspector; narrow layouts close the left panel that would cover it.
@@ -51,7 +54,7 @@ function FarmViewport() {
   // Re-selecting the current node does not change the selection, so list clicks open the inspector directly.
   const select = (nodeId: string) => { store.select(nodeId, 'keyboard'); openInspector(); };
   const overview = () => { const view = renderer.current; if (view && !view.getDiagnostics().disposed) view.overview(); store.select(null); };
-  const changeScenario = (value: FarmScenario) => { applyFarmSnapshot(store, SCENARIOS[value]); setScenario(value); };
+  const changeScenario = (value: FarmScenario) => { show(SCENARIOS[value]); setScenario(value); };
   const toggleLeft = (panel: LeftPanel) => { setPanelsVisible(true); setLeftPanel(value => value === panel ? null : panel); if (window.matchMedia(NARROW_QUERY).matches) setSidePanel(null); };
   const toggleSide = (panel: SidePanel) => { setPanelsVisible(true); setSidePanel(value => value === panel ? null : panel); if (window.matchMedia(NARROW_QUERY).matches) setLeftPanel(null); };
   const closeLeft = <button type="button" className="hud-icon-button" aria-label="Close information panel" onClick={() => setLeftPanel(null)}><X size={15} /></button>;
@@ -83,7 +86,7 @@ function FarmViewport() {
       })} />
     </div>}
 
-    {panelsVisible && sidePanel === 'alerts' && <DataPanel className="hud-side-panel" label="Farm alerts" density="compact" slots={{ header: sideTabs }} freshness={{ label: 'Mock snapshot · no live feed', state: 'unknown' }}>
+    {panelsVisible && sidePanel === 'alerts' && <DataPanel className="hud-side-panel" label="Farm alerts" density="compact" slots={{ header: sideTabs }} freshness={freshness}>
       <AlertList snapshot={snapshot} onSelect={select} />
     </DataPanel>}
     {panelsVisible && sidePanel === 'inspector' && <DataPanel className="hud-side-panel fm-inspector-panel" label="Farm inspector" density="compact" slots={{ header: sideTabs }}><HudNodePreview nodeId={selection} />{inspector}</DataPanel>}

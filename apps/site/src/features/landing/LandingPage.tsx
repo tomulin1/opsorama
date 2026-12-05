@@ -130,10 +130,11 @@ function IntroCarousel({ active, onShow }: { active: number; onShow: (index: num
 
 /** A scene's canvas and zoom controls; its feed runs while it is shown. */
 function SceneViewport({ scene, onLoaded }: { scene: LandingScene; onLoaded(): void }) {
-  const renderer = useRef<SceneRenderer | null>(null);
-  const onReady = useCallback((value: SceneRenderer) => { renderer.current = value; }, []);
+  const renderer = useRef<SceneRenderer | null>(null), [ready, setReady] = useState<SceneRenderer | null>(null);
+  const onReady = useCallback((value: SceneRenderer) => { renderer.current = value; setReady(value); }, []);
   const onLoad = useCallback((state: SceneLoadState) => { if (state.phase === 'loaded') onLoaded(); }, [onLoaded]);
-  useEffect(() => scene.run?.(), [scene]);
+  // The feed runs from the renderer's frames once the canvas has one.
+  useEffect(() => ready ? scene.run?.(ready) : undefined, [scene, ready]);
   return <>
     <div className="hud-scene-surface"><SceneCanvas assets={catalogAssets} className="hud-canvas" controllers={scene.controllers} wheelZoom onReady={onReady} onLoad={onLoad} /></div>
     <div className="hud-viewport-controls landing-controls"><HudZoom rendererRef={renderer} defaultZoom={scene.zoom} /></div>

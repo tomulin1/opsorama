@@ -79,6 +79,33 @@ Pass `{ validateAsset: assetValidator(registry) }` (from `@opsorama/three`) to a
 
 The JSON Schema of a scene definition ships as `@opsorama/core/scene-definition.schema.json` (draft-07, generated from these types, for editors and JSON Schema validators). It checks structure, types and ranges; rules across nodes (unique IDs, parents, attachments) and model options are checked by `validateScene` only.
 
+## Live data
+
+`@opsorama/core/data` connects host data to the scene and the panels. A source holds the latest value of any type and its connection status (`connecting`, `live`, `stale`, `offline`), with the same `getSnapshot`/`subscribe` shape as the store. It starts its work (timer, request, socket) when the first listener subscribes and stops one second after the last one leaves, so nothing runs during server rendering. After an error the last value stays and the source becomes `stale`.
+
+- `staticSource(value)` for fixtures and snapshots; `pollingSource(load, { interval })` loads on a timer and aborts a pending load when it stops; `pushSource({ initial?, start? })` takes values the host publishes, for example from a WebSocket opened in `start`; `combineSources({ a, b })` joins sources into one value.
+- Every source takes `initial` (a value to start with, such as data rendered on the server), `staleAfter` and `clock`.
+- `bindScene(source, store, toNodes)` writes the nodes the host maps from each value with `SceneStore.apply`, throttled to one write per 100 ms; it removes only nodes it wrote.
+- `freshnessOf(snapshot)` returns the `freshness` input of the panels in `@opsorama/ui`.
+- `keyedCollection({ key, load, subscribe, reduce?, compareRevision? })` keeps entities by ID from a snapshot and a change stream (WebSocket, SSE, a message broker behind a gateway): it drops repeated event IDs, orders revisions per entity and folds domain events with `reduce`.
+- `replaySource(recording, { speed?, loop? })` plays a recording (JSON, schema in `@opsorama/core/recording.schema.json`, checked by `validateRecording`) like a live source, `recordSource(source)` makes one from a live source, and `sceneClock(renderer)` lets a replay follow the scene's pause and speed.
+- `@opsorama/core/data/testing` has `createFakeClock` and `manualSource` for tests.
+
+```ts
+import { createSceneStore, type SceneNode } from '@opsorama/core';
+import { bindScene, freshnessOf, pollingSource } from '@opsorama/core/data';
+
+interface Dock { id: string; x: number; trucks: number }
+const store = createSceneStore();
+const docks = pollingSource(async signal => (await fetch('/api/docks', { signal })).json() as Promise<Dock[]>, { interval: 5000 });
+const toNodes = (records: Dock[]): SceneNode[] => records.map(dock => ({
+  id: `dock-${dock.id}`, entityId: dock.id, kind: 'asset', asset: 'truck', label: dock.id, position: [dock.x, 0, 0],
+}));
+const unbind = bindScene(docks, store, toNodes);
+docks.subscribe(() => console.log(freshnessOf(docks.getSnapshot())));
+// Later: unbind(); docks.dispose();
+```
+
 ## Camera settings
 
 `SceneSettings.camera` (`CameraSettings`) configures the camera: `projection` (`'orthographic'`, the default, or `'perspective'`), `controls` (`'pan'`, `'orbit'` or `'none'`), `fov` (degrees 20–75, perspective only), `yaw` and `pitch` (overview direction in radians), `overview` (`'ground'` or `'bounds'`) and `frameOnSelect`. The defaults reproduce the classic orthographic overview from the offset [16, 22, 30]. Replacing `camera` resets omitted fields to `DEFAULT_CAMERA_SETTINGS`, like `palette`; spread the current value to change one field. `SceneSettings.zoom` stays the single zoom for both projections.
