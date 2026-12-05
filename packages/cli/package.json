@@ -1,6 +1,6 @@
 {
   "name": "@opsorama/cli",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Opsorama command line: check scene files without a browser, render scenes to PNG in headless Chromium, search the object catalog, read the documentation and install the agent skill, so people and AI coding agents can build and verify scenes from a terminal.",
   "license": "MIT",
   "type": "module",

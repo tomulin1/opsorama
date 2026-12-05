@@ -1,6 +1,6 @@
 {
   "name": "@opsorama/vue",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Opsorama Vue adapter: native components, composables and events over @opsorama/three.",
   "license": "MIT",
   "type": "module",

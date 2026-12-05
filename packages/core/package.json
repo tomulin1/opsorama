@@ -1,6 +1,6 @@
 {
   "name": "@opsorama/core",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Opsorama core: framework-free scene model, validated settings, selection, subscriptions, containment, movement and agent behaviors. No browser or graphics dependencies.",
   "license": "MIT",
   "type": "module",

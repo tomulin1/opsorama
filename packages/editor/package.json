@@ -1,6 +1,6 @@
 {
   "name": "@opsorama/editor",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Opsorama editor: framework-free editing sessions over scene definitions with validated transactions, undo and redo, multi-selection and change previews, plus optional editor tools for the Three.js renderer (@opsorama/editor/three).",
   "license": "MIT",
   "type": "module",
