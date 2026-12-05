@@ -1,11 +1,13 @@
-# Changesets release flow. On main, pending changesets open or update a "Version packages" pull request; merging it publishes
-# the bumped packages to npm with provenance. Publishing uses npm trusted publishing (OIDC, id-token: write); configure the trusted publisher for each package on npm.
-# Disabled until the repository variable RELEASE_ENABLED is set to true (Settings → Secrets and variables → Actions → Variables).
+# Changesets release flow, started only by hand: Actions → Release → Run workflow, on the main branch.
+# Run 1: pending changesets open or update a "Version packages" pull request. Merge it.
+# Run 2: with no pending changesets, `pnpm release` builds the packages and publishes every version that is not on npm yet,
+# with provenance through npm trusted publishing (OIDC, id-token: write); configure the trusted publisher for each package on npm.
+# The "Version packages" pull request is opened with GITHUB_TOKEN, so the required checks do not start on it by themselves;
+# start them by closing and reopening the pull request, or by pushing a commit to its branch.
 name: Release
 
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -18,7 +20,7 @@ concurrency:
 
 jobs:
   release:
-    if: github.repository == 'tomulin1/opsorama' && vars.RELEASE_ENABLED == 'true'
+    if: github.repository == 'tomulin1/opsorama' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
