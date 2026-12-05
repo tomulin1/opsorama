@@ -1,0 +1,50 @@
+{
+  "name": "@opsorama/scene-builder",
+  "version": "0.0.1",
+  "description": "Opsorama scene builder: the visual editor for scene definitions as an application, mounted into any page with mountSceneBuilder, and its built page that opsorama edit serves for editing scene files together with coding agents.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles.css": "./src/styles.css",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      },
+      "./styles.css": "./dist/styles.css",
+      "./package.json": "./package.json"
+    }
+  },
+  "dependencies": {
+    "@opsorama/core": "workspace:*",
+    "@opsorama/editor": "workspace:*",
+    "@opsorama/objects": "workspace:*",
+    "@opsorama/react": "workspace:*",
+    "@opsorama/three": "workspace:*",
+    "@opsorama/ui": "workspace:*",
+    "lucide-react": "^1.77.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.187.0"
+  },
+  "author": {
+    "name": "Tomas Jirsa",
+    "email": "contact@opsorama.dev"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tomulin1/opsorama.git",
+    "directory": "packages/scene-builder"
+  }
+}

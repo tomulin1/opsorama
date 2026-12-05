@@ -1,0 +1,52 @@
+{
+  "name": "@opsorama/editor",
+  "version": "0.0.1",
+  "description": "Opsorama editor: framework-free editing sessions over scene definitions with validated transactions, undo and redo, multi-selection and change previews, plus optional editor tools for the Three.js renderer (@opsorama/editor/three).",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./three": "./src/three.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      },
+      "./three": {
+        "types": "./dist/three.d.ts",
+        "import": "./dist/three.js"
+      }
+    }
+  },
+  "dependencies": {
+    "@opsorama/core": "workspace:*"
+  },
+  "peerDependencies": {
+    "@opsorama/three": "workspace:*",
+    "three": "^0.187.0"
+  },
+  "peerDependenciesMeta": {
+    "@opsorama/three": {
+      "optional": true
+    },
+    "three": {
+      "optional": true
+    }
+  },
+  "author": {
+    "name": "Tomas Jirsa",
+    "email": "contact@opsorama.dev"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tomulin1/opsorama.git",
+    "directory": "packages/editor"
+  }
+}

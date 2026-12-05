@@ -4,6 +4,7 @@ The `opsorama` command for Opsorama 3D scenes.
 
 - `opsorama check` checks scene files (`SceneDefinition` JSON) against the scene rules and the whole object catalog, without a browser.
 - `opsorama render` renders a scene to a PNG image in headless Chromium, with the same renderer and catalog your application uses.
+- `opsorama edit` opens a scene file in the visual scene editor and keeps the file in sync; `opsorama editor` commands let a coding agent read and change the open scene while you watch, adjust and undo.
 - `opsorama catalog`, `opsorama docs` and `opsorama skill` give coding agents the object catalog, the documentation and the agent skill of the installed version, without the repository or network access.
 
 People, CI jobs and AI coding agents can build a scene and verify both its structure and its look from a terminal.
@@ -51,6 +52,22 @@ npx opsorama skill                           # install the agent skill into .cla
 
 The documentation pages and the skill ship with the package, so they match the installed version. `opsorama skill --dir <path>` installs into another skills directory, and `--print` prints the skill, for example to add it to `AGENTS.md`. Run `opsorama skill` again after updating the package. It replaces a copy nobody edited and asks for `--force` before replacing local edits.
 
+## Edit visually, with a coding agent
+
+```sh
+npx opsorama edit warehouse.json             # opens the editor; Ctrl+C stops
+npx opsorama editor state --selection        # JSON: scene, revision, the person's selection, problems
+npx opsorama editor apply ops.json --label "Add aisle B" --base-revision 4
+npx opsorama editor capture -o view.png      # the editor's view as an image
+npx opsorama editor watch                    # one JSON line per change or selection
+```
+
+`opsorama edit` starts a local bridge on 127.0.0.1 with a random session token and serves the page of the scene builder (`@opsorama/scene-builder`, an optional peer dependency: `npm install --save-dev @opsorama/scene-builder`), so it works offline. The `editor` commands do not need it. Every change in the editor is written to the file at once; a change another program makes to the file is loaded as one undoable step. `--settings settings.json` keeps a settings file in sync too, `--port` chooses the port and `--no-open` prints the address instead of opening a browser.
+
+The `editor` commands find the bridge through `.opsorama/editor.json`, which `opsorama edit` writes in its working directory with the session token; run them from that directory or below it, and keep `.opsorama/` out of version control. `editor apply` takes an array of scene operations (see `@opsorama/editor`) or `{ "operations": [...], "label": "..." }` from a file or stdin (`-`). It applies them as one transaction with the editor's rules: all or nothing, no new scene errors, and with `--base-revision` no node the person changed since (`stale-node`). Nodes stand on the floor: a position height other than 0 becomes 0 (except for carried nodes) and the result lists those nodes in `placedOnFloor`. The change appears live and the person can undo it. Without an editor page open, it applies to the file directly.
+
+This is how a coding agent that runs on your machine, such as Claude Code with a Pro or Max plan, edits scenes with you: it uses its own plan, and Opsorama needs no API key.
+
 ## Your own models
 
 ```ts
@@ -77,8 +94,8 @@ The module's default export, or its `assets` export, is an object of asset facto
 Exit status:
 
 - `0`: everything passed.
-- `1`: a scene has errors, or rendering reported errors.
-- `2`: a usage or tool error, such as an unknown option, an unknown asset or documentation topic, invalid settings or a browser that cannot start.
+- `1`: a scene has errors, rendering reported errors, or the editor refused operations.
+- `2`: a usage or tool error, such as an unknown option, an unknown asset or documentation topic, invalid settings, a browser that cannot start or no running editor.
 
 ## From code
 
@@ -90,4 +107,4 @@ console.log(formatReport(report));
 const { problems, errors, diagnostics } = await renderScene({ scene: { schemaVersion: 1, nodes: [] }, out: 'scene.png' });
 ```
 
-The package also exports `checkScene`, `reportPassed`, `loadAssetModule`, `sceneRegistry` and `run`. `run` runs the command in-process and returns its output and exit status. The agent tools are exported as well: `searchCatalog`, `describeAsset`, `catalogEntries`, `docTopics`, `findDocTopic` and `installSkill`.
+The package also exports `checkScene`, `reportPassed`, `loadAssetModule`, `sceneRegistry`, `startEditBridge` (the bridge of `opsorama edit`), `editorState`, `editorApply`, `editorCapture`, `editorWatch`, `findConnection` and `run`. `run` runs the command in-process and returns its output and exit status. The agent tools are exported as well: `searchCatalog`, `describeAsset`, `catalogEntries`, `docTopics`, `findDocTopic` and `installSkill`.

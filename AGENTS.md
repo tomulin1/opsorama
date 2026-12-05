@@ -34,6 +34,7 @@ The toolkit is built and used with AI coding agents. Logic, architecture, APIs a
 - Keep domain records separate from visual nodes, assets and animation state. Host applications own business rules, authentication, authorization, data sources and commands.
 - Generic building blocks stay generic; domain scenes are optional compositions in the website.
 - HTML UI (`@opsorama/ui`) is optional and replaceable; never require the host's router, state library or design system to change.
+- `@opsorama/scene-builder` is an application, not an adapter component: it mounts with `mountSceneBuilder(element)` and uses React internally, so the React and Vue parity rule does not apply to it. Editing logic belongs in the framework-free `@opsorama/editor`.
 
 ## Catalog objects
 
@@ -73,7 +74,7 @@ This repository contains only public material. `scripts/check-public-boundary.mj
 
 ## Repository layout
 
-- `packages/core`, `packages/three`, `packages/objects`, `packages/ui`, `packages/react`, `packages/vue`, `packages/cli`: the published `@opsorama/*` packages (not on npm yet). Workspace code imports their `src/` through `exports`; published tarballs use `publishConfig.exports` (`dist/`).
+- `packages/core`, `packages/editor`, `packages/three`, `packages/objects`, `packages/ui`, `packages/react`, `packages/vue`, `packages/scene-builder`, `packages/cli`: the published `@opsorama/*` packages (not on npm yet). Workspace code imports their `src/` through `exports`; published tarballs use `publishConfig.exports` (`dist/`).
 - `apps/site`: the private website `@opsorama/site` (Next.js in `apps/site/src/`, website fixtures and adapter samples in `apps/site/examples/`, Playwright specs in `apps/site/e2e/`).
 - `examples/`: standalone starters (`vanilla`, `vite-react`, `vite-vue`, `next`) outside the workspace; they never import repository sources.
 - `tests/`: workspace-wide unit tests. `scripts/`: build, package, bundle and boundary tooling. `skills/`: the agent skill for people building with Opsorama.

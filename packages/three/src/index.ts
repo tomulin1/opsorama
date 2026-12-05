@@ -17,7 +17,7 @@ import { createNodeSignatureCache } from './node-signature';
 import { createLabelGrid, labelPriority, placeLabel } from './labels';
 import { createCameraWatch, createPointerQueue, isRestingHover, pointerFrameWork, type QueuedPointer } from './pointer-frame';
 import { canvasPixelRatio, watchPixelRatio } from './pixel-ratio';
-import { applyLights, fogRange, lightingLook, QUALITY_PROFILES, setShadowMapSize, skyTexture } from './lighting';
+import { applyLights, fogRange, lightingLook, QUALITY_PROFILES, setShadowMapMode, setShadowMapSize, skyTexture } from './lighting';
 import { createInstanceBatcher } from './instancing';
 import { advanceCornerMarker, createCornerMarker, createGlowHighlight, refitCornerMarker, selectionColor, showCornerMarker, type CornerMarker } from './selection-marker';
 import { createPickTargetObject, disposePickTargets, highlightPickTarget, pickTargetBoxes, validatePickTarget, type PickTarget, type PickTargetMarker } from './pick-targets';
@@ -347,7 +347,7 @@ export function createSceneRenderer(container: HTMLElement, store: SceneStore, o
     const profile = QUALITY_PROFILES[level]; pixelRatioCap = profile.maxPixelRatio;
     const ratio = Math.min(canvasPixelRatio(window.devicePixelRatio), pixelRatioCap);
     if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio);
-    renderer.shadowMap.type = profile.shadowType; setShadowMapSize(sun, profile.shadowMapSize);
+    setShadowMapMode(renderer, scene, renderer.shadowMap.enabled, profile.shadowType); setShadowMapSize(sun, profile.shadowMapSize);
   }
   const pivot: [number, number, number] = [0, 0, 0];
   // Indoor nodes neither cast nor receive shadows; moving nodes are re-tested every frame against the interior areas.
@@ -450,7 +450,7 @@ export function createSceneRenderer(container: HTMLElement, store: SceneStore, o
     const environment = `${settings.theme}|${settings.lighting}|${settings.sky}|${settings.fog}`;
     if (environment !== appliedEnvironment) { appliedEnvironment = environment; applyEnvironment(settings); }
     if (settings.quality !== appliedQuality) { appliedQuality = settings.quality; applyQuality(settings.quality); }
-    grid.visible = settings.grid; renderer.shadowMap.enabled = settings.shadows;
+    grid.visible = settings.grid; setShadowMapMode(renderer, scene, settings.shadows, renderer.shadowMap.type);
     labelLayer.dataset.motion = settings.motion && !settings.paused ? 'on' : 'off';
     // A refresh stays pending until a node loop completes, so a sync that throws is not forgotten by the next one.
     const presentation = presentationOf(settings), building = loadState.phase === 'building';

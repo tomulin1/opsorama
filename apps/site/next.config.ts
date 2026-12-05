@@ -11,7 +11,7 @@ const nextConfig: NextConfig = {
   // The repository's AGENTS.md is the single source of agent rules; `next dev` must not write its own apps/site/AGENTS.md.
   agentRules: false,
   allowedDevOrigins: ['127.0.0.1'],
-  transpilePackages: ['@opsorama/core', '@opsorama/three', '@opsorama/objects', '@opsorama/react', '@opsorama/vue', '@opsorama/ui'],
+  transpilePackages: ['@opsorama/core', '@opsorama/three', '@opsorama/objects', '@opsorama/react', '@opsorama/vue', '@opsorama/ui', '@opsorama/editor', '@opsorama/scene-builder'],
   distDir: process.env.NODE_ENV === 'development' ? '.next-dev' : '.next',
   ...(staticExport
     ? { output: 'export', images: { unoptimized: true }, trailingSlash: false }

@@ -3,7 +3,7 @@ import Image from 'next/image';
 import { ArrowUpRight, BookOpen } from 'lucide-react';
 import { GithubMark } from './GithubMark';
 import { projectIdentity } from '@/features/brand/project';
-export function SiteHeader({ active = 'examples' }: { active?: 'docs' | 'examples' | null }) {
+export function SiteHeader({ active = 'examples' }: { active?: 'docs' | 'examples' | 'editor' | null }) {
   return <header className="kit-site-header">
     <Link className="kit-site-brand" href="/"><Image src="/brand/opsorama-mark.svg" alt="" width={32} height={32} /><strong>Opsorama</strong><small>3D TOOLKIT</small></Link>
     <nav aria-label="Toolkit navigation">
@@ -11,6 +11,7 @@ export function SiteHeader({ active = 'examples' }: { active?: 'docs' | 'example
       <Link className={active === 'examples' ? 'active' : ''} href="/examples">Examples</Link>
       <Link href="/docs/objects">Objects</Link>
       <Link href="/examples/adapters">React / Vue / JS</Link>
+      <Link className={active === 'editor' ? 'active' : ''} href="/editor">Editor</Link>
     </nav>
     <div className="kit-header-links">
       <span className="kit-preview-version">LOCAL PREVIEW · 0.0.1</span>
