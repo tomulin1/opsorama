@@ -3,7 +3,6 @@
   "version": "0.0.1",
   "description": "Opsorama UI: optional framework-neutral panel contracts and builders, a DOM mount and scoped CSS.",
   "license": "MIT",
-  "private": true,
   "type": "module",
   "sideEffects": [
     "**/*.css"

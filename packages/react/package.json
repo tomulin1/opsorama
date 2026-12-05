@@ -3,7 +3,6 @@
   "version": "0.0.1",
   "description": "Opsorama React adapter: provider, hooks, SceneCanvas and scene components over @opsorama/three.",
   "license": "MIT",
-  "private": true,
   "type": "module",
   "sideEffects": false,
   "exports": {

@@ -3,7 +3,6 @@
   "version": "0.0.1",
   "description": "Opsorama Vue adapter: native components, composables and events over @opsorama/three.",
   "license": "MIT",
-  "private": true,
   "type": "module",
   "sideEffects": false,
   "exports": {
