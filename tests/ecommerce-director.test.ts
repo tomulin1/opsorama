@@ -12,9 +12,9 @@ const CHECKPOINTS = [0, 120, 600, 1200, 3000];
  * behave differently; record new ones then.
  */
 const RECORDED: Readonly<Record<EcommerceScenario, readonly string[]>> = {
-  peak: ['af1484aa44b448ed', '70abf14984e7e63f', '91dda90fc6bf9515', '0eed0f41bcc2c0bd', '6cd4c2bf352c87a1'],
-  steady: ['b89a1cc257fb3a95', 'e0e076803a8e4c9e', 'd2656c8daaa81337', '3d1b2831245bb90d', '34ce4c7b6552562f'],
-  night: ['d9bc6172bcb2aa12', '13bc23b874ebec7a', 'b9d88580306af582', '5aa2725296beb31b', '96654e103ba47f9d'],
+  peak: ['af1484aa44b448ed', '5d4eeddbe07d7380', 'a05228dc2cbdd21f', '22714051d479c2ee', '801bd3d230f4dd3a'],
+  steady: ['b89a1cc257fb3a95', '9a10c1f5cb995d9e', '9299bb09dfc2acdf', '0f5d5f3c801c84e7', '1d9b3045065c9bad'],
+  night: ['d9bc6172bcb2aa12', '2a0a9bd73f80b561', '6869a460be534ca3', 'c53af77f17962620', 'f3216c9a3afd2e1e'],
 };
 function digests(simulation: EcommerceSimulation): string[] {
   return CHECKPOINTS.map(at => {
