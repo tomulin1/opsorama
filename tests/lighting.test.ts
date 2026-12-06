@@ -59,8 +59,8 @@ describe('lighting, sky, fog and quality settings', () => {
 
   it('lower pixel ratio and shadow maps with quality, and reallocate a changed shadow map', () => {
     expect(QUALITY_PROFILES).toEqual({
-      high: { maxPixelRatio: 2, shadowMapSize: 2048, shadowType: THREE.PCFSoftShadowMap },
-      balanced: { maxPixelRatio: 1.5, shadowMapSize: 1024, shadowType: THREE.PCFSoftShadowMap },
+      high: { maxPixelRatio: 2, shadowMapSize: 2048, shadowType: THREE.PCFShadowMap },
+      balanced: { maxPixelRatio: 1.5, shadowMapSize: 1024, shadowType: THREE.PCFShadowMap },
       low: { maxPixelRatio: 1, shadowMapSize: 512, shadowType: THREE.BasicShadowMap },
     });
     const sun = new THREE.DirectionalLight(), dispose = vi.fn();
@@ -70,14 +70,14 @@ describe('lighting, sky, fog and quality settings', () => {
   });
 
   it('recompile materials when the shadow map is switched or changes type, so shadows really turn on and off', () => {
-    const renderer = { shadowMap: { enabled: true, type: THREE.PCFSoftShadowMap, needsUpdate: false } } as unknown as THREE.WebGLRenderer;
+    const renderer = { shadowMap: { enabled: true, type: THREE.PCFShadowMap, needsUpdate: false } } as unknown as THREE.WebGLRenderer;
     const scene = new THREE.Scene(), shared = new THREE.MeshStandardMaterial(), other = new THREE.MeshBasicMaterial();
     scene.add(new THREE.Mesh(new THREE.BoxGeometry(), shared), new THREE.Mesh(new THREE.BoxGeometry(), [shared, other]));
     const versions = () => [shared.version, other.version];
     const before = versions();
-    expect(setShadowMapMode(renderer, scene, true, THREE.PCFSoftShadowMap)).toBe(false);
+    expect(setShadowMapMode(renderer, scene, true, THREE.PCFShadowMap)).toBe(false);
     expect(versions()).toEqual(before);
-    expect(setShadowMapMode(renderer, scene, false, THREE.PCFSoftShadowMap)).toBe(true);
+    expect(setShadowMapMode(renderer, scene, false, THREE.PCFShadowMap)).toBe(true);
     expect(renderer.shadowMap).toMatchObject({ enabled: false, needsUpdate: true });
     expect(versions().every((version, index) => version > before[index])).toBe(true);
     const off = versions();
