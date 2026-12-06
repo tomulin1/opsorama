@@ -102,14 +102,14 @@ export const wadingPoolDescriptor = aquatic({
 });
 
 export const swimmerDescriptor = aquatic({
-  asset: 'swimmer', name: 'Swimmer', purpose: 'A low-poly swimmer at the water line, swimming freestyle or floating face up, for lane occupancy and leisure scenes.',
-  pivot: 'stance', bounds: { min: [-.262, 0, -1.256], max: [.262, .322, .949] },
-  largest: { node: { variant: 'floating' }, bounds: { min: [-.855, .014, -1.249], max: [.855, .277, .702] } },
-  note: 'About 2.2 m from toes to the reaching hand, head toward +z. The pivot is the water-line point under the chest: place it at the pool water height minus about 0.08 m so the body is half submerged.',
+  asset: 'swimmer', name: 'Swimmer', purpose: 'A low-poly swimmer at the water line, built like the catalog people, swimming freestyle or floating face up, for lane occupancy and leisure scenes.',
+  pivot: 'stance', bounds: { min: [-.355, .005, -1.316], max: [.355, .423, .931] },
+  largest: { node: { variant: 'floating' }, bounds: { min: [-.988, -.003, -1.103], max: [.988, .415, .739] } },
+  note: 'The worker figure laid flat, about 2 m from the pointed toes to the reaching hand, head toward +z. The pivot is the point under the chest level with the lowest part of the face (or of the back of the head when floating): place it at the pool water height minus about 0.08 m so the lower body sits in the water of a 0.1 m catalog pool basin without the face crossing its floor.',
   colorRole: 'accent', colorParts: 'the swim cap',
   roles: [
     { role: 'accent', parts: 'Swim cap' },
-    { role: 'skin', parts: 'Head, torso, arms, hands, legs and feet' },
+    { role: 'skin', parts: 'Head, nose, neck, torso, arms, hands, legs and feet' },
     { role: 'structure', parts: 'Swimsuit' },
     { role: 'screen', parts: 'Goggles' },
   ],
