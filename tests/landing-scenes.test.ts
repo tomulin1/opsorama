@@ -1,12 +1,12 @@
 import { existsSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createLandingScene, LANDING_SCENE_IMAGES } from '../apps/site/src/features/landing/scenes';
 import { locationCode } from '../apps/site/src/features/warehouse/model';
 import { DEFAULT_ZOOM as WAREHOUSE_ZOOM } from '../apps/site/src/features/warehouse/scene';
 import { actorActions } from '../apps/site/src/features/cutoff/ring';
 
 describe('home page scenes', () => {
-  it('opens the game with the forklift commanded, and its commands reach the running shift', () => {
+  it('opens the game with the forklift commanded, and its commands reach the running shift', async () => {
     const scene = createLandingScene('cutoff'), commands = scene.commands!;
     expect(commands.initialActor).toBe('forklift');
     expect(scene.store.getSnapshot().selection?.nodeId).toBe('forklift');
@@ -19,6 +19,18 @@ describe('home page scenes', () => {
     ring.find(action => action.id === 'auto')!.onSelect!();
     commands.refresh();
     expect(commands.view().actors.find(actor => actor.id === 'forklift')?.assist).toBe(false);
+    // Show paths draws the moving crew's routes once the feed publishes its nodes again.
+    commands.setPaths(true);
+    let frame: ((value: { delta: number }) => void) | undefined;
+    const stop = scene.run!({ onFrame: listener => { frame = listener as never; return () => {}; } });
+    // The feed publishes at most every 0.1 s of real time; each frame here is half a second of it.
+    let now = 0; const clock = vi.spyOn(performance, 'now').mockImplementation(() => (now += 500));
+    for (let i = 0; i < 40; i++) frame!({ delta: .5 });
+    clock.mockRestore();
+    // The scene source notifies its binding asynchronously.
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(scene.store.getSnapshot().nodes.some(node => node.kind === 'path')).toBe(true);
+    stop();
     expect(scene.metrics?.dark).toBe(true);
     scene.dispose();
   });

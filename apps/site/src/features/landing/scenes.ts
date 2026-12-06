@@ -59,6 +59,8 @@ export interface SceneCommands {
   refresh(): void;
   /** Hides the problem markers while the visitor chooses what to take and where, as the game does. */
   setPicking(picking: boolean): void;
+  /** Draws the crew's paths (`crewPaths`), as the game's Show paths toggle does; off at first. */
+  setPaths(show: boolean): void;
 }
 
 export interface LandingScene {
@@ -150,7 +152,7 @@ const MENU_ACTOR = 'forklift';
 function cutoffScene(): LandingScene {
   const game = createShiftGame({ scenario: 'peak', seed: 1 });
   game.actors().forEach(actor => game.assist(actor.id, true));
-  let quiet = false, quietRevision = 0;
+  let quiet = false, paths = false, quietRevision = 0;
   // The game's selection glow, with the camera kept where it is when one of the crew is commanded.
   const store = createSceneStore({ schemaVersion: 1, nodes: playNodes(game, []) }, { zoom: SHOP_ZOOM, selectionStyle: 'glow', camera: { ...DEFAULT_CAMERA_SETTINGS, frameOnSelect: false }, lighting: lightingAt(game.clock) });
   store.select(MENU_ACTOR, 'api');
@@ -159,7 +161,7 @@ function cutoffScene(): LandingScene {
   const records = liveRecords(view());
   const feed: LoopFeed<View> = {
     get sceneRevision() { return game.sceneRevision + quietRevision * 1e6; }, get recordsRevision() { return game.recordsRevision; },
-    advance: seconds => game.advance(seconds), nodes: () => playNodes(game, [], { commanding: quiet }), snapshot: view,
+    advance: seconds => game.advance(seconds), nodes: () => playNodes(game, [], { commanding: quiet, paths }), snapshot: view,
   };
   // The light follows the shift clock whenever the records change.
   const followLight = () => {
@@ -172,6 +174,7 @@ function cutoffScene(): LandingScene {
     refresh: () => records.source.publish(view()),
     // The feed publishes the nodes without the markers on its next frame.
     setPicking: picking => { if (picking !== quiet) { quiet = picking; quietRevision++; } },
+    setPaths: show => { if (show !== paths) { paths = show; quietRevision++; } },
   };
   return { store, zoom: SHOP_ZOOM, controllers: ecommerceControllers, metrics, commands, run: renderer => { const stopLight = records.subscribe(followLight), stop = feedStore(renderer, store, feed, records.source); return () => { stop(); stopLight(); }; }, dispose: () => { records.dispose(); store.dispose(); game.dispose(); } };
 }

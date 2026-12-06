@@ -1,9 +1,9 @@
 'use client';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { ArrowUpRight, ChevronLeft, ChevronRight, GripHorizontal, Maximize2, Minimize2 } from 'lucide-react';
+import { ArrowUpRight, ChevronLeft, ChevronRight, GripHorizontal, Maximize2, Minimize2, Route } from 'lucide-react';
 import { DashboardProvider, SceneCanvas, useScene, useSceneStore } from '@opsorama/react';
-import type { MetricAction } from '@opsorama/react/ui';
+import { DataPanel, type MetricAction } from '@opsorama/react/ui';
 import type { SceneLoadState, ScenePointerEvent, SceneRenderer } from '@opsorama/three';
 import { catalogAssets } from '@opsorama/objects';
 import { SiteHeader } from '@/components/toolkit/SiteHeader';
@@ -138,8 +138,15 @@ function SceneViewport({ scene, onLoaded, onRenderer, onPointer }: { scene: Land
   useEffect(() => ready ? scene.run?.(ready) : undefined, [scene, ready]);
   return <>
     <div className="hud-scene-surface"><SceneCanvas assets={catalogAssets} className="hud-canvas" controllers={scene.controllers} wheelZoom onReady={onReady} onLoad={onLoad} onPointer={onPointer} /></div>
-    <div className="hud-viewport-controls landing-controls"><HudZoom rendererRef={renderer} defaultZoom={scene.zoom} /></div>
+    <div className="hud-viewport-controls landing-controls">{scene.commands && <PathsToggle commands={scene.commands} />}<HudZoom rendererRef={renderer} defaultZoom={scene.zoom} /></div>
   </>;
+}
+
+/** The game's Show paths toggle beside the zoom controls: while it is on, the way each of the crew is going is drawn on the floor. */
+function PathsToggle({ commands }: { commands: SceneCommands }) {
+  const [show, setShow] = useState(false);
+  const toggle = () => { commands.setPaths(!show); setShow(!show); };
+  return <DataPanel className="landing-paths" label="Game display" density="compact"><div className="hud-toolbar-group"><button type="button" aria-pressed={show} onClick={toggle}><Route size={15} />Show paths</button></div></DataPanel>;
 }
 
 /** The coding agent's log over the scene it builds: the prompt, its commands and each node it adds. */

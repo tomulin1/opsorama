@@ -64,6 +64,9 @@
 .landing-command-message[data-tone="success"] { color: #17573c; background: #e9f6f1; }
 .landing-command-message[data-tone="critical"] { color: #9b1c31; background: #fdecef; }
 .landing-controls { flex-direction: row; justify-content: flex-end; align-items: center; left: auto; }
+/* The game's Show paths toggle, a one-button toolbar beside the zoom controls. */
+.landing-paths { pointer-events: auto; }
+.landing-paths .dp-body { display: flex; }
 .landing-sections { width: 100%; padding-top: 10px; padding-bottom: 10px; }
 .landing-sections footer { align-items: center; padding-top: 0; }
 @media (max-width: 760px) {
