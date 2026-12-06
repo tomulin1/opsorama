@@ -46,12 +46,12 @@ const surfaceLabelOption = (what: string): OptionDescriptor => ({ field: 'option
 
 export const carDescriptor = parking({
   asset: 'car', name: 'Car', category: 'Vehicles', purpose: 'A passenger car, hatchback, sedan or SUV, for car parks, streets, drop-off lanes and charging bays. Who owns it, its registration and its booking stay host data.',
-  bounds: { min: [-1.04, 0, -2.09], max: [1.04, 1.48, 2.09] },
-  largest: { node: { variant: 'sedan' }, bounds: { min: [-1.06, 0, -2.39], max: [1.06, 1.45, 2.39] } },
+  bounds: { min: [-1, 0, -2.09], max: [1, 1.48, 2.09] },
+  largest: { node: { variant: 'sedan' }, bounds: { min: [-1.02, 0, -2.39], max: [1.02, 1.45, 2.39] } },
   note: 'Faces +z. Hatchback 4.1 × 1.78 × 1.48 m, sedan 4.7 × 1.82 × 1.45 m, SUV 4.6 × 1.9 × 1.72 m (bounds include the mirrors). Each fits a 2.5 × 5 m parking bay; attach it to a parking-bay vehicle anchor to park it nose in. The driver anchor is on the left (+x) side.',
   colorRole: 'accent', colorParts: 'the paint',
   roles: [
-    { role: 'accent', parts: 'Body, roof, pillars and mirrors (the paint)' },
+    { role: 'accent', parts: 'Body, roof and mirrors (the paint)' },
     { role: 'glass', parts: 'Windows' },
     { role: 'trim', parts: 'Bumpers, grille and door handles' },
     { role: 'text', parts: 'Number plates' },
@@ -160,6 +160,35 @@ export const payStationDescriptor = parking({
   limits: ['No payment, ticket or tariff logic.'],
 });
 
+export const rapidChargerDescriptor = parking({
+  asset: 'rapid-charger', name: 'Rapid charger', purpose: 'A DC rapid charger column with a large screen, two holstered connectors and light strips for the charging state, for EV hubs, car parks and fleet depots.',
+  bounds: { min: [-.44, 0, -.33], max: [.44, 2.1, .33] },
+  note: 'A rounded 0.72 × 0.5 m column on a 0.88 × 0.66 m plinth, 2.1 m tall, facing +z; connectors hang on both sides (0.88 m across). The screen is centred at 1.42 m. The bay anchor marks the centre of a 5 m bay in front.',
+  colorRole: 'accent', colorParts: 'the crown',
+  roles: [
+    { role: 'accent', parts: 'Crown' },
+    { role: 'surface', parts: 'Column' },
+    { role: 'structure', parts: 'Plinth and holsters' },
+    { role: 'trim', parts: 'Vent' },
+    { role: 'screen', parts: 'Screen, connectors and cables' },
+    { role: 'text', parts: 'Lightning mark and placeholder screen rows' },
+    ...stateRoles(['normal', 'busy', 'warning', 'critical', 'inactive'], 'Front light strips'),
+  ],
+  options: [surfaceLabelOption('the screen, such as host-supplied power, price or a message; it replaces the placeholder rows'), stateOption],
+  states: lampStates(['normal', 'busy', 'warning', 'critical', 'inactive'], 'Only the two front light strips: normal green (available), busy blue (charging), warning amber (for example a finished car still plugged in), critical red (fault), inactive unlit (off or held for a booking).', 'Name the session or fault in the node label or the host HTML list.'),
+  staticPose: 'Always static; the cables do not move.',
+  anchors: [
+    { name: 'plug', purpose: 'Connector on the +x side, where a cable meets a car charge port.' },
+    { name: 'screen', purpose: 'Centre of the screen.' },
+    { name: 'bay', purpose: 'Ground point at the centre of a 5 m bay in front of the charger.' },
+    { name: 'top', purpose: 'Top of the crown, for a label.' },
+  ],
+  hit: 'Every visible mesh of the charger.',
+  relationships: 'Stand it at the head of a parking-bay (variant ev); the host owns charging sessions, power, pricing and faults.',
+  textures: 'Screen artwork only, owned by the instance.',
+  limits: ['No charging, power or payment logic; the cables are decorative and never reach a car.'],
+});
+
 export const parkingSignDescriptor = parking({
   asset: 'parking-sign', name: 'Parking guidance sign', purpose: 'A two-post guidance sign with a P field and an LED display for free spaces per zone or level.',
   bounds: { min: [-1.25, 0, -.18], max: [1.25, 3.2, .18] },
@@ -209,5 +238,5 @@ export const carportDescriptor = parking({
 });
 
 export const parkingDescriptors: Readonly<Record<string, ObjectDescriptor>> = Object.freeze(Object.fromEntries([
-  carDescriptor, parkingBayDescriptor, bayLockDescriptor, payStationDescriptor, parkingSignDescriptor, carportDescriptor,
+  carDescriptor, parkingBayDescriptor, bayLockDescriptor, payStationDescriptor, rapidChargerDescriptor, parkingSignDescriptor, carportDescriptor,
 ].map(descriptor => [descriptor.asset, descriptor])));

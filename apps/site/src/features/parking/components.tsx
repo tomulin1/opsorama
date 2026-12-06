@@ -64,7 +64,7 @@ export function ReservationList({ snapshot, selectedBay, onSelect }: { snapshot:
   return <nav className="pk-list" aria-label="Bookings today">{list.map(reservation => {
     const attention = reservation.status === 'late' || reservation.status === 'no-show' || snapshot.bays.some(bay => bay.id === reservation.bayId && bay.alert);
     return <button key={reservation.id} type="button" data-alert={attention || undefined} aria-pressed={selectedBay === reservation.bayId} aria-label={`Inspect booking ${reservation.id} for bay ${reservation.bayId}: ${RESERVATION_STATUS[reservation.status].label}`} onClick={() => onSelect(reservation.bayId)}>
-      <HudObjectLabel model={reservation.bayId.startsWith('D') ? 'ev-charger' : 'bay-lock'}><strong>{reservation.bayId} · {reservation.from}–{reservation.until}</strong><small>{reservation.holder} · {reservation.plate}</small></HudObjectLabel>
+      <HudObjectLabel model={reservation.bayId.startsWith('D') ? 'ev-charger' : reservation.bayId.startsWith('E') ? 'rapid-charger' : 'bay-lock'}><strong>{reservation.bayId} · {reservation.from}–{reservation.until}</strong><small>{reservation.holder} · {reservation.plate}</small></HudObjectLabel>
       <ReservationBadge status={reservation.status} />
     </button>;
   })}</nav>;
@@ -73,7 +73,7 @@ export function ReservationList({ snapshot, selectedBay, onSelect }: { snapshot:
 interface Issue { id: string; title: string; detail: string; tone: 'warning' | 'critical'; model: HudThumbnailModel; select: string; }
 export function parkingIssues(snapshot: ParkingSnapshot): Issue[] {
   const issues: Issue[] = [];
-  for (const bay of snapshot.bays) { const issue = bayIssue(snapshot, bay); if (issue) issues.push({ id: `bay-${bay.id}`, title: `Bay ${bay.id}`, detail: issue, tone: bay.alert ? 'critical' : 'warning', model: bay.kind === 'ev' ? 'ev-charger' : 'car', select: `bay:${bay.id}` }); }
+  for (const bay of snapshot.bays) { const issue = bayIssue(snapshot, bay); if (issue) issues.push({ id: `bay-${bay.id}`, title: `Bay ${bay.id}`, detail: issue, tone: bay.alert ? 'critical' : 'warning', model: bay.zone === 'E' ? 'rapid-charger' : bay.kind === 'ev' ? 'ev-charger' : 'car', select: `bay:${bay.id}` }); }
   for (const reservation of snapshot.reservations.filter(item => item.status === 'late')) issues.push({ id: reservation.id, title: `Booking ${reservation.id} late`, detail: `${reservation.holder} was due at ${reservation.from}; bay ${reservation.bayId} is held. ${reservation.note ?? ''}`.trim(), tone: 'warning', model: 'bay-lock', select: `bay:${reservation.bayId}` });
   for (const station of snapshot.payStations.filter(item => item.status !== 'in-service')) issues.push({ id: station.id, title: station.label, detail: station.note, tone: station.status === 'out-of-order' ? 'critical' : 'warning', model: 'pay-station', select: `pay:${station.id}` });
   return issues.sort((a, b) => (a.tone === b.tone ? 0 : a.tone === 'critical' ? -1 : 1));
@@ -94,7 +94,7 @@ export function BayInspector({ snapshot, bay }: { snapshot: ParkingSnapshot; bay
   const occupant = bay.occupant, bookings = reservationFor(snapshot, bay.id), active = activeReservation(snapshot, bay.id), issue = bayIssue(snapshot, bay);
   return <aside className="pk-inspector" aria-label="Bay inspector"><div className="pk-eyebrow">ZONE {bay.zone} · {ZONES[bay.zone].label.toUpperCase()} / {KIND[bay.kind].toUpperCase()}</div><h2><CircleParking size={20} aria-hidden="true" /> Bay {bay.id}</h2><BayStatusBadge snapshot={snapshot} bay={bay} />
     <dl><dt>Vehicle</dt><dd>{occupant?.plate ?? '—'}</dd><dt>Parked since</dt><dd>{occupant?.since ?? '—'}</dd><dt>Entitlement</dt><dd>{occupant ? ENTITLEMENT[occupant.entitlement] : '—'}</dd><dt>Paid until</dt><dd>{occupant?.paidUntil ?? (occupant ? 'Not needed' : '—')}</dd>
-      {bay.kind === 'ev' && <><dt>Charging</dt><dd>{occupant ? occupant.charging ? 'Charging' : 'Finished' : 'Charger free'}</dd></>}
+      {bay.kind === 'ev' && <><dt>Charger</dt><dd>{bay.zone === 'E' ? 'DC rapid, 150 kW' : 'AC, 22 kW'}</dd><dt>Charging</dt><dd>{occupant ? occupant.charging ? 'Charging' : 'Finished' : 'Charger free'}</dd></>}
       {bay.kind === 'reserved' && <><dt>Bay lock</dt><dd>{bayStatus(snapshot, bay) === 'held' ? <><Lock size={12} aria-hidden="true" /> Raised</> : <><LockOpen size={12} aria-hidden="true" /> Lowered</>}</dd></>}</dl>
     {issue && <p className="pk-alert" role="alert">{issue}</p>}{bay.closed && <p>{bay.closed}</p>}
     {bookings.length > 0 && <><h3>Bookings today</h3>{bookings.map(reservation => <Booking key={reservation.id} reservation={reservation} />)}</>}
@@ -129,6 +129,7 @@ export const PARKING_CATALOG = [
   ['parking-sign', 'Parking guidance sign', 'Free spaces per zone on an LED display.'],
   ['carport', 'Solar carport', 'PV canopy over four bays.'],
   ['ev-charger', 'EV charger', 'Charging state on a status strip.'],
+  ['rapid-charger', 'Rapid charger', 'DC charging state on light strips and a screen message.'],
   ['gate', 'Gate / barrier', 'Entry and exit barriers.'],
 ] as const;
 /** Links to the shared catalog pages of every model in the scene. */

@@ -1,6 +1,6 @@
 # @opsorama/objects
 
-The Opsorama object catalog: 167 procedural Three.js models (no downloaded meshes or textures) with typed options, semantic palette roles, static poses, anchors and serializable descriptors. Models are grouped into 22 kits that mirror the object browser categories, so a scene bundles only what it uses.
+The Opsorama object catalog: 168 procedural Three.js models (no downloaded meshes or textures) with typed options, semantic palette roles, static poses, anchors and serializable descriptors. Models are grouped into 22 kits that mirror the object browser categories, so a scene bundles only what it uses.
 
 ## Install
 
@@ -23,7 +23,7 @@ export const assets = createAssetRegistry(workItemsKit, furnitureKit);
 | `@opsorama/objects/work-items` | `workItemsKit` | parcel, pallet, tote, bag, shopping cart |
 | `@opsorama/objects/furniture` | `furnitureKit` | shelf, parcel locker, station, pallet rack |
 | `@opsorama/objects/vehicles` | `vehiclesKit` | truck, van, car, forklift, mobile robot, tractor |
-| `@opsorama/objects/parking` | `parkingKit` | parking bay, bay lock, pay station, guidance sign, solar carport |
+| `@opsorama/objects/parking` | `parkingKit` | parking bay, bay lock, pay station, DC rapid charger, guidance sign, solar carport |
 | `@opsorama/objects/datacenter` | `datacenterKit` | rack server, network switch, cooling unit, UPS |
 | `@opsorama/objects/people` | `peopleKit` | worker, office worker, chef, nurse, visitor |
 

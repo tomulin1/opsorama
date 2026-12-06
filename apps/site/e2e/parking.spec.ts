@@ -1,6 +1,6 @@
 import { ciScaled, expect, test, type Page } from './fixtures';
 
-const NEW_OBJECTS = ['car', 'parking-bay', 'bay-lock', 'pay-station', 'parking-sign', 'carport'];
+const NEW_OBJECTS = ['car', 'parking-bay', 'bay-lock', 'pay-station', 'rapid-charger', 'parking-sign', 'carport'];
 const PARKING_KIT = NEW_OBJECTS.filter(slug => slug !== 'car');
 
 test('parking models have live previews, contracts and usage snippets', async ({ page }) => {
@@ -58,6 +58,10 @@ test('car park fills the viewport with a floating HUD and inspects bays, booking
   await toolbar.getByRole('button', { name: 'Bookings', exact: true }).click();
   await page.getByRole('button', { name: /^Inspect booking R-2103 for bay B03:/ }).click();
   await expect(page.getByRole('complementary', { name: 'Bay inspector' })).toContainText('Raised');
+  // The rapid-charging zone (the zone panel is still open): a finished car still blocks a 150 kW charger.
+  await page.getByRole('button', { name: /^Inspect bay E03:/ }).click();
+  await expect(page.getByRole('complementary', { name: 'Bay inspector' })).toContainText('DC rapid, 150 kW');
+  await expect(page.getByRole('complementary', { name: 'Bay inspector' })).toContainText('Finished');
   await toolbar.getByRole('button', { name: 'Attention', exact: true }).click();
   await page.getByRole('button', { name: 'Inspect East pay station', exact: true }).click();
   await expect(page.getByRole('complementary', { name: 'Pay station inspector' })).toContainText('Receipt paper low');

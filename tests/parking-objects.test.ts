@@ -14,11 +14,11 @@ const worldAnchor = (object: THREE.Object3D, name: string) => { object.updateMat
 const forward = (object: THREE.Object3D) => new THREE.Vector3(0, 0, 1).applyQuaternion(object.getWorldQuaternion(new THREE.Quaternion()));
 
 const VARIANTS: Readonly<Record<string, readonly (string | undefined)[]>> = {
-  car: ['hatchback', 'sedan', 'suv'], 'parking-bay': ['standard', 'accessible', 'ev', 'reserved'], 'bay-lock': ['raised', 'lowered'], 'pay-station': [undefined], 'parking-sign': [undefined], carport: [undefined],
+  car: ['hatchback', 'sedan', 'suv'], 'parking-bay': ['standard', 'accessible', 'ev', 'reserved'], 'bay-lock': ['raised', 'lowered'], 'pay-station': [undefined], 'rapid-charger': [undefined], 'parking-sign': [undefined], carport: [undefined],
 };
 /** Parts that `color` changes; every other part keeps its palette role or a fixed natural tone. */
 const COLOR_PARTS: Readonly<Record<string, readonly string[]>> = {
-  car: ['car-body', 'car-roof', 'car-pillar', 'car-mirror'], 'parking-bay': ['bay-symbol', 'bay-wheel-stop-band'], 'bay-lock': ['lock-arm'], 'pay-station': ['pay-header'], 'parking-sign': ['parking-sign-field'], carport: ['carport-module'],
+  car: ['car-body', 'car-roof', 'car-mirror'], 'parking-bay': ['bay-symbol', 'bay-wheel-stop-band'], 'bay-lock': ['lock-arm'], 'pay-station': ['pay-header'], 'rapid-charger': ['rapid-crown'], 'parking-sign': ['parking-sign-field'], carport: ['carport-module'],
 };
 
 describe('parking objects', () => {
@@ -89,6 +89,10 @@ describe('parking objects', () => {
     disposeObject(normal);
     const station = build('pay-station', { state: 'busy' }, { theme: 'light', palette });
     expect(hex(named(station, 'pay-status')[0])).toBe('00aa01'); disposeObject(station);
+    for (const [state, tone] of Object.entries(palette)) {
+      const charger = build('rapid-charger', { state: state as never }, { theme: 'light', palette }), strips = named(charger, 'rapid-status');
+      expect(strips.map(hex), state).toEqual([tone.slice(1), tone.slice(1)]); disposeObject(charger);
+    }
   });
 
   it('parks a car nose in at the bay and carport anchors, with the lock in the bay mouth', () => {
@@ -111,7 +115,7 @@ describe('parking objects', () => {
   });
 
   it('places label surfaces on their faces and hides the placeholders', () => {
-    for (const [asset, face] of [['pay-station', 'pay-screen'], ['parking-sign', 'parking-sign-display']] as const) {
+    for (const [asset, face] of [['pay-station', 'pay-screen'], ['rapid-charger', 'rapid-screen'], ['parking-sign', 'parking-sign-display']] as const) {
       const model = build(asset), box = new THREE.Box3().setFromObject(named(model, face)[0]), surface = assetLabelSurfaces[asset], center = new THREE.Vector3(...surface.position);
       expect(center.y, asset).toBeGreaterThan(box.min.y); expect(center.y).toBeLessThan(box.max.y); expect(center.z, asset).toBeGreaterThanOrEqual(box.max.z - .001);
       expect(surface.size[0]).toBeLessThanOrEqual(box.max.x - box.min.x + .001); disposeObject(model);

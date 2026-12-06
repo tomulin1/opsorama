@@ -82,10 +82,12 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
  * On December 6, 2026 the car (vehicles kit) and the parking kit (parking bay, bay lock, pay station, parking sign and
  * carport, with their descriptors and label surfaces) grew the catalog from 385.4 to 398.8 (gzip 137.0), the vehicles kit
  * from 189.8 to 194.6 and work items with furniture, which carry every label surface, to 192.5, so the catalog budget was
- * raised from 387 to 400 and the kit budget from 191 to 196, about 1.5 above the new measurements.
+ * raised from 387 to 400 and the kit budget from 191 to 196, about 1.5 above the new measurements. Later that day the
+ * rounded car body and the rapid charger grew the catalog to 400.8 (gzip 137.7) and the vehicles kit to 195.2, so the
+ * catalog budget was raised from 400 to 402.
  * Raise a budget only with a note that explains the growth.
  */
-const BUDGETS_KIB = { engine: 123, catalog: 400, kit: 196, handling: 30, data: 9.5, dataAll: 20.5 };
+const BUDGETS_KIB = { engine: 123, catalog: 402, kit: 196, handling: 30, data: 9.5, dataAll: 20.5 };
 const camel = name => name.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase()) + 'Kit';
 // Kits are the subpaths whose source is in src/kits/; the root and other entries such as ./handling are not kits.
 const kits = Object.entries(JSON.parse(fs.readFileSync(path.join(root, 'packages/objects/package.json'), 'utf8')).exports).filter(([, source]) => source.startsWith('./src/kits/')).map(([key]) => key.slice(2));

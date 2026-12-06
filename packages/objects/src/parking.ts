@@ -55,43 +55,61 @@ function glyphBolt(size: number): THREE.BufferGeometry[] {
 
 /** Car geometry per variant in metres: length, width, roof height, belt line, wheel radius, axle positions along z and the glass outline. */
 export const CAR = Object.freeze({
-  hatchback: Object.freeze({ length: 4.1, width: 1.78, height: 1.48, belt: .92, sill: .3, wheel: .31, front: 1.3, rear: -1.25, windshield: 1.05, roofFront: .25, roofRear: -1.62, glassRear: -1.96 }),
-  sedan: Object.freeze({ length: 4.7, width: 1.82, height: 1.45, belt: .9, sill: .3, wheel: .32, front: 1.45, rear: -1.4, windshield: 1.2, roofFront: .35, roofRear: -.95, glassRear: -1.62 }),
-  suv: Object.freeze({ length: 4.6, width: 1.9, height: 1.72, belt: 1.05, sill: .4, wheel: .37, front: 1.42, rear: -1.38, windshield: 1.25, roofFront: .45, roofRear: -1.95, glassRear: -2.18 }),
+  hatchback: Object.freeze({ length: 4.1, width: 1.78, height: 1.48, belt: .9, sill: .3, wheel: .33, front: 1.32, rear: -1.28, windshield: 1.2, roofFront: .2, roofRear: -1.3, glassRear: -1.92 }),
+  sedan: Object.freeze({ length: 4.7, width: 1.82, height: 1.45, belt: .88, sill: .3, wheel: .34, front: 1.5, rear: -1.45, windshield: 1.4, roofFront: .2, roofRear: -.85, glassRear: -1.85 }),
+  suv: Object.freeze({ length: 4.6, width: 1.9, height: 1.72, belt: 1.02, sill: .4, wheel: .38, front: 1.45, rear: -1.4, windshield: 1.4, roofFront: .3, roofRear: -1.6, glassRear: -2.12 }),
 });
 const CAR_TONES = { accent: '#5b7fb8', glass: '#22344d', trim: '#2f3a46', text: '#f7f9fb', screen: '#1f2a38' } as const;
+/** Closed outline through `points` (z, y) with each corner rounded by up to `radii[i]` metres (a number rounds every corner). */
+function roundedShape(points: readonly (readonly [number, number])[], radii: number | readonly number[]): THREE.Shape {
+  const shape = new THREE.Shape(), n = points.length, at = (i: number) => new THREE.Vector2(...points[(i + n) % n]);
+  for (let i = 0; i < n; i++) {
+    const corner = at(i), before = at(i - 1).sub(corner), after = at(i + 1).sub(corner);
+    const r = Math.min(typeof radii === 'number' ? radii : radii[i], before.length() / 2, after.length() / 2);
+    const enter = corner.clone().add(before.normalize().multiplyScalar(r)), leave = corner.clone().add(after.normalize().multiplyScalar(r));
+    if (i === 0) shape.moveTo(enter.x, enter.y); else shape.lineTo(enter.x, enter.y);
+    shape.quadraticCurveTo(corner.x, corner.y, leave.x, leave.y);
+  }
+  shape.closePath();
+  return shape;
+}
+/** The rounded outline extruded across the car (x), centred on x = 0; the bevel rounds the edges by `round` metres, so the part is `width` wide. */
+function carSection(points: readonly (readonly [number, number])[], radii: number | readonly number[], width: number, round: number): THREE.BufferGeometry {
+  const geometry = new THREE.ExtrudeGeometry(roundedShape(points, radii), { depth: width - 2 * round, curveSegments: 6, bevelEnabled: true, bevelSize: round * .7, bevelThickness: round, bevelSegments: 4 });
+  return geometry.rotateY(-Math.PI / 2).translate(width / 2 - round, 0, 0);
+}
 /**
- * Passenger car facing +z with steered front wheels: a hatchback, a sedan with a trunk or a taller SUV. The lower body
- * is the side profile extruded across the width with a glass cabin and a body-colored roof on top; bumpers, mirrors,
- * lights and front and rear number plates complete it. Color changes the paint. The rear plate is a surface-label
- * area for a host-supplied registration. Front wheels steer along driven curves (host-driven movement); the tires do not roll.
+ * Passenger car facing +z with steered front wheels: a hatchback, a sedan with a short trunk or a taller SUV, in a
+ * current rounded style. The lower body is a rounded side profile with soft edges, the glass cabin narrows toward
+ * a rounded body-colored roof, and full-width light bars, flush handles, mirrors, bumpers and front and rear number
+ * plates complete it. Color changes the paint. The rear plate is a surface-label area for a host-supplied
+ * registration. Front wheels steer along driven curves (host-driven movement); the tires do not roll.
  */
 export function createCar(node: AssetNode, context?: MaterialContext): THREE.Object3D {
   const variant = variantOf(node, ['hatchback', 'sedan', 'suv'] as const, 'car'), p = objectPalette(node, context, 'accent', CAR_TONES), c = CAR[variant];
   const car = new THREE.Group(); car.name = `car-${variant}`;
-  const L = c.length / 2, W = c.width, H = c.height, belt = c.belt;
-  // Side profile: bumper to bumper at the sill, hood rising to the windshield base, a deck or hatch at the rear.
-  const profile: [number, number][] = [[-L, c.sill], [L, c.sill], [L, c.sill + .32], [L - .12, belt - .14], [c.windshield + .1, belt], [c.glassRear, belt + .01], [-L + .06, belt - .02], [-L, belt - .16]];
-  const body = new THREE.ExtrudeGeometry(new THREE.Shape(profile.map(([z, y]) => new THREE.Vector2(z, y))), { depth: W - .04, bevelEnabled: true, bevelSize: .02, bevelThickness: .02, bevelSegments: 2 });
-  body.rotateY(-Math.PI / 2).translate((W - .04) / 2, 0, 0);
-  part(car, body, p.accent, 'car-body', { roughness: .35, metalness: .25 });
-  const cabin = new THREE.ExtrudeGeometry(new THREE.Shape([[c.windshield, belt], [c.roofFront, H - .04], [c.roofRear, H - .04], [c.glassRear, belt]].map(([z, y]) => new THREE.Vector2(z, y))), { depth: W - .2, bevelEnabled: false });
-  cabin.rotateY(-Math.PI / 2).translate((W - .2) / 2, 0, 0);
-  part(car, cabin, p.glass, 'car-glass', { roughness: .15, metalness: .2 });
-  block(car, [W - .16, .05, c.roofFront - c.roofRear + .06], [0, H - .025, (c.roofFront + c.roofRear) / 2], p.accent, 'car-roof', { bevel: .02, roughness: .35, metalness: .25 });
-  // B-pillars split the side windows; a rear spoiler sits on the hatchback and SUV.
+  const L = c.length / 2, W = c.width, H = c.height, belt = c.belt, edge = .1, inset = edge * .7;
+  const paint = { roughness: .28, metalness: .3 } as const;
+  // Side profile (z, y), inset by the bevel: a rounded nose, a hood sloping into the windshield and a rounded tail.
+  const lower = c.sill + inset, top = belt - inset, nose = L - inset, tail = -L + inset;
+  const profile: [number, number][] = [[tail, lower], [nose, lower], [nose, lower + .26], [L - .5, top - .1], [c.windshield + .05, top], [c.glassRear, top + .02], [tail + .04, top - .04], [tail, top - .32]];
+  part(car, carSection(profile, [.12, .12, .25, .45, .5, .3, .2, .2], W, edge), p.accent, 'car-body', paint);
+  // A raked glass cabin narrows (tumblehome) and rounds into a thin body-colored roof; the dark glass hides the pillars.
+  const glassTop = H - .1;
+  part(car, carSection([[c.windshield, belt - .04], [c.roofFront, glassTop], [c.roofRear, glassTop], [c.glassRear, belt - .04]], [.05, .5, .45, .05], W - .24, .05), p.glass, 'car-glass', { roughness: .1, metalness: .35 });
+  const roofEdge = .03, roofTop = H - roofEdge * .7;
+  part(car, carSection([[c.roofFront - .16, H - .09], [c.roofFront - .3, roofTop], [c.roofRear + .28, roofTop], [c.roofRear + .12, H - .09]], [.02, .12, .12, .02], W - .4, roofEdge), p.accent, 'car-roof', paint);
   const pillarZ = (c.roofFront + c.roofRear) / 2 + .1;
-  block(car, [W - .18, H - belt - .05, .1], [0, (H + belt) / 2 - .02, pillarZ], p.accent, 'car-pillar', { roughness: .35, metalness: .25 });
-  for (const z of [L - .02, -L + .02]) block(car, [W + .02, .2, .12], [0, c.sill + .08, z], p.trim, 'car-bumper', { bevel: .04 });
-  block(car, [W - .5, .16, .03], [0, c.sill + .28, L + .005], p.trim, 'car-grille', { bevel: .01 });
+  for (const z of [L - .02, -L + .02]) block(car, [W - .04, .18, .12], [0, c.sill + .07, z], p.trim, 'car-bumper', { bevel: .06 });
+  block(car, [W - .7, .07, .03], [0, c.sill + .16, L + .02], p.screen, 'car-grille', { bevel: .015 });
+  // Full-width light bars front and rear.
+  block(car, [W - .34, .045, .03], [0, c.sill + .36, L - .02], HEADLIGHT, 'car-headlight', { emissive: HEADLIGHT, roughness: .3, bevel: .015 });
+  block(car, [W - .3, .06, .03], [0, belt - .18, -L + .015], TAIL_LIGHT, 'car-tail-light', { emissive: TAIL_LIGHT, roughness: .3, bevel: .015 });
   for (const side of [-1, 1]) {
-    block(car, [.36, .1, .04], [side * (W / 2 - .28), c.sill + .42, L - .1], HEADLIGHT, 'car-headlight', { emissive: HEADLIGHT, roughness: .3 });
-    block(car, [.34, .1, .04], [side * (W / 2 - .26), belt - .2, -L + .04], TAIL_LIGHT, 'car-tail-light', { emissive: TAIL_LIGHT, roughness: .3 });
-    block(car, [.18, .1, .06], [side * (W / 2 + .06), belt + .1, c.windshield - .15], p.accent, 'car-mirror', { bevel: .02 });
-    block(car, [.02, .025, .16], [side * (W / 2 + .005), belt - .12, pillarZ + .45], p.trim, 'car-handle');
-    block(car, [.02, .025, .16], [side * (W / 2 + .005), belt - .12, pillarZ - .55], p.trim, 'car-handle');
+    block(car, [.16, .09, .07], [side * (W / 2 + .03), belt + .08, c.windshield - .18], p.accent, 'car-mirror', { bevel: .035, ...paint });
+    for (const dz of [.45, -.55]) block(car, [.015, .02, .18], [side * (W / 2 - .003), belt - .1, pillarZ + dz], p.trim, 'car-handle', { bevel: .008 });
     for (const z of [c.front, c.rear]) {
-      const well = part(car, new THREE.CylinderGeometry(c.wheel + .06, c.wheel + .06, .02, 18, 1, false, 0, Math.PI), p.screen, 'car-wheel-well'); well.rotation.z = Math.PI / 2; well.position.set(side * (W / 2 - .005), c.wheel, z);
+      const well = part(car, new THREE.CylinderGeometry(c.wheel + .07, c.wheel + .07, .02, 24, 1, false, 0, Math.PI), p.screen, 'car-wheel-well'); well.rotation.z = Math.PI / 2; well.position.set(side * (W / 2 - .005), c.wheel, z);
     }
   }
   const steered = [-1, 1].map(side => steeredWheel(car, [side * (W / 2 - .17), c.wheel, c.front], c.wheel, .22, 'car-steering-pivot'));
@@ -187,6 +205,39 @@ export function createPayStation(node: AssetNode, context?: MaterialContext): TH
   block(kiosk, [.34, .03, .012], [0, 1.47, Dp / 2 + .006], tone, 'pay-status', state === 'inactive' ? { roughness: .6 } : { emissive: tone, roughness: .35 });
   anchor(kiosk, 'customer', [0, 0, .8]); anchor(kiosk, 'screen', [...screen]); anchor(kiosk, 'top', [0, Hp, 0]);
   return kiosk;
+}
+
+/** DC rapid charger geometry in metres: column footprint and height, the screen centre on the front face and the bay anchor distance. */
+export const RAPID_CHARGER = Object.freeze({ width: .72, depth: .5, height: 2.1, screen: [0, 1.42, .256] as const, bay: 2.9 });
+const RAPID_TONES = { surface: '#f1f4f7', accent: '#16a37f', structure: '#3a4656', trim: '#c3cedc', screen: '#0f1d2c', text: '#ffffff' } as const;
+/**
+ * DC rapid charger facing +z: a tall rounded column with a colored crown and lightning mark, a large screen, two
+ * holstered connectors on thick cables, one on each side, and light strips on both front edges that glow in the host
+ * state (normal green available, busy blue charging, warning amber such as a finished car still plugged in,
+ * critical red fault, inactive unlit off or reserved). The screen is a surface-label area for a host-supplied power,
+ * price or message. Static. Color changes the crown.
+ */
+export function createRapidCharger(node: AssetNode, context?: MaterialContext): THREE.Object3D {
+  const p = objectPalette(node, context, 'accent', RAPID_TONES), { width: Wc, depth: Dc, height: Hc, screen, bay } = RAPID_CHARGER;
+  const charger = new THREE.Group(); charger.name = 'rapid-charger';
+  block(charger, [Wc + .16, .1, Dc + .16], [0, .05, 0], p.structure, 'rapid-plinth', { bevel: .03 });
+  block(charger, [Wc, Hc - .4, Dc], [0, .1 + (Hc - .4) / 2, 0], p.surface, 'rapid-body', { bevel: .12, roughness: .4 });
+  block(charger, [Wc + .02, .32, Dc + .02], [0, Hc - .16, 0], p.accent, 'rapid-crown', { bevel: .12, roughness: .4 });
+  merged(charger, glyphBolt(.2).map(geometry => geometry.translate(0, Hc - .16, Dc / 2 + .012)), p.text, 'rapid-mark');
+  block(charger, [.48, .56, .012], [screen[0], screen[1], screen[2] - .006], p.screen, 'rapid-screen', { roughness: .15 });
+  merged(charger, [0, 1, 2].map(i => new THREE.BoxGeometry(.3 - i * .08, .035, .003).translate(-.06 + i * .04, screen[1] + .12 - i * .1, screen[2] + .002)), p.text, 'rapid-placeholder');
+  const state = node.state === 'inactive' ? 'inactive' : modelVisualState(node), tone = p[state];
+  for (const side of [-1, 1]) {
+    block(charger, [.03, 1.2, .02], [side * (Wc / 2 - .06), 1.08, Dc / 2 - .002], tone, 'rapid-status', state === 'inactive' ? { roughness: .6 } : { emissive: tone, roughness: .35 });
+    // Each side carries a holstered connector on a thick cable that loops down and back up.
+    block(charger, [.1, .2, .16], [side * (Wc / 2 + .04), 1.05, .05], p.structure, 'rapid-holster', { bevel: .03 });
+    block(charger, [.07, .16, .1], [side * (Wc / 2 + .05), 1.08, .12], p.screen, 'rapid-connector', { bevel: .025 });
+    const cable = part(charger, new THREE.TorusGeometry(.26, .028, 8, 28, Math.PI), p.screen, 'rapid-cable', { roughness: .6 });
+    cable.rotation.set(0, Math.PI / 2, Math.PI); cable.position.set(side * (Wc / 2 + .05), .78, -.02);
+  }
+  block(charger, [.2, .05, .012], [0, .55, Dc / 2 + .003], p.trim, 'rapid-vent');
+  anchor(charger, 'plug', [Wc / 2 + .05, 1.08, .2]); anchor(charger, 'screen', [...screen]); anchor(charger, 'bay', [0, 0, bay]); anchor(charger, 'top', [0, Hc, 0]);
+  return charger;
 }
 
 /** Guidance sign layout: post spacing, the panel centre height and size, and the display area on the +z face. */

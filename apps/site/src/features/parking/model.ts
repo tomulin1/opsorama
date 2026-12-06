@@ -2,7 +2,7 @@ import { createSceneStore, type AssetNode, type SceneNode, type SceneStore, type
 import { PARKING_BAY, personHairColor, type CarVariant, type ParkingBayVariant } from '@opsorama/objects';
 
 /** Zones of the car park; the host's parking system owns the real zone and tariff definitions. */
-export type ZoneId = 'A' | 'B' | 'C' | 'D';
+export type ZoneId = 'A' | 'B' | 'C' | 'D' | 'E';
 export type ParkingScenario = 'morning' | 'midday' | 'evening';
 /** Why a car may use a bay, as reported by the host's access or permit system. */
 export type Entitlement = 'ticket' | 'reservation' | 'season' | 'blue-badge';
@@ -17,7 +17,8 @@ export const ZONES: Readonly<Record<ZoneId, { label: string; short: string; colo
   A: { label: 'Short stay', short: 'SHORT STAY', color: '#2f6fd6', note: 'Pay by ticket, 3 h maximum. Two accessible bays by the exit.' },
   B: { label: 'Pre-booked', short: 'PRE-BOOKED', color: '#7a5cc4', note: 'Bookable bays with fold-down locks; a bay without a booking today is open to everyone.' },
   C: { label: 'Long stay', short: 'LONG STAY', color: '#2e9d84', note: 'Season tickets and day tickets.' },
-  D: { label: 'EV charging', short: 'EV CHARGING', color: '#d08a1f', note: 'Eight charging bays under the solar carports; charging slots can be booked.' },
+  D: { label: 'EV charging', short: 'EV CHARGING', color: '#d08a1f', note: 'Eight 22 kW charging bays under the solar carports; charging slots can be booked.' },
+  E: { label: 'Rapid charging', short: 'RAPID DC', color: '#16a37f', note: 'Four 150 kW DC rapid chargers by the entrance lane; 45 minutes maximum, slots can be booked.' },
 };
 export const RESERVATION_STATUS: Readonly<Record<ReservationStatus, { label: string; state: VisualState }>> = {
   upcoming: { label: 'Upcoming', state: 'normal' }, due: { label: 'Arriving now', state: 'busy' }, late: { label: 'Late', state: 'warning' },
@@ -41,12 +42,12 @@ export interface ParkingSnapshot {
 }
 
 /** Bays per zone, in the order of their row from −x to +x. */
-export const ZONE_BAYS: Readonly<Record<ZoneId, number>> = { A: 10, B: 10, C: 10, D: 8 };
+export const ZONE_BAYS: Readonly<Record<ZoneId, number>> = { A: 10, B: 10, C: 10, D: 8, E: 4 };
 const pad = (n: number) => String(n).padStart(2, '0');
 export const BAY_IDS: readonly string[] = (Object.keys(ZONE_BAYS) as ZoneId[]).flatMap(zone => Array.from({ length: ZONE_BAYS[zone] }, (_, i) => `${zone}${pad(i + 1)}`));
 export function bayKind(id: string): ParkingBayVariant {
   const zone = id[0] as ZoneId, n = Number(id.slice(1));
-  return zone === 'B' ? 'reserved' : zone === 'D' ? 'ev' : zone === 'A' && n >= 9 ? 'accessible' : 'standard';
+  return zone === 'B' ? 'reserved' : zone === 'D' || zone === 'E' ? 'ev' : zone === 'A' && n >= 9 ? 'accessible' : 'standard';
 }
 
 const minutes = (time: string) => { const [h, m] = time.split(':').map(Number); return h * 60 + m; };
@@ -77,6 +78,7 @@ export const SCENARIOS: Readonly<Record<ParkingScenario, ParkingSnapshot>> = {
       B01: car('2AB 4410', '07:30', 'reservation'), B04: car('8KT 1190', '07:10', 'reservation'),
       ...tickets(['C01', 'C02', 'C03', 'C04', 'C05', 'C06'], 21, '06:40', 8, undefined, 'season'),
       D01: car('3EV 0701', '06:55', 'ticket', ev(true)), D02: car('5EV 3302', '07:25', 'ticket', ev(true)),
+      E01: car('8DC 1500', '07:31', 'ticket', ev(true)),
     }),
     reservations: [
       { id: 'R-2101', bayId: 'B01', holder: 'M. Novak', plate: '2AB 4410', from: '07:30', until: '17:30', channel: 'app', status: 'arrived' },
@@ -103,6 +105,7 @@ export const SCENARIOS: Readonly<Record<ParkingScenario, ParkingSnapshot>> = {
       ...tickets(['C01', 'C02', 'C03', 'C04', 'C05', 'C06', 'C07', 'C08', 'C09'], 21, '06:40', 9, undefined, 'season'),
       D01: car('3EV 0701', '06:55', 'ticket', ev(true)), D02: car('5EV 3302', '07:25', 'ticket', ev(false)), D03: car('3CS 0042', '08:04', 'reservation', ev(true)),
       D04: car('7EV 1188', '11:20', 'ticket', ev(true)), D07: car('2EV 6024', '12:02', 'ticket', ev(true)),
+      E01: car('4DC 7720', '12:08', 'ticket', ev(true)), E02: car('1TX 0815', '12:14', 'reservation', ev(true)), E03: car('6DC 3390', '11:41', 'ticket', ev(false)),
     }, { C10: 'Surface repair until 15:00.' }, { B04: 'Plate 5KL 7781 is not on booking R-2104 (8KT 1190). The lock was lowered by hand.' }),
     reservations: [
       { id: 'R-2101', bayId: 'B01', holder: 'M. Novak', plate: '2AB 4410', from: '07:30', until: '17:30', channel: 'app', status: 'arrived' },
@@ -116,6 +119,8 @@ export const SCENARIOS: Readonly<Record<ParkingScenario, ParkingSnapshot>> = {
       { id: 'R-2109', bayId: 'B10', holder: 'Riverside Clinic', plate: '4CL 8840', from: '14:00', until: '18:00', channel: 'fleet', status: 'upcoming' },
       { id: 'R-2201', bayId: 'D03', holder: 'City Car Share', plate: '3CS 0042', from: '08:00', until: '13:00', channel: 'fleet', status: 'arrived' },
       { id: 'R-2202', bayId: 'D06', holder: 'E. Cerna', plate: '1EC 5150', from: '13:15', until: '15:15', channel: 'app', status: 'upcoming', note: 'Charging slot, 22 kW.' },
+      { id: 'R-2401', bayId: 'E02', holder: 'Metro Taxi', plate: '1TX 0815', from: '12:10', until: '12:55', channel: 'fleet', status: 'arrived', note: 'Rapid slot, 150 kW.' },
+      { id: 'R-2402', bayId: 'E04', holder: 'Metro Taxi', plate: '1TX 0822', from: '12:40', until: '13:25', channel: 'fleet', status: 'upcoming', note: 'Rapid slot, 150 kW.' },
     ],
     payStations: [
       { id: 'P1', label: 'West pay station', status: 'in-service', paymentsToday: 96, note: 'Cash, card and contactless.' },
@@ -129,7 +134,7 @@ export const SCENARIOS: Readonly<Record<ParkingScenario, ParkingSnapshot>> = {
       A02: car('9EV 4410', '18:40', 'ticket', { paidUntil: '20:40' }), A06: car('3HR 8020', '18:55', 'ticket', { paidUntil: '19:55' }),
       B05: car('6NT 3091', '18:30', 'reservation'),
       C03: car('4DN 1157', '06:56', 'season'), C08: car('7MS 2299', '16:10', 'season'),
-      D01: car('3EV 0701', '18:20', 'ticket', ev(true)),
+      D01: car('3EV 0701', '18:20', 'ticket', ev(true)), E02: car('5DC 9014', '18:58', 'ticket', ev(true)),
     }),
     reservations: [
       { id: 'R-2101', bayId: 'B01', holder: 'M. Novak', plate: '2AB 4410', from: '07:30', until: '17:30', channel: 'app', status: 'completed' },
@@ -199,12 +204,21 @@ export function parkingMetrics(snapshot: ParkingSnapshot) {
 /** Free-space lines for the guidance sign at the entrance. */
 export const signText = (snapshot: ParkingSnapshot) => (Object.keys(ZONES) as ZoneId[]).map(zone => { const { free } = zoneCounts(snapshot, zone); return `${zone}  ${ZONES[zone].short.padEnd(12)}${free ? String(free).padStart(3) : ' FULL'}`; }).join('\n');
 
-/* Layout: four rows of 2.5 m bays along x with 6 m aisles between them, a lane on the east side and the gates south of it. */
+/*
+ * Layout: four rows of 2.5 m bays along x with 6 m aisles between them, a lane on the east side and the gates south of
+ * it. The rapid-charging bays of zone E stand in a column east of the lane, their mouths toward the lane (−x).
+ */
 const v = (x: number, z: number, y = 0): Vec3 => [x, y, z];
 const ROW_X0 = -13.75;
 /** Centre z and facing of each zone's row: rows facing −z have their mouth toward −z (yaw π). */
-export const ROWS: Readonly<Record<ZoneId, { z: number; yaw: number }>> = { D: { z: -12.5, yaw: 0 }, C: { z: -1.5, yaw: Math.PI }, B: { z: 3.5, yaw: 0 }, A: { z: 14.5, yaw: Math.PI } };
-export const bayPosition = (id: string): Vec3 => v(ROW_X0 + (Number(id.slice(1)) - 1) * PARKING_BAY.width, ROWS[id[0] as ZoneId].z);
+export const ROWS: Readonly<Record<Exclude<ZoneId, 'E'>, { z: number; yaw: number }>> = { D: { z: -12.5, yaw: 0 }, C: { z: -1.5, yaw: Math.PI }, B: { z: 3.5, yaw: 0 }, A: { z: 14.5, yaw: Math.PI } };
+/** Zone E: centre x of the column, z of its first bay (bays continue toward +z) and the facing, mouth toward −x. */
+export const RAPID_HUB = Object.freeze({ x: 19, z: -9.75, yaw: -Math.PI / 2 });
+export const bayPosition = (id: string): Vec3 => {
+  const zone = id[0] as ZoneId, index = Number(id.slice(1)) - 1;
+  return zone === 'E' ? v(RAPID_HUB.x, RAPID_HUB.z + index * PARKING_BAY.width) : v(ROW_X0 + index * PARKING_BAY.width, ROWS[zone].z);
+};
+export const bayYaw = (id: string) => id[0] === 'E' ? RAPID_HUB.yaw : ROWS[id[0] as Exclude<ZoneId, 'E'>].yaw;
 export const AISLES = Object.freeze({ north: -7, south: 9, east: 13, west: -18 });
 export const GATES = Object.freeze({ entry: v(14.5, 21.5), exit: v(11.5, 21.5) });
 /** Loop of a car looking for a space: up the east lane, west along the north aisle, down the west lane, back along the south aisle. */
@@ -225,10 +239,11 @@ export const parkingBase: readonly SceneNode[] = [
   decor('lane-south', 'terrain', v(13, 20.6), { variant: 'asphalt', footprint: [6, 6.8] }),
   decor('road', 'terrain', v(1, 27), { variant: 'asphalt', footprint: [54, 6], color: '#4a525c' }),
   decor('walkway', 'terrain', v(-2.75, 18.6), { variant: 'pavers', footprint: [24.5, 2.8] }),
-  decor('verge-east', 'terrain', v(21, 3), { variant: 'grass', footprint: [8, 26] }),
+  decor('verge-east', 'terrain', v(21, 7.75), { variant: 'grass', footprint: [8, 16.5] }),
+  decor('rapid-hub', 'terrain', v(19.9, -6), { variant: 'asphalt', footprint: [6.8, 11] }),
   decor('carport-1', 'carport', v(-10, ROWS.D.z)), decor('carport-2', 'carport', v(0, ROWS.D.z)),
   ...[-20.5, -7, 6.5].flatMap((x, i) => [decor(`lamp-n-${i}`, 'lamp-post', v(x, AISLES.north)), decor(`lamp-s-${i}`, 'lamp-post', v(x, AISLES.south))]),
-  ...([[-23.5, -14], [-23.5, -4], [-23.5, 6], [-23.5, 16], [19, -14], [22.5, -6], [19.5, 4], [22.5, 12], [-17.5, 19.2], [9.5, 19.4]] as const).map(([x, z], i) => decor(`tree-${i}`, i % 3 ? 'tree' : 'tree-pine', v(x, z))),
+  ...([[-23.5, -14], [-23.5, -4], [-23.5, 6], [-23.5, 16], [19, -14], [24, -13.5], [19.5, 4], [22.5, 12], [-17.5, 19.2], [9.5, 19.4]] as const).map(([x, z], i) => decor(`tree-${i}`, i % 3 ? 'tree' : 'tree-pine', v(x, z))),
   ...[-12, 0].map((x, i) => decor(`bench-${i}`, 'bench', v(x, 19.4), { rotation: [0, Math.PI, 0] })),
   decor('bin', 'waste-bin', v(-9, 19.5)),
 ];
@@ -237,9 +252,9 @@ export const parkingBase: readonly SceneNode[] = [
 export function parkingNodes(snapshot: ParkingSnapshot): SceneNode[] {
   const nodes: SceneNode[] = [...parkingBase];
   for (const bay of snapshot.bays) {
-    const status = bayStatus(snapshot, bay), state = bayState(snapshot, bay), booking = activeReservation(snapshot, bay.id), row = ROWS[bay.zone];
+    const status = bayStatus(snapshot, bay), state = bayState(snapshot, bay), booking = activeReservation(snapshot, bay.id);
     const reason = bay.alert ? 'Alert' : bayIssue(snapshot, bay) ? 'Attention' : status === 'held' && booking ? `Held ${booking.from}` : BAY_STATUS[status];
-    nodes.push({ id: `bay:${bay.id}`, entityId: bay.id, kind: 'asset', asset: 'parking-bay', variant: bay.kind, position: bayPosition(bay.id), rotation: [0, row.yaw, 0], state, label: `${bay.id} · ${reason}`, labelMode: 'active', selectable: true, options: { surfaceLabel: { kind: 'text', text: bay.id, color: '#f4f6f8' } } });
+    nodes.push({ id: `bay:${bay.id}`, entityId: bay.id, kind: 'asset', asset: 'parking-bay', variant: bay.kind, position: bayPosition(bay.id), rotation: [0, bayYaw(bay.id), 0], state, label: `${bay.id} · ${reason}`, labelMode: 'active', selectable: true, options: { surfaceLabel: { kind: 'text', text: bay.id, color: '#f4f6f8' } } });
     if (bay.occupant) {
       const look = carLook(bay.occupant.plate);
       nodes.push({ id: `car:${bay.id}`, entityId: bay.id, kind: 'asset', asset: 'car', variant: look.variant, color: look.color, attachment: { nodeId: `bay:${bay.id}`, anchor: 'vehicle' }, selectable: true, options: plateLabel(bay.occupant.plate) });
@@ -247,8 +262,12 @@ export function parkingNodes(snapshot: ParkingSnapshot): SceneNode[] {
     // A lock stands up while a booking holds the bay and folds down for the holder, after a booking and for walk-ins.
     if (bay.kind === 'reserved') nodes.push({ id: `lock:${bay.id}`, entityId: bay.id, kind: 'asset', asset: 'bay-lock', variant: status === 'held' ? 'raised' : 'lowered', attachment: { nodeId: `bay:${bay.id}`, anchor: 'lock' }, selectable: true });
     if (bay.kind === 'ev') {
-      const [x, , z] = bayPosition(bay.id), charging = bay.occupant?.charging;
-      nodes.push({ id: `charger:${bay.id}`, entityId: bay.id, kind: 'asset', asset: 'ev-charger', position: v(x, z - 2.9), state: charging ? 'busy' : bay.occupant ? 'warning' : status === 'held' ? 'inactive' : 'normal', selectable: true });
+      const [x, , z] = bayPosition(bay.id), charging = bay.occupant?.charging, chargerState = charging ? 'busy' : bay.occupant ? 'warning' : status === 'held' ? 'inactive' : 'normal';
+      // Zone D has 22 kW pedestal chargers at the head of each bay; zone E has DC rapid chargers with a screen message.
+      if (bay.zone === 'E') {
+        const message = charging ? 'CHARGING\n150 kW' : bay.occupant ? 'DONE\nPLEASE MOVE' : status === 'held' && booking ? `BOOKED\n${booking.from}` : 'FREE\n150 kW';
+        nodes.push({ id: `charger:${bay.id}`, entityId: bay.id, kind: 'asset', asset: 'rapid-charger', position: v(x + 2.9, z), rotation: [0, RAPID_HUB.yaw, 0], state: chargerState, selectable: true, options: { surfaceLabel: { kind: 'text', layout: 'multiline', text: message, color: charging ? '#9fd8ff' : bay.occupant ? '#ffcf5a' : '#8ff0c8', background: '#0f1d2c' } } });
+      } else nodes.push({ id: `charger:${bay.id}`, entityId: bay.id, kind: 'asset', asset: 'ev-charger', position: v(x, z - 2.9), state: chargerState, selectable: true });
     }
     if (bay.closed) nodes.push(decor(`cone:${bay.id}`, 'traffic-cone', bayPosition(bay.id)));
   }

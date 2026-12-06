@@ -96,7 +96,7 @@ function ParkingViewport() {
       <IssueList snapshot={snapshot} onSelect={select} />
     </DataPanel>}
     {panelsVisible && leftPanel === 'about' && <DataPanel className="hud-floating-panel pk-about" title="Car park" label="Car park information" density="compact" slots={{ icon: <Info size={16} />, actions: closeLeft }}>
-      <p className="hud-concept-note">A 38-bay surface car park in four zones: short stay with two accessible bays, bookable bays with fold-down locks, long stay and eight EV charging bays under solar carports. Bay lamps show occupancy, bay locks show bookings that hold a bay, and the guidance sign counts free bays. All data is mock data.</p>
+      <p className="hud-concept-note">A 42-bay surface car park in five zones: short stay with two accessible bays, bookable bays with fold-down locks, long stay, eight EV charging bays under solar carports and four DC rapid chargers by the entrance lane. Bay lamps show occupancy, bay locks show bookings that hold a bay, and the guidance sign counts free bays. All data is mock data.</p>
       <ParkingLibrary />
     </DataPanel>}
 

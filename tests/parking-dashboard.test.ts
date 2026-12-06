@@ -26,14 +26,16 @@ describe('car park dashboard model', () => {
   });
 
   it('lays the bays out in rows 2.5 m apart without overlaps, one per id', () => {
-    expect(BAY_IDS).toHaveLength(38);
+    expect(BAY_IDS).toHaveLength(42);
     const positions = BAY_IDS.map(bayPosition);
     for (let i = 0; i < positions.length; i++) for (let k = i + 1; k < positions.length; k++) {
       const [a, b] = [positions[i], positions[k]];
-      expect(Math.abs(a[0] - b[0]) >= PARKING_BAY.width - 1e-6 || Math.abs(a[2] - b[2]) >= PARKING_BAY.depth, `${BAY_IDS[i]} ${BAY_IDS[k]}`).toBe(true);
+      // Rows run along x; the rapid-charging column (zone E) runs along z, so its bays are 2.5 m apart in z.
+      const along = BAY_IDS[i][0] === 'E' && BAY_IDS[k][0] === 'E' ? Math.abs(a[2] - b[2]) >= PARKING_BAY.width - 1e-6 : Math.abs(a[0] - b[0]) >= PARKING_BAY.width - 1e-6 || Math.abs(a[2] - b[2]) >= PARKING_BAY.depth;
+      expect(along || Math.abs(a[0] - b[0]) >= PARKING_BAY.depth, `${BAY_IDS[i]} ${BAY_IDS[k]}`).toBe(true);
     }
     const nodes = parkingNodes(SCENARIOS.midday);
-    expect(asset(nodes, 'bay:A09').variant).toBe('accessible'); expect(asset(nodes, 'bay:B01').variant).toBe('reserved'); expect(asset(nodes, 'bay:D01').variant).toBe('ev');
+    expect(asset(nodes, 'bay:A09').variant).toBe('accessible'); expect(asset(nodes, 'bay:B01').variant).toBe('reserved'); expect(asset(nodes, 'bay:D01').variant).toBe('ev'); expect(asset(nodes, 'bay:E01').variant).toBe('ev');
   });
 
   it('maps occupancy, bookings and alerts to the bay lamp, the lock and the charger', () => {
@@ -45,6 +47,8 @@ describe('car park dashboard model', () => {
     // A no-show and a cancellation release the bay.
     expect(bayStatus(midday, bay('midday', 'B07'))).toBe('free'); expect(bayStatus(midday, bay('midday', 'B09'))).toBe('free');
     expect(asset(nodes, 'charger:D02').state).toBe('warning'); expect(asset(nodes, 'charger:D01').state).toBe('busy'); expect(asset(nodes, 'charger:D06').state).toBe('inactive');
+    expect(asset(nodes, 'charger:E01')).toMatchObject({ asset: 'rapid-charger', state: 'busy' }); expect(asset(nodes, 'charger:E03').state).toBe('warning'); expect(asset(nodes, 'charger:E04').state).toBe('inactive');
+    expect(asset(nodes, 'charger:D01').asset).toBe('ev-charger');
     expect(bayState(midday, bay('midday', 'C10'))).toBe('inactive'); expect(nodes.some(node => node.id === 'cone:C10')).toBe(true);
     expect(asset(nodes, 'pay:P2').state).toBe('warning'); expect(asset(nodes, 'car:A07').attachment).toEqual({ nodeId: 'bay:A07', anchor: 'vehicle' });
     expect(activeReservation(midday, 'B04')?.id).toBe('R-2104');
@@ -56,8 +60,8 @@ describe('car park dashboard model', () => {
       expect(metrics.occupied + metrics.free + metrics.held + metrics.closed, scenario).toBe(metrics.total);
       expect(metrics.occupied).toBe(snapshot.bays.filter(record => record.occupant).length);
       const lines = signText(snapshot).split('\n');
-      expect(lines).toHaveLength(4);
-      lines.forEach((line, i) => { const free = zoneCounts(snapshot, 'ABCD'[i] as 'A').free; expect(line.trim().endsWith(free ? String(free) : 'FULL'), line).toBe(true); });
+      expect(lines).toHaveLength(5);
+      lines.forEach((line, i) => { const free = zoneCounts(snapshot, 'ABCDE'[i] as 'A').free; expect(line.trim().endsWith(free ? String(free) : 'FULL'), line).toBe(true); });
     }
     expect(parkingMetrics(SCENARIOS.midday)).toMatchObject({ late: 1, noShows: 1, closed: 1 });
     expect(parkingMetrics(SCENARIOS.midday).alerts).toBeGreaterThanOrEqual(5);
