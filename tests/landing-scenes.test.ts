@@ -3,15 +3,22 @@ import { describe, expect, it } from 'vitest';
 import { createLandingScene, LANDING_SCENE_IMAGES } from '../apps/site/src/features/landing/scenes';
 import { locationCode } from '../apps/site/src/features/warehouse/model';
 import { DEFAULT_ZOOM as WAREHOUSE_ZOOM } from '../apps/site/src/features/warehouse/scene';
+import { actorActions } from '../apps/site/src/features/cutoff/ring';
 
 describe('home page scenes', () => {
-  it('shows the forklift command ring over the game, with the crew working by itself', () => {
-    const scene = createLandingScene('cutoff');
-    expect(scene.store.getSnapshot().nodes.some(node => node.id === scene.menu?.nodeId)).toBe(true);
-    const ring = scene.menu!.read()!;
-    expect(ring).toMatchObject({ title: 'Forklift', tone: 'warning' });
-    expect(ring.actions.map(action => action.id)).toEqual(['auto', 'move']);
-    expect(ring.actions.find(action => action.id === 'auto')?.pressed).toBe(true);
+  it('opens the game with the forklift commanded, and its commands reach the running shift', () => {
+    const scene = createLandingScene('cutoff'), commands = scene.commands!;
+    expect(commands.initialActor).toBe('forklift');
+    expect(scene.store.getSnapshot().selection?.nodeId).toBe('forklift');
+    expect(scene.store.getSnapshot().settings.camera.frameOnSelect).toBe(false);
+    const forklift = commands.view().actors.find(actor => actor.id === 'forklift')!;
+    const ring = actorActions(forklift, commands.view(), commands.game, run => run(), { picking: false, available: true, toggle: () => {} });
+    expect(ring.map(action => action.id)).toEqual(['auto', 'move']);
+    expect(ring.find(action => action.id === 'auto')?.pressed).toBe(true);
+    // Auto switches the forklift's assist off in the game; the panels read it once the records are published again.
+    ring.find(action => action.id === 'auto')!.onSelect!();
+    commands.refresh();
+    expect(commands.view().actors.find(actor => actor.id === 'forklift')?.assist).toBe(false);
     expect(scene.metrics?.dark).toBe(true);
     scene.dispose();
   });
@@ -55,7 +62,7 @@ describe('home page scenes', () => {
       expect(metrics).toHaveLength(4);
       expect(metrics.every(metric => metric.action === undefined)).toBe(true);
       expect(scene.metrics!.dark).toBeFalsy();
-      expect(scene.menu).toBeUndefined();
+      expect(scene.commands).toBeUndefined();
       scene.dispose();
     }
   });

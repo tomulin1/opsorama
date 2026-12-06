@@ -1,6 +1,5 @@
-import { createSceneStore, type SceneStore } from '@opsorama/core';
-import type { MetricAction, RingAction } from '@opsorama/react/ui';
-import type { ReactNode } from 'react';
+import { DEFAULT_CAMERA_SETTINGS, createSceneStore, type SceneStore } from '@opsorama/core';
+import type { MetricAction } from '@opsorama/react/ui';
 import { applyDatacenterState, makeDatacenterStore } from '../../../examples/datacenter-data';
 import { createDatacenterLive } from '../../../examples/datacenter-live';
 import type { HudMetric } from '../example-hud';
@@ -12,8 +11,8 @@ import type { EcommerceSnapshot } from '../ecommerce/model';
 import { DEFAULT_ZOOM as SHOP_ZOOM, ecommerceControllers } from '../ecommerce/scene';
 import { createEcommerceSimulation, createEcommerceStore } from '../ecommerce/simulation';
 import { cutoffHudMetrics, type ShiftMetricsView } from '../cutoff/metrics';
-import { createShiftGame, type ActorView } from '../cutoff/rules';
-import { MACHINES, actorActions } from '../cutoff/ring';
+import { createShiftGame, type ShiftGame } from '../cutoff/rules';
+import type { ShiftCommandView } from '../cutoff/commands';
 import { lightingAt, playNodes } from '../cutoff/scene';
 import { datacenterHudMetrics } from '../datacenter/metrics';
 import { warehouseHudMetrics } from '../warehouse/components';
@@ -44,13 +43,22 @@ export interface SceneMetrics {
   read(actions: Readonly<Record<string, MetricAction>>): readonly HudMetric[];
 }
 
-/** An action ring the scene shows open over one of its nodes, as its example does when that node is commanded. It only shows the commands. */
-export interface SceneMenu {
-  nodeId: string;
+/**
+ * The game's commands on the home page: the forklift's action ring stands open when the scene is shown, and the visitor
+ * can command the crew as in the game (`useShiftCommands`) while the shift runs on with every assist on.
+ */
+export interface SceneCommands {
+  /** The actor whose ring is open when the scene is shown. */
+  initialActor: string;
+  game: ShiftGame;
   subscribe(listener: () => void): () => void;
   version(): number;
-  /** The ring's title, tone and actions now, or null while the node has no menu. */
-  read(): { title: string; tone: 'warning' | 'success'; actions: RingAction<ReactNode>[] } | null;
+  /** The game's latest records for the commands. */
+  view(): ShiftCommandView;
+  /** Publishes the records again right after a command changed them. */
+  refresh(): void;
+  /** Hides the problem markers while the visitor chooses what to take and where, as the game does. */
+  setPicking(picking: boolean): void;
 }
 
 export interface LandingScene {
@@ -61,7 +69,7 @@ export interface LandingScene {
   /** The coding agent's log, for the scene an agent builds before the visitor's eyes. */
   log?: AgentLog;
   metrics?: SceneMetrics;
-  menu?: SceneMenu;
+  commands?: SceneCommands;
   /** The example's right-hand panel, opened by a selection or by the metric panels that open it in the example. */
   side?: SceneSide;
   /** Starts the scene's feed on its store from the renderer's frames; returns the stop function. */
@@ -132,24 +140,26 @@ function datacenterScene(): LandingScene {
   return { store, zoom: store.getSnapshot().settings.zoom, metrics, side: datacenterSide(records.get, datacenterPeakRack(records.get()).rack.id), run, dispose: () => { records.dispose(); store.dispose(); } };
 }
 
-/** The actor whose open menu the game scene shows. */
+/** The actor whose command ring the game scene opens with. */
 const MENU_ACTOR = 'forklift';
-const noop = () => {};
 
 /**
- * Cut-off's Peak shift with every actor's assist switched on, so the crew, the forklift among them, works by itself,
- * the light follows the shift clock and the forklift's command ring stands open over it, as in the game.
+ * Cut-off's Peak shift with every actor's assist switched on, so the crew, the forklift among them, works by itself and
+ * the light follows the shift clock. The forklift's command ring stands open over it, and the crew takes commands as in the game.
  */
 function cutoffScene(): LandingScene {
   const game = createShiftGame({ scenario: 'peak', seed: 1 });
   game.actors().forEach(actor => game.assist(actor.id, true));
-  const store = createSceneStore({ schemaVersion: 1, nodes: playNodes(game, []) }, { zoom: SHOP_ZOOM, lighting: lightingAt(game.clock) });
-  type View = ShiftMetricsView & { actor: ActorView | undefined; departing: boolean };
-  const view = (): View => ({ snapshot: game.snapshot(), score: game.score(), channels: game.channels(), carriers: game.carriers(), bike: game.bike(), actor: game.actors().find(actor => actor.id === MENU_ACTOR), departing: game.departing });
+  let quiet = false, quietRevision = 0;
+  // The game's selection glow, with the camera kept where it is when one of the crew is commanded.
+  const store = createSceneStore({ schemaVersion: 1, nodes: playNodes(game, []) }, { zoom: SHOP_ZOOM, selectionStyle: 'glow', camera: { ...DEFAULT_CAMERA_SETTINGS, frameOnSelect: false }, lighting: lightingAt(game.clock) });
+  store.select(MENU_ACTOR, 'api');
+  type View = ShiftMetricsView & ShiftCommandView;
+  const view = (): View => ({ snapshot: game.snapshot(), score: game.score(), channels: game.channels(), carriers: game.carriers(), bike: game.bike(), actors: game.actors(), departing: game.departing, over: game.over });
   const records = liveRecords(view());
   const feed: LoopFeed<View> = {
-    get sceneRevision() { return game.sceneRevision; }, get recordsRevision() { return game.recordsRevision; },
-    advance: seconds => game.advance(seconds), nodes: () => playNodes(game, []), snapshot: view,
+    get sceneRevision() { return game.sceneRevision + quietRevision * 1e6; }, get recordsRevision() { return game.recordsRevision; },
+    advance: seconds => game.advance(seconds), nodes: () => playNodes(game, [], quiet), snapshot: view,
   };
   // The light follows the shift clock whenever the records change.
   const followLight = () => {
@@ -157,14 +167,13 @@ function cutoffScene(): LandingScene {
     if (store.getSnapshot().settings.lighting !== lighting) store.configure({ lighting });
   };
   const metrics: SceneMetrics = { label: 'Shift metrics', dark: true, subscribe: records.subscribe, version: records.version, read: actions => withActions(cutoffHudMetrics(records.get()), actions) };
-  const menu: SceneMenu = {
-    nodeId: MENU_ACTOR, subscribe: records.subscribe, version: records.version,
-    read() {
-      const { actor, ...ring } = records.get();
-      return actor ? { title: actor.label, tone: MACHINES.has(actor.id) ? 'warning' : 'success', actions: actorActions(actor, ring, game, noop, { picking: false, available: true, toggle: noop }) } : null;
-    },
+  const commands: SceneCommands = {
+    initialActor: MENU_ACTOR, game, subscribe: records.subscribe, version: records.version, view: records.get,
+    refresh: () => records.source.publish(view()),
+    // The feed publishes the nodes without the markers on its next frame.
+    setPicking: picking => { if (picking !== quiet) { quiet = picking; quietRevision++; } },
   };
-  return { store, zoom: SHOP_ZOOM, controllers: ecommerceControllers, metrics, menu, run: renderer => { const stopLight = records.subscribe(followLight), stop = feedStore(renderer, store, feed, records.source); return () => { stop(); stopLight(); }; }, dispose: () => { records.dispose(); store.dispose(); game.dispose(); } };
+  return { store, zoom: SHOP_ZOOM, controllers: ecommerceControllers, metrics, commands, run: renderer => { const stopLight = records.subscribe(followLight), stop = feedStore(renderer, store, feed, records.source); return () => { stop(); stopLight(); }; }, dispose: () => { records.dispose(); store.dispose(); game.dispose(); } };
 }
 
 const FACTORIES: Readonly<Record<LandingSceneId, () => LandingScene>> = { shop: shopScene, warehouse: warehouseScene, datacenter: datacenterScene, cutoff: cutoffScene, office: createAgentBuild };
