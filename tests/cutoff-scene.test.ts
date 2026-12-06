@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { validateScene, type MarkerNode, type TextNode } from '@opsorama/core';
+import { validateScene, type MarkerNode, type PathNode, type TextNode } from '@opsorama/core';
 import { createShiftGame } from '../apps/site/src/features/cutoff/rules';
-import { FLOAT_SECONDS, floatingNodes, lightingAt, moveLabel, playNodes } from '../apps/site/src/features/cutoff/scene';
+import { FLOAT_SECONDS, PATH_COLORS, floatingNodes, lightingAt, moveLabel, playNodes } from '../apps/site/src/features/cutoff/scene';
 
 describe('Cut-off scene', () => {
   it('names every kind of command for the menus and the log', () => {
@@ -14,6 +14,18 @@ describe('Cut-off scene', () => {
       'Bring pallet 1015 behind its pick face', 'Take the empty pallet from F3 to the stack', 'Fill F3 from its pallet',
       'Restock Toys', 'Take the shop transfer to Home', 'Load swift-1 onto the truck', 'Take the parcels to the parcel lockers',
     ]);
+  });
+
+  it('draws the paths of the crew on the move only when asked, in the colors of their command rings', () => {
+    const game = createShiftGame({ scenario: 'peak', seed: 1 });
+    game.move('forklift', { kind: 'unload', dock: 'D1' });
+    game.advance(1);
+    const paths = (show: boolean) => playNodes(game, [], { paths: show }).filter((node): node is PathNode => node.kind === 'path');
+    expect(paths(false)).toEqual([]);
+    const forklift = paths(true).find(node => node.id === 'path:forklift');
+    expect(forklift?.color).toBe(PATH_COLORS.machine);
+    expect(forklift!.points.length).toBeGreaterThanOrEqual(2);
+    expect(validateScene({ schemaVersion: 1, nodes: playNodes(game, [], { paths: true }) })).toEqual([]);
   });
 
   it('lights the shift by the clock: studio by day, dusk from 16:00', () => {

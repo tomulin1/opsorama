@@ -8,8 +8,8 @@ import type { EcommerceSnapshot } from '../ecommerce/model';
 import type { Move } from '../ecommerce/simulation';
 import type { ActorView, CarrierStatus, ShiftGame } from './rules';
 import { TARGET_TINT, actorSources, clickedNodes, markAnchor, pickTarget, sourceMarks, sourceTints, targetMarks, targetTints } from './menu';
-import { moveLabel } from './scene';
-import { MACHINES, actorActions } from './ring';
+import { MACHINES, moveLabel } from './scene';
+import { actorActions } from './ring';
 
 /** What the commands read from the game: its records, the crew, the truck loading at D3 and whether the shift is over. */
 export interface ShiftCommandView {

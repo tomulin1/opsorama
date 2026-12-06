@@ -159,7 +159,7 @@ function cutoffScene(): LandingScene {
   const records = liveRecords(view());
   const feed: LoopFeed<View> = {
     get sceneRevision() { return game.sceneRevision + quietRevision * 1e6; }, get recordsRevision() { return game.recordsRevision; },
-    advance: seconds => game.advance(seconds), nodes: () => playNodes(game, [], quiet), snapshot: view,
+    advance: seconds => game.advance(seconds), nodes: () => playNodes(game, [], { commanding: quiet }), snapshot: view,
   };
   // The light follows the shift clock whenever the records change.
   const followLight = () => {

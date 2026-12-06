@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Boxes, ChevronDown, Crosshair, Eye, EyeOff, FastForward, Flag, Pause, Play, RotateCcw, Timer, Trophy } from 'lucide-react';
+import { Boxes, ChevronDown, Crosshair, Eye, EyeOff, FastForward, Flag, Pause, Play, RotateCcw, Route, Timer, Trophy } from 'lucide-react';
 import { DashboardProvider, SceneCanvas, useScene, useSceneFrame, useSceneStore } from '@opsorama/react';
 import { useDataset, useSource } from '@opsorama/react/data';
 import { bindScene, pushSource } from '@opsorama/core/data';
@@ -54,7 +54,8 @@ function CutoffViewport({ game }: { game: { current: ShiftGame } }) {
   const [started, setStarted] = useState(false), [panelsVisible, setPanelsVisible] = useState(true), [panelOpen, setPanelOpen] = useState(true), [folding, setFolding] = useState(false);
   const { metricSize } = useHudMetricSize();
   const nextFloat = useRef(1), floats = useRef<Floating[]>([]);
-  const quiet = useRef(false), quietRevision = useRef(0);
+  // `quiet` hides the problem markers while the player chooses; `paths` shows the crew's paths. Either change republishes the nodes.
+  const quiet = useRef(false), quietRevision = useRef(0), paths = useRef(false), [showPaths, setShowPaths] = useState(false);
 
   // The game publishes its nodes and its view through two sources; the scene's frame clock advances it, so pause and speed
   // apply to the game and to node motion alike.
@@ -62,7 +63,7 @@ function CutoffViewport({ game }: { game: { current: ShiftGame } }) {
     // While point changes float, every step republishes so they rise.
     get sceneRevision() { return game.current.sceneRevision + quietRevision.current * 1e6 + (floats.current.length ? Math.round(game.current.time * 10) : 0); }, get recordsRevision() { return game.current.recordsRevision; },
     advance: seconds => game.current.advance(seconds),
-    nodes: () => { const time = game.current.time; floats.current = floats.current.filter(item => time - item.start < FLOAT_SECONDS); return playNodes(game.current, floats.current, quiet.current); },
+    nodes: () => { const time = game.current.time; floats.current = floats.current.filter(item => time - item.start < FLOAT_SECONDS); return playNodes(game.current, floats.current, { commanding: quiet.current, paths: paths.current }); },
     snapshot: () => viewOf(game.current),
   }), [game]);
   const scenePush = useSource(() => pushSource({ initial: feed.nodes() })), records = useSource(() => pushSource({ initial: feed.snapshot() }));
@@ -74,7 +75,7 @@ function CutoffViewport({ game }: { game: { current: ShiftGame } }) {
   const refresh = () => records.publish(viewOf(game.current));
   const getGame = useCallback(() => game.current, [game]);
   // While the visitor chooses what to take and where, the problem markers step aside.
-  const onPicking = (picking: boolean) => { quiet.current = picking; quietRevision.current++; scenePush.publish(playNodes(game.current, floats.current, quiet.current)); };
+  const onPicking = (picking: boolean) => { quiet.current = picking; quietRevision.current++; scenePush.publish(playNodes(game.current, floats.current, { commanding: quiet.current, paths: paths.current })); };
   const { commanding, sources, source, message, setMessage, command, commandActor, takeSource, close, onPointer, overlay } = useShiftCommands({ game: getGame, view, renderer: ready, refresh, onPicking });
   // Sales float their points over the scene; a command that could no longer start says why.
   useEffect(() => game.current.subscribe((notice: ShiftNotice) => {
@@ -86,13 +87,15 @@ function CutoffViewport({ game }: { game: { current: ShiftGame } }) {
   useEffect(() => { if (store.getSnapshot().settings.lighting !== lighting) store.configure({ lighting }); }, [store, lighting]);
 
   const actorOf = (id: string) => view.actors.find(item => item.id === id);
+  /** The bottom bar's Show paths switch: the way each of the crew is going stays drawn on the floor while it is on. */
+  const togglePaths = () => { paths.current = !paths.current; setShowPaths(paths.current); quietRevision.current++; scenePush.publish(playNodes(game.current, floats.current, { commanding: quiet.current, paths: paths.current })); };
   const show = (node: string) => { const value = renderer.current; if (value && !value.getDiagnostics().disposed) void value.frame(node); };
 
   const restart = (level: ShiftScenario, value: number) => {
     game.current.dispose();
     game.current = createShiftGame({ scenario: level, seed: value });
     floats.current = []; quiet.current = false;
-    close(); scenePush.publish(playNodes(game.current, [])); store.configure({ paused: true, lighting: lightingAt(game.current.clock) });
+    close(); scenePush.publish(playNodes(game.current, [], { paths: paths.current })); store.configure({ paused: true, lighting: lightingAt(game.current.clock) });
     setMessage(null); setStarted(false); setScenario(level); setSeed(value); setGeneration(current => current + 1); refresh();
   };
   const start = () => { setStarted(true); store.configure({ paused: false }); };
@@ -180,7 +183,7 @@ function CutoffViewport({ game }: { game: { current: ShiftGame } }) {
           {SPEEDS.map(value => <button key={value} type="button" aria-pressed={scene.settings.speed === value} aria-label={`Speed ${value}×`} onClick={() => store.configure({ speed: value })}>{value}×</button>)}
           <button type="button" disabled={!started || view.over} onClick={finish}><FastForward size={14} />Finish shift</button>
           <button type="button" onClick={overview}><Crosshair size={14} />Overview</button></div>
-        <div className="hud-toolbar-group hud-display-controls"><button type="button" aria-label={panelsVisible ? 'Hide information panels' : 'Show information panels'} onClick={() => setPanelsVisible(value => !value)}>{panelsVisible ? <EyeOff size={15} /> : <Eye size={15} />}</button><span>Click one of the crew, Move, what to take, where to bring it · Escape goes back · drag to pan</span></div>
+        <div className="hud-toolbar-group hud-display-controls"><button type="button" aria-pressed={showPaths} onClick={togglePaths}><Route size={15} />Show paths</button><button type="button" aria-label={panelsVisible ? 'Hide information panels' : 'Show information panels'} onClick={() => setPanelsVisible(value => !value)}>{panelsVisible ? <EyeOff size={15} /> : <Eye size={15} />}</button><span>Click one of the crew, Move, what to take, where to bring it · Escape goes back · drag to pan</span></div>
       </DataPanel>
     </div>
   </section>;

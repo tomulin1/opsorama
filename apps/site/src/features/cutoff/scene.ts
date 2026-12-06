@@ -1,7 +1,10 @@
-import type { LightingPreset, MarkerNode, MarkerTone, SceneNode, TextNode } from '@opsorama/core';
+import { routeDuration, type LightingPreset, type MarkerNode, type MarkerTone, type PathNode, type SceneNode, type TextNode } from '@opsorama/core';
 import { DEPARTMENTS, GOODS_COLORS, cageOutlet, faceGoods, minutesOf, skuGoods, type DepartmentId, type EcommerceSnapshot, type LocationId } from '../ecommerce/model';
 import { DOCK_WAITING_NOTE, type Move } from '../ecommerce/simulation';
 import type { ActorView, BikeStatus, CarrierStatus, ChannelStatus, ShiftGame } from './rules';
+
+/** The commanded machines, whose ring and path are amber; the people's are green. */
+export const MACHINES: ReadonlySet<string> = new Set(['forklift', 'reach-truck']);
 
 const palletNumber = (pallet: string) => pallet.split(':')[1];
 const departmentLabel = (id: string) => DEPARTMENTS.find(item => item.id === id)?.label ?? id;
@@ -92,12 +95,30 @@ export function playable(nodes: readonly SceneNode[], snapshot: EcommerceSnapsho
 
 /** Most point changes floating at once; older ones give way. */
 const MAX_FLOATS = 12;
+/** Path colors, the command ring's tones: amber for the machines, green for the people. */
+export const PATH_COLORS = { machine: '#e3a12f', person: '#1f9d63' } as const;
 /**
- * The scene of a game: its nodes colored by type of goods, with problem markers and floating point changes. While the player
- * gives one of the crew a command (`commanding`), the problem markers step aside for the page's action pills.
+ * The way each of the crew is driving or walking now: a path along the route of its current trip, from where the trip began
+ * to where it ends, which goes when the actor arrives. Actors standing still have none.
  */
-export function playNodes(game: ShiftGame, floats: readonly Floating[], commanding = false): SceneNode[] {
+export function crewPaths(nodes: readonly SceneNode[], actors: readonly Pick<ActorView, 'id'>[]): PathNode[] {
+  const crew = new Set(actors.map(actor => actor.id));
+  return nodes.flatMap(node => {
+    if (node.kind !== 'asset' || !crew.has(node.id) || !node.route || node.route.loop || (node.route.elapsed ?? 0) >= routeDuration(node.route)) return [];
+    return [{ kind: 'path', id: `path:${node.id}`, points: node.route.points, color: MACHINES.has(node.id) ? PATH_COLORS.machine : PATH_COLORS.person, selectable: false }];
+  });
+}
+
+/** What the game scene adds to the simulation's nodes. */
+export interface PlayOptions {
+  /** While the player gives one of the crew a command, the problem markers step aside for the page's action pills. Default false. */
+  commanding?: boolean;
+  /** Show the crew's paths (`crewPaths`). Default false. */
+  paths?: boolean;
+}
+/** The scene of a game: its nodes colored by type of goods, with problem markers, floating point changes and, on request, the crew's paths. */
+export function playNodes(game: ShiftGame, floats: readonly Floating[], { commanding = false, paths = false }: PlayOptions = {}): SceneNode[] {
   const snapshot = game.snapshot(), nodes = playable(game.nodes(), snapshot), present = new Set(nodes.map(node => node.id));
   const markers = commanding ? [] : problemMarkers({ snapshot, channels: game.channels(), carriers: game.carriers(), bike: game.bike(), actors: game.actors() }, present);
-  return [...nodes, ...markers, ...floatingNodes(floats.slice(-MAX_FLOATS), present, game.time)];
+  return [...nodes, ...(paths ? crewPaths(nodes, game.actors()) : []), ...markers, ...floatingNodes(floats.slice(-MAX_FLOATS), present, game.time)];
 }
