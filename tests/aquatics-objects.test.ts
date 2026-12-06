@@ -14,11 +14,11 @@ const named = (object: THREE.Object3D, name: string) => meshes(object).filter(me
 const worldAnchor = (object: THREE.Object3D, name: string) => { object.updateMatrixWorld(true); return object.getObjectByName(`anchor-${name}`)!; };
 
 const VARIANTS: Readonly<Record<string, readonly (string | undefined)[]>> = {
-  'lap-pool': ['open', 'covered'], 'wading-pool': ['fountain', 'still'], swimmer: ['freestyle', 'floating'], 'starting-block': [undefined], 'lifeguard-chair': [undefined],
+  'lap-pool': ['open', 'covered'], 'wading-pool': ['fountain', 'still'], swimmer: ['freestyle', 'floating', 'standing'], 'starting-block': [undefined], 'lifeguard-chair': [undefined],
   'pool-ladder': [undefined], 'sun-lounger': ['reclined', 'flat'], 'deck-shower': [undefined], 'life-ring-post': [undefined], 'dosing-station': [undefined], 'sand-filter': [undefined],
 };
 /** Configurations with a local animator; every other configuration is static. */
-const ANIMATED = new Set(['lap-pool/open', 'wading-pool/fountain', 'swimmer/freestyle', 'deck-shower/']);
+const ANIMATED = new Set(['lap-pool/open', 'wading-pool/fountain', 'swimmer/freestyle', 'swimmer/standing', 'deck-shower/']);
 /** Parts that `color` changes; every other part keeps its palette role or fixed natural material. */
 const COLOR_PARTS: Readonly<Record<string, readonly string[]>> = {
   'lap-pool': ['pool-water'], 'wading-pool': ['wading-water'], swimmer: ['swimmer-cap'], 'starting-block': ['block-top'], 'lifeguard-chair': ['chair-seat', 'chair-back', 'chair-canopy'],
@@ -47,26 +47,29 @@ describe('aquatics objects', () => {
     }
   });
 
-  it('builds the swimmer at the size of the catalog people, with the feminine figure as an option', () => {
+  it('builds the swimmer at the height of the catalog people, slimmer without clothes, with the feminine figure as an option', () => {
     const size = (mesh: THREE.Mesh) => { mesh.geometry.computeBoundingBox(); return mesh.geometry.boundingBox!.getSize(new THREE.Vector3()).toArray().map(value => +value.toFixed(3)); };
     const worker = build('worker', { variant: 'idle' }), workerHeight = new THREE.Box3().setFromObject(worker).getSize(new THREE.Vector3()).y;
-    for (const variant of ['freestyle', 'floating']) {
+    for (const variant of ['freestyle', 'floating', 'standing']) {
       const swimmer = build('swimmer', { variant }), figure = swimmer.getObjectByName('swimmer-figure')!; swimmer.updateMatrixWorld(true);
-      expect(size(named(swimmer, 'swimmer-torso')[0])).toEqual([.47, .52, .31]);
-      expect(named(swimmer, 'swimmer-leg').map(size)).toEqual([[.17, .665, .18], [.17, .665, .18]]);
-      expect(named(swimmer, 'swimmer-arm').map(size)).toEqual([[.145, .31, .17], [.145, .31, .17]]);
-      // Head top of the laid figure (in its upright frame) matches the standing worker within the cap's thickness.
+      // Slimmer than the worker's shirt (0.47 × 0.31 m), trousers (0.17 × 0.18 m) and sleeves (0.145 × 0.17 m).
+      expect(size(named(swimmer, 'swimmer-torso')[0])).toEqual([.42, .52, .27]);
+      expect(named(swimmer, 'swimmer-leg').map(size)).toEqual([[.15, .665, .16], [.15, .665, .16]]);
+      expect(named(swimmer, 'swimmer-arm').map(size)).toEqual([[.125, .31, .15], [.125, .31, .15]]);
+      // Head top of the figure (in its upright frame) matches the standing worker within the cap's thickness.
       const head = new THREE.Box3().setFromObject(named(swimmer, 'swimmer-head')[0]).applyMatrix4(figure.matrixWorld.clone().invert());
-      expect(head.max.y).toBeCloseTo(workerHeight, 1);
+      expect(head.max.y, variant).toBeCloseTo(workerHeight, 1);
       disposeObject(swimmer);
     }
-    const feminine = build('swimmer', { options: { person: { figure: 'feminine' } } });
-    expect(size(named(feminine, 'swimmer-torso')[0])[0]).toBeCloseTo(.42);
+    const standing = build('swimmer', { variant: 'standing' }), box = new THREE.Box3().setFromObject(standing);
+    expect(box.min.y).toBeCloseTo(0, 3); expect(box.max.y).toBeCloseTo(workerHeight, 1); disposeObject(standing);
+    const feminine = build('swimmer', { options: { person: { figure: 'feminine' } } }), masculine = build('swimmer');
+    expect(size(named(feminine, 'swimmer-torso')[0])[0]).toBeCloseTo(.37);
     expect(feminine.getObjectByName('swimmer-figure')!.scale.toArray()).toEqual([.92, .96, .95]);
-    expect(size(named(feminine, 'swimmer-suit')[0])[1]).toBeGreaterThan(size(named(build('swimmer'), 'swimmer-suit')[0])[1]);
+    expect(size(named(feminine, 'swimmer-suit')[0])[1]).toBeGreaterThan(size(named(masculine, 'swimmer-suit')[0])[1]);
     expect(() => validateCatalogOptions('swimmer', { id: 's', kind: 'asset', asset: 'swimmer', options: { person: { figure: 'feminine' } } })).not.toThrow();
     expect(() => build('swimmer', { options: { person: { figure: 'tall' as never } } })).toThrow('Unknown person figure');
-    disposeObject(worker); disposeObject(feminine);
+    disposeObject(worker); disposeObject(feminine); disposeObject(masculine);
   });
 
   it('rejects unknown variants', () => {
