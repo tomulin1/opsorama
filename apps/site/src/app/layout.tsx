@@ -11,6 +11,7 @@ import './cutoff.css';
 import './office.css';
 import './restaurant.css';
 import './aquatics.css';
+import './parking.css';
 import './farm.css';
 import './warehouse.css';
 import './examples.css';

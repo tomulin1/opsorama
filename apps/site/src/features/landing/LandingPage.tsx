@@ -110,7 +110,7 @@ function IntroCarousel({ active, onShow }: { active: number; onShow: (index: num
       <div className="landing-slide" role="group" aria-roledescription="slide" aria-label={`1 of ${count}: ${SLIDE_TITLES[0]}`} aria-hidden={active !== 0} inert={active !== 0}>
         <span className="docs-eyebrow">OPSORAMA · 3D OPERATIONS TOOLKIT</span>
         <h1>A clear view of your operations.</h1>
-        <p>An open-source toolkit for 3D scenes in web apps: live operations boards, facility overviews and management games, built from your own data and a catalog of 161 ready models in React, Vue or plain JavaScript. The scene behind this panel is the example each slide describes.</p>
+        <p>An open-source toolkit for 3D scenes in web apps: live operations boards, facility overviews and management games, built from your own data and a catalog of 167 ready models in React, Vue or plain JavaScript. The scene behind this panel is the example each slide describes.</p>
         <div className="examples-hero-actions"><Link href="/docs">Start building<ArrowUpRight size={16} /></Link><Link href="/examples">All examples<ArrowUpRight size={16} /></Link></div>
       </div>
       {USE_CASES.map((item, index) => <div className="landing-slide landing-capability" key={item.href} role="group" aria-roledescription="slide" aria-label={`${index + 2} of ${count}: ${item.title}`} aria-hidden={active !== index + 1} inert={active !== index + 1}>

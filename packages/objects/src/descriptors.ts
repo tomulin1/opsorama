@@ -6,6 +6,7 @@ import { disposeObject } from '@opsorama/three';
 import { animateAsset, hasAssetAnimator } from '@opsorama/three';
 import { assetInteractionSlots } from './interaction-slots';
 import { aquaticsDescriptors } from './aquatics-descriptors';
+import { parkingDescriptors } from './parking-descriptors';
 import { animalDescriptors } from './animal-descriptors';
 import { farmDescriptors } from './farm-descriptors';
 import { catalogDescriptors } from './catalog-descriptors';
@@ -654,7 +655,7 @@ export const officeChairDescriptor: ObjectDescriptor = Object.freeze({
   evidence: { examples: ['/docs/objects/office-chair'], tests: ['tests/object-contract.test.ts', 'tests/e2e/object-contract.spec.ts'], limits: ['The chair does not swivel; it faces its node rotation.'] },
 } satisfies ObjectDescriptor);
 
-export const assetDescriptors: Readonly<Record<string, ObjectDescriptor>> = Object.freeze({ parcel: parcelDescriptor, 'parcel-base': parcelBaseDescriptor, worker: workerDescriptor, shelf: shelfDescriptor, station: stationDescriptor, pavilion: pavilionDescriptor, bag: bagDescriptor, ...treeDescriptors, sign: signDescriptor, 'map-pin': mapPinDescriptor, 'office-chair': officeChairDescriptor, ...aquaticsDescriptors, ...personDescriptors, ...animalDescriptors, ...farmDescriptors, ...catalogDescriptors });
+export const assetDescriptors: Readonly<Record<string, ObjectDescriptor>> = Object.freeze({ parcel: parcelDescriptor, 'parcel-base': parcelBaseDescriptor, worker: workerDescriptor, shelf: shelfDescriptor, station: stationDescriptor, pavilion: pavilionDescriptor, bag: bagDescriptor, ...treeDescriptors, sign: signDescriptor, 'map-pin': mapPinDescriptor, 'office-chair': officeChairDescriptor, ...aquaticsDescriptors, ...parkingDescriptors, ...personDescriptors, ...animalDescriptors, ...farmDescriptors, ...catalogDescriptors });
 
 export interface ContractCheck { name: string; ok: boolean; detail?: string; }
 export interface ContractReport { asset: string; ok: boolean; checks: readonly ContractCheck[]; }

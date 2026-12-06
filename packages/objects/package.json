@@ -26,6 +26,7 @@
     "./events": "./src/kits/events.ts",
     "./restaurant": "./src/kits/restaurant.ts",
     "./aquatics": "./src/kits/aquatics.ts",
+    "./parking": "./src/kits/parking.ts",
     "./animals": "./src/kits/animals.ts",
     "./farm": "./src/kits/farm.ts",
     "./laboratory": "./src/kits/laboratory.ts"
@@ -114,6 +115,10 @@
       "./aquatics": {
         "types": "./dist/kits/aquatics.d.ts",
         "import": "./dist/kits/aquatics.js"
+      },
+      "./parking": {
+        "types": "./dist/kits/parking.d.ts",
+        "import": "./dist/kits/parking.js"
       },
       "./animals": {
         "types": "./dist/kits/animals.d.ts",

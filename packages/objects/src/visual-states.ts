@@ -11,6 +11,7 @@ const ACTIVITY: readonly VisualState[] = Object.freeze(['normal', 'busy', 'warni
 export const assetVisualStates: Readonly<Record<string, readonly VisualState[]>> = Object.freeze({
   conveyor: HEALTH, gate: HEALTH, 'status-beacon': HEALTH, 'map-pin': HEALTH, 'machine-tool': HEALTH,
   'battery-indicator': ACTIVITY, 'mobile-robot': ACTIVITY, 'ev-charger': ACTIVITY,
+  'parking-bay': ACTIVITY, 'pay-station': HEALTH,
 });
 
 /** Effective native status only; never changes the host node or its alert metadata. */

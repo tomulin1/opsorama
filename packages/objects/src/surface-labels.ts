@@ -3,6 +3,7 @@ import { addObjectRelease } from '@opsorama/three';
 import type { AssetNode, Vec3 } from '@opsorama/core';
 import { MENU_BOARD, PICKUP_SHELF, WALK_IN_COOLER } from './restaurant';
 import { DOSING_STATION, LIFE_RING_POST, STARTING_BLOCK } from './aquatics';
+import { PARKING_BAY_PARTS, PARKING_SIGN, PAY_STATION } from './parking';
 
 /** `AssetNode.options.surfaceLabel`: static artwork attached to a model with a label surface (`assetLabelSurfaces`); independent of its projected HTML label. */
 export type SurfaceLabel = (
@@ -80,6 +81,10 @@ export const assetLabelSurfaces: Readonly<Record<string, LabelSurface>> = {
   'starting-block': { description: 'Front number plate, for a lane number.', size: [.32, .22], position: [...STARTING_BLOCK.plate], replaceParts: ['block-number'] },
   'life-ring-post': { description: 'Sign plate above the ring, for a rescue point number or icon.', size: [.28, .18], position: [...LIFE_RING_POST.sign], replaceParts: ['ring-post-mark'] },
   'dosing-station': { description: 'Controller display, for host-supplied water readings.', size: [.28, .1], position: [...DOSING_STATION.display], replaceParts: ['dosing-digits'] },
+  car: { description: 'Rear number plate, for a host-supplied registration.', size: [.5, .1], position: [0, 0, .003], repeatOn: 'car-plate-mount', replaceParts: ['car-plate-placeholder'] },
+  'parking-bay': { description: 'Painted bay number on the ground at the mouth, read from the aisle.', size: [1.2, .5], position: [...PARKING_BAY_PARTS.number], rotation: [-Math.PI / 2, 0, 0] },
+  'pay-station': { description: 'Pay station screen, for a host-supplied tariff or message.', size: [.32, .24], position: [PAY_STATION.screen[0], PAY_STATION.screen[1], PAY_STATION.screen[2] + .004], replaceParts: ['pay-placeholder'] },
+  'parking-sign': { description: 'LED display for up to six lines of free-space counts per zone or level.', size: [...PARKING_SIGN.displaySize], position: [PARKING_SIGN.display[0], PARKING_SIGN.display[1], PARKING_SIGN.display[2] + .004], resolution: 2048, multiline: true, replaceParts: ['parking-sign-placeholder'] },
   'walk-in-cooler': { description: 'Door display, for a host-supplied temperature reading.', size: [.34, .14], position: [...WALK_IN_COOLER.display], replaceParts: ['cooler-digits'] },
   truck: { description: 'Right cargo side, between the accent bands.', size: [6.4, 1.6], position: [1.292, 2.45, -1.15], rotation: [0, Math.PI / 2, 0] },
 };

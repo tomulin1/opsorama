@@ -1,6 +1,6 @@
 # @opsorama/objects
 
-The Opsorama object catalog: 161 procedural Three.js models (no downloaded meshes or textures) with typed options, semantic palette roles, static poses, anchors and serializable descriptors. Models are grouped into 21 kits that mirror the object browser categories, so a scene bundles only what it uses.
+The Opsorama object catalog: 167 procedural Three.js models (no downloaded meshes or textures) with typed options, semantic palette roles, static poses, anchors and serializable descriptors. Models are grouped into 22 kits that mirror the object browser categories, so a scene bundles only what it uses.
 
 ## Install
 
@@ -22,11 +22,12 @@ export const assets = createAssetRegistry(workItemsKit, furnitureKit);
 | --- | --- | --- |
 | `@opsorama/objects/work-items` | `workItemsKit` | parcel, pallet, tote, bag, shopping cart |
 | `@opsorama/objects/furniture` | `furnitureKit` | shelf, parcel locker, station, pallet rack |
-| `@opsorama/objects/vehicles` | `vehiclesKit` | truck, van, forklift, mobile robot, tractor |
+| `@opsorama/objects/vehicles` | `vehiclesKit` | truck, van, car, forklift, mobile robot, tractor |
+| `@opsorama/objects/parking` | `parkingKit` | parking bay, bay lock, pay station, guidance sign, solar carport |
 | `@opsorama/objects/datacenter` | `datacenterKit` | rack server, network switch, cooling unit, UPS |
 | `@opsorama/objects/people` | `peopleKit` | worker, office worker, chef, nurse, visitor |
 
-All 21 kits: `datacenter`, `displays`, `buildings`, `indicators`, `work-items`, `people`, `furniture`, `equipment`, `office`, `retail`, `fulfillment`, `vehicles`, `environment`, `surfaces`, `energy`, `events`, `restaurant`, `aquatics`, `animals`, `farm`, `laboratory` (also exported as `CATALOG_KITS`).
+All 22 kits: `datacenter`, `displays`, `buildings`, `indicators`, `work-items`, `people`, `furniture`, `equipment`, `office`, `retail`, `fulfillment`, `vehicles`, `environment`, `surfaces`, `energy`, `events`, `restaurant`, `aquatics`, `parking`, `animals`, `farm`, `laboratory` (also exported as `CATALOG_KITS`).
 
 - `catalogAssets` (package root) contains every model: convenient for prototypes, larger to bundle.
 - `@opsorama/objects/catalog.json` lists every kit and asset with its descriptor (palette roles, options, counts, anchors, motion, interaction) for tools and AI agents that cannot run WebGL.

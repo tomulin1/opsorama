@@ -48,12 +48,12 @@ describe('model-native status and explicit operation', () => {
       const descriptor = assetDescriptors[item.asset];
       if (descriptor) expect(descriptor.customization.some(option => option.field === 'state'), item.slug).toBe(false);
     }
-    expect(neutral).toBe(154);
+    expect(neutral).toBe(158);
   }, 20_000);
 
   it('derives chooser capabilities from native support and treats unsupported busy as normal', () => {
-    expect(Object.keys(assetVisualStates)).toHaveLength(8);
-    expect(Object.values(assetVisualStates).filter(values => values.includes('busy'))).toHaveLength(3);
+    expect(Object.keys(assetVisualStates)).toHaveLength(10);
+    expect(Object.values(assetVisualStates).filter(values => values.includes('busy'))).toHaveLength(4);
     for (const [asset, values] of Object.entries(assetVisualStates)) {
       expect(catalogObjects.find(item => item.asset === asset)?.states).toEqual(values);
       if (!values.includes('busy')) expect(signature(build(asset, { state: 'busy' })), asset).toBe(signature(build(asset)));

@@ -1,5 +1,6 @@
 import type { WarehouseEvent, WarehouseSnapshot } from './warehouse/model';
 import type { AquaticsSnapshot } from './aquatics/model';
+import type { ParkingSnapshot } from './parking/model';
 
 /**
  * Simulated live readings for domain examples whose panels show measurements. Each function takes the scenario's mock
@@ -68,5 +69,25 @@ export function liveAquatics(base: AquaticsSnapshot, seconds: number): AquaticsS
       main: { ...base.water.main, ph: round(base.water.main.ph + .08 * Math.sin(seconds / 23), 2), temperature: round(base.water.main.temperature + .1 * Math.sin(seconds / 31)) },
       teaching: { ...base.water.teaching, chlorine: round(chlorine, 2), temperature: round(base.water.teaching.temperature + .1 * Math.sin(seconds / 19)) },
     },
+  };
+}
+
+/** One cycle of the car park's arrival story, in scene seconds. */
+export const PARKING_LIVE_CYCLE = 180;
+/**
+ * The car park live: the clock runs, and while a car waits at the entry it is let in at 0:30, parks in the first free
+ * short-stay bay (zone A) with a two-hour ticket and leaves again at 2:30, so the occupancy, the free count on the guidance sign and the
+ * entry counter move. Bookings and alerts keep their scenario values.
+ */
+export function liveParking(base: ParkingSnapshot, seconds: number): ParkingSnapshot {
+  const time = addMinutes(base.time, Math.floor(seconds / SECONDS_PER_MINUTE)), cycle = seconds % PARKING_LIVE_CYCLE, laps = Math.floor(seconds / PARKING_LIVE_CYCLE);
+  const bay = base.bays.find(record => record.zone === 'A' && !record.occupant && !record.closed);
+  if (!base.gates.entry.queue || !bay) return { ...base, time };
+  const parked = cycle >= 30 && cycle < 150, entered = laps + (cycle >= 30 ? 1 : 0), left = laps + (cycle >= 150 ? 1 : 0);
+  const since = addMinutes(base.time, Math.floor((seconds - cycle + 30) / SECONDS_PER_MINUTE));
+  return {
+    ...base, time,
+    bays: base.bays.map(record => record === bay && parked ? { ...record, occupant: { plate: '5LV 2026', since, entitlement: 'ticket', paidUntil: addMinutes(since, 120) } } : record),
+    gates: { entry: { ...base.gates.entry, today: base.gates.entry.today + entered, queue: Math.max(0, base.gates.entry.queue - (parked ? 1 : 0)) }, exit: { ...base.gates.exit, today: base.gates.exit.today + left } },
   };
 }

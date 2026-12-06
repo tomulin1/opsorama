@@ -8,7 +8,7 @@
 
 Opsorama (pronounced "ops-oh-RAH-ma", operations + panorama) is an open-source toolkit for declarative, data-driven 3D scenes in web applications. Its flagship use is animated 3D dashboards inside existing admin interfaces: warehouses, shops, offices, datacenters, restaurants and other operational spaces. Management games, interactive explainers and spatial visualizations are further target uses on the [roadmap](docs/ROADMAP.md). It has native **React** and **Vue** adapters and works with **plain JavaScript**. Your application keeps its data, rules and commands; Opsorama draws the scene.
 
-- **161 procedural models** in 21 kits (vehicles, work items, furniture, datacenter, restaurant, …), with typed options, semantic palettes, static poses and documented anchors. No downloaded models or textures.
+- **167 procedural models** in 22 kits (vehicles, work items, furniture, datacenter, restaurant, …), with typed options, semantic palettes, static poses and documented anchors. No downloaded models or textures.
 - **One renderer** for every framework, with selection, labels, markers, camera control, motion, instancing and explicit disposal.
 - **Optional HTML panels** for metrics, inspectors and lists that you can replace with your own UI.
 - **Built for AI coding agents**: typed contracts, scene validation that reports every problem with its location and a fix (`validateScene`, plus a JSON Schema in `@opsorama/core/scene-definition.schema.json`), a machine-readable object catalog (`@opsorama/objects/catalog.json`) and an agent skill in [`skills/opsorama`](skills/opsorama), and the `opsorama` command (`@opsorama/cli`): it checks scene files without a browser, renders a scene to a PNG so an agent can see what it built, finds catalog models (`opsorama catalog search`, `opsorama catalog show`), prints the documentation of the installed version (`opsorama docs`) and installs the agent skill (`opsorama skill`).
@@ -115,7 +115,7 @@ Complete projects for plain TypeScript, Vite + React, Vite + Vue and Next.js are
 | --- | --- |
 | `@opsorama/core` | Framework-free, domain-free scene model: nodes, scene validation and its JSON Schema, settings, selection, subscriptions, containment, movement and behaviors. No DOM or graphics. |
 | `@opsorama/three` | The Three.js renderer: camera, selection, labels, markers, motion playback, instancing and disposal. Ships no models. |
-| `@opsorama/objects` | The object catalog: 21 kits on subpaths such as `@opsorama/objects/vehicles`, `catalogAssets` with every model, descriptors and `catalog.json`; handling rules and move mode in `@opsorama/objects/handling`. |
+| `@opsorama/objects` | The object catalog: 22 kits on subpaths such as `@opsorama/objects/vehicles`, `catalogAssets` with every model, descriptors and `catalog.json`; handling rules and move mode in `@opsorama/objects/handling`. |
 | `@opsorama/react` | Native React adapter: `DashboardProvider`, `SceneCanvas`, hooks and scene components. `@opsorama/react/ui` adds panels. |
 | `@opsorama/vue` | Native Vue adapter with the same contract (no React runtime). `@opsorama/vue/ui` adds panels. |
 | `@opsorama/ui` | Optional framework-neutral panel builders, a DOM mount and scoped CSS. |
@@ -129,7 +129,7 @@ All packages are ESM-only, ship TypeScript declarations and declare `"sideEffect
 - [Architecture](docs/ARCHITECTURE.md), [project vision](docs/PROJECT_VISION.md) and [roadmap](docs/ROADMAP.md).
 - [Performance measurements](docs/PERFORMANCE.md) on a documented reference machine.
 - Guides: [panels](docs/DATA_PANELS.md), [indicators](docs/INDICATORS.md), [object labels](docs/OBJECT_LABELS.md), [object composition](docs/OBJECT_COMPOSITION.md), [bounded counts](docs/QUANTITY_SCALING.md), [handling units](docs/CONTAINMENT.md), [performance playground](docs/PERFORMANCE_PLAYGROUND.md), [brand](docs/BRAND.md).
-- Domain notes: [e-commerce](docs/domains/ecommerce.md), [distribution centre](docs/domains/warehouse.md), [office](docs/domains/office.md), [datacenter](docs/domains/datacenter.md).
+- Domain notes: [e-commerce](docs/domains/ecommerce.md), [distribution centre](docs/domains/warehouse.md), [office](docs/domains/office.md), [datacenter](docs/domains/datacenter.md), [car park](docs/domains/parking.md).
 
 ## Browser support
 
