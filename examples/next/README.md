@@ -20,4 +20,4 @@ Open http://localhost:3000. `pnpm build` type-checks and builds for production.
 - Add kits from `@opsorama/objects/<kit>` for the objects you need, or your own factories, merged with `createAssetRegistry`.
 - The documentation site lists every object with its kit, options and a usage snippet.
 
-The packages are not published on npm yet; see [the starters overview](../README.md#status).
+The packages come from npm; see [the starters overview](../README.md#status).
