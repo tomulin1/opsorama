@@ -221,6 +221,8 @@ export const bayPosition = (id: string): Vec3 => {
 export const bayYaw = (id: string) => id[0] === 'E' ? RAPID_HUB.yaw : ROWS[id[0] as Exclude<ZoneId, 'E'>].yaw;
 export const AISLES = Object.freeze({ north: -7, south: 9, east: 13, west: -18 });
 export const GATES = Object.freeze({ entry: v(14.5, 21.5), exit: v(11.5, 21.5) });
+/** Centre line z of the street along the south edge. */
+const STREET_Z = 27;
 /** Loop of a car looking for a space: up the east lane, west along the north aisle, down the west lane, back along the south aisle. */
 export const SEARCH_LOOP: readonly Vec3[] = [v(AISLES.east + 1, AISLES.south), v(AISLES.east + 1, AISLES.north - 1), v(AISLES.west, AISLES.north - 1), v(AISLES.west, AISLES.south + 1), v(AISLES.east + 1, AISLES.south + 1), v(AISLES.east + 1, AISLES.south)];
 
@@ -234,10 +236,15 @@ const plateLabel = (text: string) => ({ surfaceLabel: { kind: 'text' as const, t
 
 /** Ground, surfaces, carports, lights and planting that do not depend on the snapshot. */
 export const parkingBase: readonly SceneNode[] = [
-  { id: 'ground', kind: 'ground', size: [58, 52], position: [0, 0, 3], color: '#dfe8dd' },
+  { id: 'ground', kind: 'ground', size: [58, 58], position: [0, 0, 5], color: '#dfe8dd' },
   decor('lot', 'terrain', v(-2.5, .6), { variant: 'asphalt', footprint: [38, 33.2] }),
-  decor('lane-south', 'terrain', v(13, 20.6), { variant: 'asphalt', footprint: [6, 6.8] }),
-  decor('road', 'terrain', v(1, 27), { variant: 'asphalt', footprint: [54, 6], color: '#4a525c' }),
+  // The access: a two-lane street of 6 m road tiles along the south edge, a T-junction at the driveway and a two-lane
+  // driveway (entry east, exit west of the dashed centre line) through the barriers into the car park.
+  decor('lane-south', 'terrain', v(13, 17.9), { variant: 'asphalt', footprint: [6, 1.6] }),
+  ...Array.from({ length: 9 }, (_, i) => -23 + i * 6).map(x => decor(`road:${x}`, 'road', v(x, STREET_Z), { variant: x === GATES.entry[0] - 1.5 ? 't-junction' : 'straight', ...(x === GATES.entry[0] - 1.5 ? { rotation: [0, Math.PI, 0] as Vec3 } : {}) })),
+  decor('driveway', 'road', v(GATES.entry[0] - 1.5, 21), { variant: 'straight', rotation: [0, Math.PI / 2, 0] }),
+  decor('sidewalk-west', 'sidewalk', v(-8, STREET_Z - 3.75), { footprint: [36, 1.5] }),
+  decor('sidewalk-east', 'sidewalk', v(22, STREET_Z - 3.75), { footprint: [12, 1.5] }),
   decor('walkway', 'terrain', v(-2.75, 18.6), { variant: 'pavers', footprint: [24.5, 2.8] }),
   decor('verge-east', 'terrain', v(21, 7.75), { variant: 'grass', footprint: [8, 16.5] }),
   decor('rapid-hub', 'terrain', v(19.9, -6), { variant: 'asphalt', footprint: [6.8, 11] }),
@@ -274,13 +281,15 @@ export function parkingNodes(snapshot: ParkingSnapshot): SceneNode[] {
   snapshot.payStations.forEach((station, i) => nodes.push({ id: `pay:${station.id}`, entityId: station.id, kind: 'asset', asset: 'pay-station', position: v(i ? 6 : -6, 18.9), rotation: [0, Math.PI, 0], state: payState(station), label: `${station.id} · ${PAY_STATUS[station.status].label}`, labelMode: 'active', selectable: true, options: { surfaceLabel: { kind: 'text', text: station.status === 'out-of-order' ? 'OUT OF ORDER' : 'PAY HERE', color: station.status === 'out-of-order' ? '#ffb4a8' : '#e9f3ff', background: '#14263d' } } }));
   for (const [id, gate] of Object.entries(snapshot.gates) as ['entry' | 'exit', GateRecord][]) {
     nodes.push({ id: `gate:${id}`, entityId: id, kind: 'asset', asset: 'gate', variant: gate.open ? 'open' : 'closed', position: GATES[id], rotation: [0, id === 'entry' ? Math.PI : 0, 0], label: `${id === 'entry' ? 'Entry' : 'Exit'} · ${gate.today} today`, labelMode: 'active', selectable: true });
-    // Waiting cars: inbound ones queue south of the entry facing −z, outbound ones north of the exit facing +z.
+    // Waiting cars: the first inbound car waits on the driveway facing −z and the next approaches in the eastbound
+    // street lane (right-hand traffic); outbound cars queue north of the exit facing +z.
     for (let k = 0; k < Math.min(2, gate.queue); k++) {
       const look = carLook(`${id}-${snapshot.time}-${k}`), [x, , z] = GATES[id];
-      nodes.push(decor(`queue:${id}:${k}`, 'car', id === 'entry' ? v(x, z + 3 + k * 5.5) : v(x, z - 3 - k * 5.5), { variant: look.variant, color: look.color, rotation: [0, id === 'entry' ? Math.PI : 0, 0] }));
+      const pose: [Vec3, number] = id === 'exit' ? [v(x, z - 3 - k * 5.5), 0] : k === 0 ? [v(x, z + 3), Math.PI] : [v(x - 7, STREET_Z + 1.5), Math.PI / 2];
+      nodes.push(decor(`queue:${id}:${k}`, 'car', pose[0], { variant: look.variant, color: look.color, rotation: [0, pose[1], 0] }));
     }
   }
-  nodes.push({ id: 'sign:entrance', entityId: 'entrance', kind: 'asset', asset: 'parking-sign', position: v(19, 24), label: 'Guidance sign', labelMode: 'active', selectable: true, options: { surfaceLabel: { kind: 'text', layout: 'multiline', text: signText(snapshot), color: '#ffcf5a', background: '#0d1622' } } });
+  nodes.push({ id: 'sign:entrance', entityId: 'entrance', kind: 'asset', asset: 'parking-sign', position: v(19, 21.2), label: 'Guidance sign', labelMode: 'active', selectable: true, options: { surfaceLabel: { kind: 'text', layout: 'multiline', text: signText(snapshot), color: '#ffcf5a', background: '#0d1622' } } });
   const metrics = parkingMetrics(snapshot);
   if (metrics.free <= 6 && metrics.occupied > 10) {
     const look = carLook('searching');

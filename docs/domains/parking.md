@@ -15,7 +15,7 @@ The scene is an illustrative plan, not a measured site. Four rows of 2.5 × 5 m 
 | C · Long stay | Ten bays for season and day tickets; a closed bay gets a traffic cone |
 | D · EV charging | Eight EV bays under two solar carports, with a 22 kW charger (`ev-charger`) at the head of each bay |
 | E · Rapid charging | Four EV bays east of the lane, each with a 150 kW DC rapid charger (`rapid-charger`) whose screen shows the session |
-| Entrance | Entry and exit barriers (catalog `gate`), waiting cars, and a guidance sign with the free bays per zone |
+| Entrance | A two-lane street of `road` tiles with a T-junction and `sidewalk` curbs, a two-lane driveway through the entry and exit barriers (catalog `gate`), waiting cars, and a guidance sign with the free bays per zone |
 
 ## How the scene encodes the data
 
