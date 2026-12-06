@@ -167,7 +167,7 @@ export function aquaticsNodes(snapshot: AquaticsSnapshot): SceneNode[] {
     const visible = Math.min(LANE_VISIBLE, session.swimmers), speed = session.speed ? SPEED[session.speed] : session.use === 'closed' ? 0 : SPEED[session.use];
     for (let k = 0; k < visible; k++) {
       const points = laneLoop(i, k / visible + i * .13);
-      nodes.push({ id: `swimmer:${session.laneId}:${k}`, kind: 'asset', asset: 'swimmer', color: CAPS[(i + k * 2) % CAPS.length], position: points[0], route: { points, speed: speed * (1 + (k % 2) * .08), loop: true }, ...(session.use === 'lessons' ? { scale: CHILD } : {}), selectable: false });
+      nodes.push({ id: `swimmer:${session.laneId}:${k}`, kind: 'asset', asset: 'swimmer', color: CAPS[(i + k * 2) % CAPS.length], position: points[0], route: { points, speed: speed * (1 + (k % 2) * .08), loop: true }, ...(session.use === 'lessons' ? { scale: CHILD } : {}), ...((i + k) % 3 === 1 ? { options: { person: { figure: 'feminine' } } as const } : {}), selectable: false });
     }
   });
   // Children stand in the teaching pool; two float. Positions are illustrative.
@@ -175,8 +175,8 @@ export function aquaticsNodes(snapshot: AquaticsSnapshot): SceneNode[] {
   for (let k = 0; k < Math.min(TEACHING_VISIBLE, snapshot.teaching.bathers); k++) {
     const [x, z] = spots[k], position = v(TEACHING_POOL[0] + x, TEACHING_POOL[2] + z);
     nodes.push(k % 4 === 3
-      ? { id: `child:${k}`, kind: 'asset', asset: 'swimmer', variant: 'floating', color: CAPS[k % CAPS.length], position: [position[0], .01, position[2]], rotation: [0, k, 0], scale: CHILD, selectable: false }
-      : { id: `child:${k}`, kind: 'asset', asset: 'worker', materials: { hair: personHairColor(`child:${k}`) }, variant: k % 2 ? 'idle' : 'holding', ...(k % 3 ? {} : { options: { person: { figure: 'feminine' } } as const }), color: CAPS[(k + 2) % CAPS.length], position, rotation: [0, Math.atan2(-x, -z), 0], scale: CHILD, selectable: false });
+      ? { id: `child:${k}`, kind: 'asset', asset: 'swimmer', variant: 'floating', color: CAPS[k % CAPS.length], position: [position[0], .01, position[2]], rotation: [0, k, 0], scale: CHILD, ...(k % 8 === 7 ? { options: { person: { figure: 'feminine' } } as const } : {}), selectable: false }
+      : { id: `child:${k}`, kind: 'asset', asset: 'swimmer', variant: 'standing', ...(k % 3 ? {} : { options: { person: { figure: 'feminine' } } as const }), color: CAPS[(k + 2) % CAPS.length], position, rotation: [0, Math.atan2(-x, -z), 0], scale: CHILD, selectable: false });
   }
   const chairs: Readonly<Record<LifeguardPost['id'], { position: Vec3; yaw: number }>> = { north: { position: v(-12, -8.2), yaw: 0 }, south: { position: v(0, 8.2), yaw: Math.PI }, teaching: { position: v(14, -1.4), yaw: 0 } };
   for (const post of snapshot.posts) {

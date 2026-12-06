@@ -6,10 +6,12 @@ import type { MaterialContext } from '@opsorama/three';
 import { objectPalette } from './object-palette';
 import { anchor, block, cylinder, merged, part, wires } from './parts';
 import { variantOf } from './kit';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { FEMININE_NARROWING, FEMININE_SCALE, validatePersonOptions } from './people';
 
 export type LapPoolVariant = 'open' | 'covered';
 export type WadingPoolVariant = 'fountain' | 'still';
-export type SwimmerVariant = 'freestyle' | 'floating';
+export type SwimmerVariant = 'freestyle' | 'floating' | 'standing';
 export type SunLoungerVariant = 'reclined' | 'flat';
 
 type Vec = readonly [number, number, number];
@@ -119,42 +121,82 @@ export function createWadingPool(node: AssetNode, context?: MaterialContext): TH
 
 const SWIMMER_TONES = { accent: '#e4553f', structure: '#24364f', screen: '#1b2533' } as const;
 /**
- * A swimmer lying at the water line, head toward +z, for placing in a pool at its water height. `freestyle` strokes
- * with optional local motion (arms circle, the body rolls, the legs kick); `floating` lies face up with arms and legs
- * spread and does not animate. The pivot is the water-line point under the chest. Color changes the swim cap.
+ * A bather in swimwear on the person rig of `createPerson`: the same joints, height (about 1.74 m, or the smaller
+ * 1.67 m feminine build of `options.person.figure`) and head as the worker, so bathers and the people on the deck read
+ * as one cast at the same scale. Without clothes the torso and limbs are slimmer than the worker's clothed ones. It
+ * wears swim trunks (a one-piece swimsuit for the feminine figure), a swim cap and goggles, and the feet are bare.
+ * - `freestyle` lies face down at the water line, head toward +z, and strokes with optional local motion (arms circle,
+ *   the body rolls, the legs kick, foam pulses behind the pointed feet).
+ * - `floating` lies face up with arms and legs spread and does not animate.
+ * - `standing` stands upright facing +z with the soles at y = 0, for shallow water and the deck; optional local motion
+ *   turns the head slowly, like an idle worker.
+ * Lying, the pivot is the point under the chest level with the lowest part of the face; standing, it is the floor point
+ * between the feet. Color changes the swim cap.
  */
 export function createSwimmer(node: AssetNode, context?: MaterialContext): THREE.Object3D {
-  const variant = variantOf(node, ['freestyle', 'floating'] as const, 'swimmer'), p = objectPalette(node, context, 'accent', SWIMMER_TONES), floating = variant === 'floating';
+  const variant = variantOf(node, ['freestyle', 'floating', 'standing'] as const, 'swimmer'), p = objectPalette(node, context, 'accent', SWIMMER_TONES);
+  const floating = variant === 'floating', standing = variant === 'standing';
+  if (node.options?.person !== undefined) validatePersonOptions(node.options.person);
+  const feminine = node.options?.person?.figure === 'feminine', narrow = feminine ? FEMININE_NARROWING : 0;
   const swimmer = new THREE.Group(); swimmer.name = `swimmer-${variant}`;
-  const body = new THREE.Group(); body.name = 'swimmer-body'; body.position.y = .12; swimmer.add(body);
-  const capsule = (radius: number, length: number) => new THREE.CapsuleGeometry(radius, length, 4, 10).rotateX(Math.PI / 2);
-  part(body, capsule(.15, .5), p.skin, 'swimmer-torso').scale.set(1.2, .72, 1);
-  const suit = part(body, capsule(.155, .14), p.structure, 'swimmer-suit'); suit.scale.set(1.2, .72, 1); suit.position.z = -.28;
-  part(body, new THREE.SphereGeometry(.105, 16, 12), p.skin, 'swimmer-head').position.set(0, .05, .55);
-  // The cap covers the crown and the back of the head: up when face down, down when floating face up.
-  const cap = part(body, new THREE.SphereGeometry(.112, 16, 10, 0, Math.PI * 2, 0, Math.PI * .55), p.accent, 'swimmer-cap'); cap.position.set(0, .05, .55); cap.rotation.x = Math.PI / 2 + (floating ? .5 : -.5);
-  merged(body, [-1, 1].map(side => new THREE.SphereGeometry(.024, 10, 8).translate(side * .04, floating ? .13 : -.01, floating ? .6 : .645)), p.screen, 'swimmer-goggles', { roughness: .3 });
-  const limb = (x: number, y: number, z: number, name: string) => { const group = new THREE.Group(); group.name = name; group.position.set(x, y, z); body.add(group); return group; };
+  // `body` rolls about the swimming direction; `figure` is the rig built upright (soles at y = 0, face toward +z). Lying,
+  // it is laid down: its +y points along +z (head first) and its front faces the pool floor, or the sky when floating.
+  const body = new THREE.Group(); body.name = 'swimmer-body'; swimmer.add(body);
+  const figure = new THREE.Group(); figure.name = 'swimmer-figure'; body.add(figure);
+  if (!standing) { body.position.y = .18; figure.position.z = -.95; figure.rotation.set(Math.PI / 2, floating ? Math.PI : 0, 0); }
+  // Joint heights and the head are the worker's; widths and depths are slimmer than its shirt, sleeves and trousers.
+  const skin = { bevel: .04, roughness: .85 } as const, suit = { bevel: .04, roughness: .6 } as const;
+  block(figure, [.42 - narrow, .52, .27], [0, 1.01, 0], p.skin, 'swimmer-torso', { ...skin, bevel: .06 });
+  // Trunks from the waist over the hips, or a one-piece swimsuit from the hips up to the chest.
+  if (feminine) block(figure, [.43 - narrow, .5, .28], [0, .93, 0], p.structure, 'swimmer-suit', suit);
+  else block(figure, [.43, .2, .28], [0, .74, 0], p.structure, 'swimmer-suit', suit);
+  block(figure, [.13, .13, .12], [0, 1.33, 0], p.skin, 'swimmer-neck', skin);
+  // Lying, the head sits a little toward the surface, so the face stays clear of the pool floor in a shallow basin.
+  const head = new THREE.Group(); head.name = 'swimmer-head-group'; head.position.set(0, 1.5, standing ? 0 : floating ? .03 : -.03); figure.add(head);
+  part(head, new THREE.SphereGeometry(.205, 12, 8).scale(.88, 1.1, .9), p.skin, 'swimmer-head', { roughness: .85 });
+  // The cap covers the crown, the ears and the back of the head down to the nape, leaving the face open.
+  part(head, new THREE.SphereGeometry(.214, 18, 10, 0, Math.PI * 2, 0, Math.PI * .58).scale(.9, 1.1, .92).rotateX(-.42).translate(0, .01, 0), p.accent, 'swimmer-cap', { roughness: .45 });
+  // Goggles: two lenses over the eyes and a strap over the cap from one lens round the back of the head to the other.
+  const strap = new THREE.TorusGeometry(.2, .009, 6, 28, Math.PI * 2 - 1.4).rotateZ(Math.PI / 2 + .7).rotateX(Math.PI / 2).scale(1, 1, 1.02).translate(0, .02, 0);
+  merged(head, [strap, ...[-1, 1].map(side => new RoundedBoxGeometry(.07, .048, .03, 1, .012).translate(side * .065, .02, .178)), new THREE.BoxGeometry(.05, .01, .012).translate(0, .025, .19)], p.screen, 'swimmer-goggles', { roughness: .3 });
+  block(head, [.035, .045, .03], [0, -.025, .19], p.skin, 'swimmer-nose', { roughness: .85, bevel: .01 });
+  block(head, [.06, .017, .015], [0, -.075, .176], p.skin, 'swimmer-mouth', { roughness: .85 });
+  const limb = (x: number, y: number, name: string) => { const group = new THREE.Group(); group.name = name; group.position.set(x, y, 0); figure.add(group); return group; };
   const legs = [-1, 1].map(side => {
-    const leg = limb(side * .09, -.02, -.45, 'swimmer-hip'); leg.rotation.y = floating ? side * -.18 : 0;
-    part(leg, capsule(.06, .55).translate(0, 0, -.335), p.skin, 'swimmer-leg');
-    block(leg, [.08, .035, .17], [0, 0, -.72], p.skin, 'swimmer-foot', { bevel: .015 });
+    const leg = limb(side * (.115 - narrow / 2), .77, 'swimmer-hip'); leg.rotation.z = floating ? side * .2 : 0;
+    block(leg, [.15, .665, .16], [0, -.3375, 0], p.skin, 'swimmer-leg', skin);
+    // Bare feet as long as the worker's shoes: flat on the floor when standing, otherwise pointed along the leg as in a
+    // streamlined kick.
+    if (standing) block(leg, [.13, .08, .26], [0, -.73, .05], p.skin, 'swimmer-foot', { ...skin, bevel: .03 });
+    else block(leg, [.13, .27, .09], [0, -.78, .02], p.skin, 'swimmer-foot', { ...skin, bevel: .035 });
     return leg;
   });
   const arms = [-1, 1].map(side => {
-    const arm = limb(side * .21, .02, .3, 'swimmer-shoulder');
-    part(arm, capsule(.048, .5).translate(0, 0, .298), p.skin, 'swimmer-arm');
-    part(arm, new THREE.SphereGeometry(.052, 10, 8), p.skin, 'swimmer-hand').position.z = .6;
-    if (floating) arm.rotation.y = side * 1.35; else arm.rotation.x = side > 0 ? 0 : Math.PI;
+    const arm = limb(side * (.28 - narrow / 2), 1.23, 'swimmer-shoulder');
+    block(arm, [.125, .31, .15], [0, -.16, 0], p.skin, 'swimmer-arm', skin);
+    const forearm = new THREE.Group(); forearm.position.y = -.3; forearm.rotation.x = floating ? 0 : standing ? -.15 : -.18; arm.add(forearm);
+    block(forearm, [.1, .25, .115], [0, -.125, 0], p.skin, 'swimmer-forearm', { ...skin, bevel: .035 });
+    block(forearm, [.11, .11, .12], [0, -.29, .015], p.skin, 'swimmer-hand', { ...skin, bevel: .035 });
+    // Floating arms spread to the sides, slightly toward the head; standing arms hang a little away from the body; the
+    // freestyle stroke starts with one arm reaching.
+    if (floating) arm.rotation.z = side * 1.8; else if (standing) arm.rotation.set(-.1, 0, side * .12); else arm.rotation.x = side > 0 ? Math.PI : 0;
     return arm;
   });
-  anchor(swimmer, 'top', [0, .32, .5]);
+  // The feminine build scales the whole figure like the worker rig.
+  if (feminine) figure.scale.set(...FEMININE_SCALE);
+  anchor(swimmer, 'top', standing ? [0, 1.85, 0] : [0, .42, .5]);
   if (floating) return swimmer;
+  if (standing) {
+    const phase = [...node.id].reduce((value, character) => value + character.charCodeAt(0), 0) % 17 / 3;
+    setAssetAnimator(swimmer, ({ time }) => { head.rotation.y = Math.sin((time + phase) * .55) * .09; }, [head]);
+    return swimmer;
+  }
   // Kick foam behind the feet; it pulses with the kick.
-  const foam = [-.1, 0, .1].map((x, i) => { const puff = part(swimmer, new THREE.SphereGeometry(.08, 10, 6), '#ffffff', 'swimmer-splash', { opacity: .35 }); puff.scale.set(1, .4, 1); puff.position.set(x, .03, -1.12 - (i % 2) * .06); return puff; });
-  // Positive rotation about x sweeps an arm forward → down (the pull) → back → up (the recovery).
+  const foam = [-.1, 0, .1].map((x, i) => { const puff = part(swimmer, new THREE.SphereGeometry(.08, 10, 6), '#ffffff', 'swimmer-splash', { opacity: .35 }); puff.scale.set(1, .4, 1); puff.position.set(x, .06, -1.18 - (i % 2) * .06); return puff; });
+  // In the laid-down figure an arm at rotation π reaches toward the head; increasing the angle sweeps it down through
+  // the water (the pull), back along the body and up over the surface (the recovery).
   setAssetAnimator(swimmer, ({ time }) => {
-    const stroke = time * 2.6; arms[1].rotation.x = stroke; arms[0].rotation.x = stroke + Math.PI; body.rotation.z = Math.sin(stroke) * .22;
+    const stroke = time * 2.6; arms[1].rotation.x = Math.PI + stroke; arms[0].rotation.x = stroke; body.rotation.z = Math.sin(stroke) * .22;
     legs.forEach((leg, i) => { leg.rotation.x = Math.sin(time * 9 + i * Math.PI) * .2; });
     foam.forEach((puff, i) => { const scale = .75 + .3 * (.5 + .5 * Math.sin(time * 9 + i * 2)); puff.scale.set(scale, .4 * scale, scale); });
   }, [body, ...arms, ...legs, ...foam]);
