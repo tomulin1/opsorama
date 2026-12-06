@@ -14,7 +14,7 @@ declare module '@opsorama/core' {
   interface AssetOptions {
     /** forklift and reach-truck: fork height and reach, set by the host. Default: travel height, not reached out. See `ForkMotion`. */
     forks?: ForkMotion;
-    /** Person assets (`PERSON_ASSETS`): body silhouette and hairstyle. */
+    /** Person assets (`PERSON_ASSETS`) and the swimmer: body silhouette, and the hairstyle of the clothed figures. */
     person?: PersonOptions;
     /** heated-pass, espresso-machine and pizza-oven: visible heat glow, steam or fire, default true. Independent of alerts and motion. */
     heatEnabled?: boolean;
@@ -46,7 +46,7 @@ export type CatalogOption = 'forks' | 'person' | 'heatEnabled' | 'waterRunning' 
 /** The catalog assets that accept each option in `AssetNode.options`. Any other option key on a catalog asset is an error. */
 export const CATALOG_OPTION_ASSETS: Readonly<Record<CatalogOption, readonly string[]>> = Object.freeze({
   forks: Object.freeze(Object.keys(FORK_LIMITS)),
-  person: PERSON_ASSETS,
+  person: Object.freeze([...PERSON_ASSETS, 'swimmer']),
   heatEnabled: OPERATING_OPTION_ASSETS.heatEnabled,
   waterRunning: OPERATING_OPTION_ASSETS.waterRunning,
   fillLevel: OPERATING_OPTION_ASSETS.fillLevel,

@@ -103,18 +103,18 @@ export const wadingPoolDescriptor = aquatic({
 
 export const swimmerDescriptor = aquatic({
   asset: 'swimmer', name: 'Swimmer', purpose: 'A low-poly swimmer at the water line, built like the catalog people, swimming freestyle or floating face up, for lane occupancy and leisure scenes.',
-  pivot: 'stance', bounds: { min: [-.355, .005, -1.316], max: [.355, .423, .931] },
-  largest: { node: { variant: 'floating' }, bounds: { min: [-.988, -.003, -1.103], max: [.988, .415, .739] } },
-  note: 'The worker figure laid flat, about 2 m from the pointed toes to the reaching hand, head toward +z. The pivot is the point under the chest level with the lowest part of the face (or of the back of the head when floating): place it at the pool water height minus about 0.08 m so the lower body sits in the water of a 0.1 m catalog pool basin without the face crossing its floor.',
+  pivot: 'stance', bounds: { min: [-.367, .005, -1.316], max: [.367, .423, .929] },
+  largest: { node: { variant: 'floating' }, bounds: { min: [-.938, -.003, -1.092], max: [.938, .415, .789] } },
+  note: 'The worker figure laid flat with the same part sizes as the catalog people (about 1.74 m tall, or 1.67 m with the feminine figure), about 2.1 m from the pointed toes to the reaching hand, head toward +z. The pivot is the point under the chest level with the lowest part of the face (or of the back of the head when floating): place it at the pool water height minus about 0.08 m so the lower body sits in the water of a 0.1 m catalog pool basin without the face crossing its floor.',
   colorRole: 'accent', colorParts: 'the swim cap',
   roles: [
     { role: 'accent', parts: 'Swim cap' },
     { role: 'skin', parts: 'Head, nose, neck, torso, arms, hands, legs and feet' },
-    { role: 'structure', parts: 'Swimsuit' },
+    { role: 'structure', parts: 'Swim trunks, or the one-piece swimsuit of the feminine figure' },
     { role: 'screen', parts: 'Goggles' },
   ],
   fixed: 'Kick foam is translucent white.',
-  options: [{ field: 'variant', type: "'freestyle' | 'floating'", default: 'freestyle', update: 'rebuild', description: 'Freestyle with one arm reaching forward, or floating face up with arms and legs spread.', samples: [{ variant: 'floating' }] }, localMotionOption('the stroke')],
+  options: [{ field: 'variant', type: "'freestyle' | 'floating'", default: 'freestyle', update: 'rebuild', description: 'Freestyle with one arm reaching forward, or floating face up with arms and legs spread.', samples: [{ variant: 'floating' }] }, { field: 'options.person', type: "PersonOptions ({ figure?: 'masculine' | 'feminine' })", default: "{ figure: 'masculine' }", update: 'rebuild', description: 'Body silhouette shared with the catalog people: feminine is the smaller, slimmer build with narrower shoulders and waist in a one-piece swimsuit instead of trunks. The swim cap covers the hair, so there is no hair option.', samples: [{ options: { person: { figure: 'feminine' } } }] }, localMotionOption('the stroke')],
   states: noStatus('swimmer'),
   motion: { animation: 'local', staticPose: 'Freestyle holds one arm forward and one back; floating never animates. A pose never confirms that someone is swimming.' },
   anchors: [{ name: 'top', purpose: 'Above the head, for a floating label.' }],

@@ -5,7 +5,8 @@ import type { MaterialPalette, MaterialRole } from '@opsorama/core';
 
 /**
  * Asset ids built on the shared person rig: the generic `worker` and the clothed characters. They share the worker
- * poses (`variant`), anchors and animation, and they are the only assets that accept `AssetNode.options.person`.
+ * poses (`variant`), anchors and animation. Together with the `swimmer`, which lays the same rig flat, they are the
+ * assets that accept `AssetNode.options.person`.
  */
 export const PERSON_ASSETS = Object.freeze(['worker', 'office-worker', 'chef', 'doctor', 'nurse', 'security-guard', 'construction-worker', 'visitor'] as const);
 export type PersonAsset = typeof PERSON_ASSETS[number];
@@ -20,7 +21,7 @@ export const isPersonAsset = (asset: string): asset is PersonAsset => (PERSON_AS
  */
 export const PERSON_FIGURES = Object.freeze(['masculine', 'feminine'] as const);
 export type PersonFigure = typeof PERSON_FIGURES[number];
-/** `AssetNode.options.person`; person assets only (`PERSON_ASSETS`). */
+/** `AssetNode.options.person`; person assets (`PERSON_ASSETS`) and the `swimmer`. */
 export interface PersonOptions {
   /** Body silhouette and hair length. Default: `masculine`. Changing it rebuilds the model. */
   figure?: PersonFigure;

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { resolveInteractionSlots, type AssetNode } from '@opsorama/core';
 import { disposeObject } from '@opsorama/three';
-import { LAP_POOL, aquaticsDescriptors, assetInteractionSlots, assetLabelSurfaces, catalogAssets, checkAssetDescriptor, lapPoolLaneZ } from '@opsorama/objects';
+import { LAP_POOL, aquaticsDescriptors, assetInteractionSlots, assetLabelSurfaces, catalogAssets, checkAssetDescriptor, lapPoolLaneZ, validateCatalogOptions } from '@opsorama/objects';
 import { animateAsset } from '../packages/three/src/animation';
 
 const build = (asset: string, options: Partial<AssetNode> = {}, context?: Parameters<typeof catalogAssets[string]>[1]) => catalogAssets[asset]({ id: asset, kind: 'asset', asset, ...options }, context);
@@ -45,6 +45,28 @@ describe('aquatics objects', () => {
       expect(report.checks.filter(check => !check.ok), asset).toEqual([]);
       expect(descriptor.category).toBe('Aquatics');
     }
+  });
+
+  it('builds the swimmer at the size of the catalog people, with the feminine figure as an option', () => {
+    const size = (mesh: THREE.Mesh) => { mesh.geometry.computeBoundingBox(); return mesh.geometry.boundingBox!.getSize(new THREE.Vector3()).toArray().map(value => +value.toFixed(3)); };
+    const worker = build('worker', { variant: 'idle' }), workerHeight = new THREE.Box3().setFromObject(worker).getSize(new THREE.Vector3()).y;
+    for (const variant of ['freestyle', 'floating']) {
+      const swimmer = build('swimmer', { variant }), figure = swimmer.getObjectByName('swimmer-figure')!; swimmer.updateMatrixWorld(true);
+      expect(size(named(swimmer, 'swimmer-torso')[0])).toEqual([.47, .52, .31]);
+      expect(named(swimmer, 'swimmer-leg').map(size)).toEqual([[.17, .665, .18], [.17, .665, .18]]);
+      expect(named(swimmer, 'swimmer-arm').map(size)).toEqual([[.145, .31, .17], [.145, .31, .17]]);
+      // Head top of the laid figure (in its upright frame) matches the standing worker within the cap's thickness.
+      const head = new THREE.Box3().setFromObject(named(swimmer, 'swimmer-head')[0]).applyMatrix4(figure.matrixWorld.clone().invert());
+      expect(head.max.y).toBeCloseTo(workerHeight, 1);
+      disposeObject(swimmer);
+    }
+    const feminine = build('swimmer', { options: { person: { figure: 'feminine' } } });
+    expect(size(named(feminine, 'swimmer-torso')[0])[0]).toBeCloseTo(.42);
+    expect(feminine.getObjectByName('swimmer-figure')!.scale.toArray()).toEqual([.92, .96, .95]);
+    expect(size(named(feminine, 'swimmer-suit')[0])[1]).toBeGreaterThan(size(named(build('swimmer'), 'swimmer-suit')[0])[1]);
+    expect(() => validateCatalogOptions('swimmer', { id: 's', kind: 'asset', asset: 'swimmer', options: { person: { figure: 'feminine' } } })).not.toThrow();
+    expect(() => build('swimmer', { options: { person: { figure: 'tall' as never } } })).toThrow('Unknown person figure');
+    disposeObject(worker); disposeObject(feminine);
   });
 
   it('rejects unknown variants', () => {
