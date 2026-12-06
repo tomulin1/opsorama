@@ -85,11 +85,14 @@ export function fogRange(distance: number, extent: number): { near: number; far:
   return { near: Math.max(.1, distance - extent * .2), far: distance + extent * 1.6 };
 }
 
-/** What a quality level changes: the highest canvas pixel ratio and the shadow map size and filter. */
+/**
+ * What a quality level changes: the highest canvas pixel ratio and the shadow map size and filter. Three.js 0.187 removed
+ * `PCFSoftShadowMap` (it warns and falls back to `PCFShadowMap`), so the soft profiles use `PCFShadowMap` directly.
+ */
 export interface QualityProfile { maxPixelRatio: number; shadowMapSize: number; shadowType: THREE.ShadowMapType }
 export const QUALITY_PROFILES: Readonly<Record<QualityLevel, QualityProfile>> = Object.freeze({
-  high: { maxPixelRatio: 2, shadowMapSize: 2048, shadowType: THREE.PCFSoftShadowMap },
-  balanced: { maxPixelRatio: 1.5, shadowMapSize: 1024, shadowType: THREE.PCFSoftShadowMap },
+  high: { maxPixelRatio: 2, shadowMapSize: 2048, shadowType: THREE.PCFShadowMap },
+  balanced: { maxPixelRatio: 1.5, shadowMapSize: 1024, shadowType: THREE.PCFShadowMap },
   low: { maxPixelRatio: 1, shadowMapSize: 512, shadowType: THREE.BasicShadowMap },
 });
 

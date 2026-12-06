@@ -1,6 +1,6 @@
 # Panels
 
-Implemented: **October 15, 2026** as optional UI. The earlier visual proposal led to basic presentation primitives; domain-specific dashboards remain the host's responsibility. Packages are private local workspace packages under the `@opsorama/*` namespace; they are not published on npm.
+Implemented: **October 15, 2026** as optional UI. The earlier visual proposal led to basic presentation primitives; domain-specific dashboards remain the host's responsibility. The components ship in the `@opsorama/ui` package on npm, with native React and Vue entry points in `@opsorama/react/ui` and `@opsorama/vue/ui`.
 
 ## Choose by purpose
 

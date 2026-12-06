@@ -233,12 +233,19 @@ function compileScene(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera:
     check();
   });
 }
+/**
+ * Placement of the renderer's node labels (`.kit-node-label` buttons): the frame loop moves each label with a `transform`
+ * from the top-left corner of the label layer, so a label must be absolutely positioned there. The layer ignores the
+ * pointer, so labels take it back to stay clickable. `:where()` gives the rule zero specificity: any host rule for
+ * `.kit-node-label` (an offset such as `top: -28px`, or `pointer-events: none`) wins, and the label's look stays the host's.
+ */
+const NODE_LABEL_PLACEMENT_STYLES = ':where(.kit-scene-labels > .kit-node-label){position:absolute;top:0;left:0;pointer-events:auto;white-space:nowrap}';
 const toError = (error: unknown) => error instanceof Error ? error : new Error(String(error));
 export function createSceneRenderer(container: HTMLElement, store: SceneStore, options: RendererOptions): SceneRenderer {
   // Checked before anything is created, so an invalid list leaves nothing to clean up.
   if (options.plugins !== undefined) validateRendererPlugins(options.plugins);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-  renderer.setPixelRatio(canvasPixelRatio(window.devicePixelRatio)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.setPixelRatio(canvasPixelRatio(window.devicePixelRatio)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.16;
   renderer.domElement.setAttribute('aria-label', 'Interactive 3D operational scene'); renderer.domElement.style.cssText = 'display:block;width:100%;height:100%;';
   // The orthographic near plane lies behind the camera, which stands only 40 m from its target: at low zoom a long scene reaches past it on the camera side.
@@ -270,8 +277,8 @@ export function createSceneRenderer(container: HTMLElement, store: SceneStore, o
   scene.matrixWorldAutoUpdate = false; const instancing = options.instancing === false ? null : createInstanceBatcher(scene);
   const grid = new THREE.GridHelper(32, 32, '#9bb2cc', '#b7c8dc'); grid.position.y = .025; scene.add(grid);
   const labelLayer = document.createElement('div'); labelLayer.className = 'kit-scene-labels'; labelLayer.style.cssText = 'position:absolute;inset:0;pointer-events:none;overflow:hidden;';
-  // Marker styles travel with the label layer, so a host needs no stylesheet and disposal removes them.
-  const markerStyles = document.createElement('style'); markerStyles.textContent = MARKER_STYLES; labelLayer.append(markerStyles);
+  // Marker styles and the node label placement travel with the label layer, so a host needs no stylesheet and disposal removes them.
+  const markerStyles = document.createElement('style'); markerStyles.textContent = MARKER_STYLES + NODE_LABEL_PLACEMENT_STYLES; labelLayer.append(markerStyles);
   container.append(renderer.domElement, labelLayer);
   // Host HTML attached to nodes lives in the label layer and is placed after the labels each frame.
   const nodeHtml = createNodeHtmlLayer(labelLayer);

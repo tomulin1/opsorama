@@ -30,7 +30,7 @@ export interface RenderOptions {
   timeout?: number;
   /**
    * Paths of stylesheets the page loads after its default label style, for example the host application's CSS for
-   * `.kit-node-label`. The renderer draws node labels as HTML buttons and leaves their look to the host.
+   * `.kit-node-label`. The renderer draws and places node labels as HTML buttons and leaves their look to the host.
    */
   stylesheets?: readonly string[];
 }
@@ -56,7 +56,7 @@ const PAGE_ORIGIN = 'http://opsorama.localhost';
  * theme, so labels read clearly in images. Host stylesheets passed as `stylesheets` load after it and win.
  */
 const LABEL_STYLE = [
-  '.kit-node-label{position:absolute;top:0;left:0;border-radius:5px;background:rgb(255 255 255/.93);border:1px solid rgb(255 255 255/.85);box-shadow:0 2px 5px rgb(38 60 89/.09);font:600 9px "Segoe UI",Arial,sans-serif;color:#4d688c;padding:4px 7px;white-space:nowrap;line-height:13px}',
+  '.kit-node-label{border-radius:5px;background:rgb(255 255 255/.93);border:1px solid rgb(255 255 255/.85);box-shadow:0 2px 5px rgb(38 60 89/.09);font:600 9px "Segoe UI",Arial,sans-serif;color:#4d688c;padding:4px 7px;white-space:nowrap;line-height:13px}',
   '.kit-zone-label{background:rgb(255 255 255/.73);box-shadow:none;border:0;font-size:8px;letter-spacing:1.2px;color:#263c59;padding:6px 10px}',
   '.kit-node-warning{background:#faf2df;color:#705018;border-color:#f2dfb0}',
   '.kit-node-selected{background:#4c70a6;color:#fff;border-color:#4c70a6}',

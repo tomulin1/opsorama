@@ -19,7 +19,7 @@ pnpm dev
 
 ## Status
 
-The packages are not published on npm yet, so `pnpm install` in a copied starter fails until the first release. Inside this repository, `pnpm smoke:starters` (after `pnpm build:packages`) installs every starter in a temporary folder from the packed packages and runs its type check and production build. Add `--keep` to keep the folder and preview a build, for example with `pnpm exec vite preview`.
+A copied starter installs the `@opsorama/*` packages from npm. Inside this repository, `pnpm smoke:starters` (after `pnpm build:packages`) installs every starter in a temporary folder from the packed packages and runs its type check and production build. Add `--keep` to keep the folder and preview a build, for example with `pnpm exec vite preview`.
 
 ## Choosing kits
 

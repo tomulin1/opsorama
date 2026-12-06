@@ -28,7 +28,8 @@ Opsorama is a toolkit for declarative 3D scenes in web applications that AI codi
 ## Before the first release (0.1)
 
 - Done: a domain-free core. `@opsorama/core` keeps the scene model, store, selection, events, placement, routes, movement and behaviors. Containment is generic for any asset; model-specific node props (such as `heatEnabled`, `fillLevel` or `forks`) live in one `AssetNode.options` field that `@opsorama/objects` types and validates per catalog asset; handling rules, handling state and move mode live in `@opsorama/objects/handling`, and the behavior runner checks carried items through a generic `ItemPolicy`; the renderer draws generic pick targets. A unit test keeps core and the renderer free of handling and catalog model names.
-- Publication of the packages on npm and of the documentation at opsorama.dev (the release and deployment workflows exist and are switched off until then).
+- Done: the packages are published on npm (0.1.0) by the release workflow.
+- Publication of the documentation at opsorama.dev (the deployment workflow exists and is switched off until then).
 
 ## After the first release
 

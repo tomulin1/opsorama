@@ -26,7 +26,7 @@ Four of the [domain examples on opsorama.dev](https://opsorama.dev/examples), wi
   </tr>
 </table>
 
-> **Status: pre-release.** The packages are not published on npm yet, and the API can change before 1.0. See the [roadmap](docs/ROADMAP.md).
+> **Status: pre-release.** The packages are published on npm as 0.x versions, and the API can change before 1.0. See the [roadmap](docs/ROADMAP.md).
 
 ## Quick start
 
