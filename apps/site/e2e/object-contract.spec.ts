@@ -5,10 +5,9 @@ const readX = async (page: Page) => Number(await page.getByLabel('Rendered x').t
 test('the parcel contract holds in React, Vue and JavaScript', async ({ page }) => {
   test.setTimeout(ciScaled(180_000));
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
-  await page.goto('/examples/object-contract');
   const canvas = page.locator('.adapter-example-surface canvas'), selection = page.getByLabel('Selection', { exact: true });
   for (const adapter of ['React', 'Vue', 'JavaScript']) {
-    await page.getByRole('button', { name: adapter, exact: true }).click();
+    await page.goto(`/examples/object-contract?adapter=${adapter.toLowerCase()}`);
     await expect(canvas).toHaveCount(1);
     await expect.poll(() => readX(page), { timeout: 15_000 }).toBeCloseTo(-2.2, 1);
 

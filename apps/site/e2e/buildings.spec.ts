@@ -61,9 +61,10 @@ test('building catalog opens an isolated lazy interior and exports matching nati
 
 test('native building scenes defer interiors, select children, release resources and remount', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
-  await page.goto('/examples/buildings');
   for (const adapter of ['React', 'Vue', 'JavaScript']) {
-    await page.getByRole('button', { name: adapter, exact: true }).click(); await expect(page.locator('canvas')).toHaveCount(1);
+    await page.goto(`/examples/buildings?adapter=${adapter.toLowerCase()}`); await expect(page.locator('canvas')).toHaveCount(1);
+    // Every adapter renders the same scene, so the page shows no framework switcher; ?adapter= picks the source.
+    await expect(page.getByRole('button', { name: 'Vue', exact: true })).toHaveCount(0);
     await expect(page.getByTestId('rendered-objects')).toHaveText('Rendered nodes: 3');
     await expect(page.getByTestId('geometry-resources')).not.toHaveText('Geometry resources: 0');
     const closedGeometry = await page.getByTestId('geometry-resources').textContent();

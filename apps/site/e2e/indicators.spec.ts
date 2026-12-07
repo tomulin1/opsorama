@@ -121,9 +121,8 @@ test('semicircle dial renders its minimum and maximum needle and target on deskt
 
 test('measured Asset props update and dispose through React, native Vue and JavaScript', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
-  await page.goto('/examples/indicators');
   for (const adapter of ['React', 'Vue', 'JavaScript']) {
-    await page.getByRole('button', { name: adapter, exact: true }).click(); await expect(page.locator('canvas')).toHaveCount(1);
+    await page.goto(`/examples/indicators?adapter=${adapter.toLowerCase()}`); await expect(page.locator('canvas')).toHaveCount(1);
     await expect(page.getByLabel('Indicator value', { exact: true })).toHaveAttribute('type', 'range');
     for (const asset of ['capacity-gauge', 'ring-gauge', 'dial-gauge', 'battery-indicator']) {
       await page.getByLabel('Indicator model').selectOption(asset);

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { AgentState, AssetNode, BehaviorEvent, RouteViolation, SceneStore } from '@opsorama/core';
 import type { SceneRenderer } from '@opsorama/three';
 import { agentNodes, breakCommand, itemNodes, palletJackNode, robotNodes, ROBOT_SPOTS, checkVehicleLaneProposal, createShift, motionPeople, shiftOverlay, shiftSteps } from '../../../examples/motion-data';
+import { useExampleAdapter } from './example-adapter';
 
 type Session = { update(nodes: readonly AssetNode[]): void; store: SceneStore; dispose(): void };
 type Runner = ReturnType<typeof createShift>;
@@ -15,7 +16,7 @@ const PHASE_TEXT: Record<AgentState['phase'], string> = { moving: 'Walking', yie
 const MAX_FRAME_SECONDS = .05;
 
 export function MotionExample() {
-  const [adapter, setAdapter] = useState<'React' | 'Vue' | 'JavaScript'>('React'), [mounted, setMounted] = useState(true);
+  const adapter = useExampleAdapter(), [mounted, setMounted] = useState(true);
   const [runner, setRunner] = useState<Runner>(() => createShift());
   const agents = useSyncExternalStore(runner.subscribe, runner.getAgents, runner.getAgents);
   const items = useSyncExternalStore(runner.subscribe, runner.getItems, runner.getItems);
@@ -46,7 +47,7 @@ export function MotionExample() {
   // Typed events report what agents did, in simulation-time order; step starts are left out of this log.
   useEffect(() => { let count = 0; setEvents([]); return runner.subscribeEvents(event => { if (event.type !== 'step-started') { const id = count++; setEvents(list => [{ id, event }, ...list].slice(0, 6)); } }); }, [runner]);
   useEffect(() => {
-    if (!mounted) return;
+    if (!mounted || !adapter) return;
     let active = true, view: Session | null = null;
     setError(null);
     const ready = (value: SceneRenderer) => { if (!active) return; renderer.current = value; value.overview(); };
@@ -63,7 +64,7 @@ export function MotionExample() {
 
   const restart = () => { setRunner(createShift()); setViolations([]); };
   return <section className="adapter-example motion-example" aria-label="Rule-based movement">
-    <div className="adapter-example-tabs">{(['React', 'Vue', 'JavaScript'] as const).map(name => <button key={name} aria-pressed={adapter === name} className={adapter === name ? 'active' : ''} onClick={() => { setAdapter(name); setMounted(true); }}>{name}</button>)}<button className="adapter-remount" onClick={() => setMounted(value => !value)}>{mounted ? 'Unmount scene' : 'Mount scene'}</button></div>
+    <div className="adapter-example-tabs"><button className="adapter-remount" onClick={() => setMounted(value => !value)}>{mounted ? 'Unmount scene' : 'Mount scene'}</button></div>
     <div className="adapter-example-surface">{mounted ? <div key={adapter} ref={container} style={{ height: 460, position: 'relative' }} /> : <div className="adapter-example-unmounted">Scene unmounted</div>}</div>
     <div className="motion-controls">
       <label>Picker<select aria-label="Picker" value={selected} onChange={event => setSelected(event.target.value)}>{pickers.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>

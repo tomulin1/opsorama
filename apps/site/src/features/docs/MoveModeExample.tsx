@@ -2,16 +2,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { moveModeUnits, targetLabel, type MoveModeSession } from '../../../examples/move-mode-data';
 import type { MoveModeSnapshot } from '@opsorama/objects/handling';
+import { useExampleAdapter } from './example-adapter';
 
 const OFF: MoveModeSnapshot = { unit: null, targets: [], refusals: [] };
 
 /** Neutral sample of optional move mode: scene markers and the same choices as an HTML list. */
 export function MoveModeExample() {
-  const [adapter, setAdapter] = useState<'React' | 'Vue' | 'JavaScript'>('React'), [mounted, setMounted] = useState(true);
+  const adapter = useExampleAdapter(), [mounted, setMounted] = useState(true);
   const [snapshot, setSnapshot] = useState<MoveModeSnapshot>(OFF), [log, setLog] = useState<readonly string[]>([]), [error, setError] = useState<string | null>(null);
   const container = useRef<HTMLDivElement>(null), session = useRef<MoveModeSession | null>(null);
   useEffect(() => {
-    if (!mounted) return;
+    if (!mounted || !adapter) return;
     let active = true, view: MoveModeSession | undefined, stop: (() => void)[] = [];
     setError(null); setSnapshot(OFF); setLog([]);
     void (async () => {
@@ -30,7 +31,7 @@ export function MoveModeExample() {
   }, []);
   const moving = moveModeUnits.find(entry => entry.id === snapshot.unit);
   return <section className="datacenter-example" aria-label="Move mode">
-    <div className="adapter-example-tabs">{(['React', 'Vue', 'JavaScript'] as const).map(value => <button key={value} aria-pressed={adapter === value} className={adapter === value ? 'active' : ''} onClick={() => { setAdapter(value); setMounted(true); }}>{value}</button>)}<button className="adapter-remount" onClick={() => setMounted(value => !value)}>{mounted ? 'Unmount scene' : 'Mount scene'}</button></div>
+    <div className="adapter-example-tabs"><button className="adapter-remount" onClick={() => setMounted(value => !value)}>{mounted ? 'Unmount scene' : 'Mount scene'}</button></div>
     <div className="adapter-example-surface" data-adapter={adapter}>{mounted ? <div key={adapter} ref={container} className="datacenter-canvas" /> : <div className="adapter-example-unmounted">Scene unmounted</div>}</div>
     {error && <p role="alert">{error}</p>}
     <p role="status">{moving ? `Moving ${moving.label}: ${snapshot.targets.length} compatible ${snapshot.targets.length === 1 ? 'place' : 'places'}` : 'Select a parcel, tote or pallet to move it.'}</p>

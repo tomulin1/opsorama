@@ -3,15 +3,16 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { domainKitsDefinition, updateDomainKits, type DomainKitsOptions, type DomainKitsSession } from '../../../examples/domain-kits-data';
 import type { SceneRenderer } from '@opsorama/three';
+import { useExampleAdapter } from './example-adapter';
 
 export function DomainKitsExample() {
-  const [adapter, setAdapter] = useState<'React' | 'Vue' | 'JavaScript'>('React'), [mounted, setMounted] = useState(true);
+  const adapter = useExampleAdapter(), [mounted, setMounted] = useState(true);
   const [options, setOptions] = useState<DomainKitsOptions>({ valveClosed: false, midnight: false });
   const [selected, setSelected] = useState<string | null>(null), [error, setError] = useState<string | null>(null);
   const container = useRef<HTMLDivElement>(null), session = useRef<DomainKitsSession | null>(null), renderer = useRef<SceneRenderer | null>(null);
   const latest = useRef(options); latest.current = options;
   useEffect(() => {
-    if (!mounted) return;
+    if (!mounted || !adapter) return;
     let active = true, view: DomainKitsSession | undefined, unsubscribe: (() => void) | undefined;
     setError(null); setSelected(null);
     const ready = (value: SceneRenderer) => { if (active) renderer.current = value; };
@@ -27,7 +28,7 @@ export function DomainKitsExample() {
   useEffect(() => { if (session.current) updateDomainKits(session.current.store, options); }, [options]);
   const toggle = (key: keyof DomainKitsOptions, label: string) => <label>{label} <input aria-label={label} type="checkbox" checked={options[key]} onChange={event => setOptions(value => ({ ...value, [key]: event.target.checked }))} /></label>;
   return <section className="datacenter-example" aria-label="Domain kits">
-    <div className="adapter-example-tabs">{(['React', 'Vue', 'JavaScript'] as const).map(value => <button key={value} aria-pressed={adapter === value} className={adapter === value ? 'active' : ''} onClick={() => { setAdapter(value); setMounted(true); }}>{value}</button>)}<button className="adapter-remount" onClick={() => setMounted(value => !value)}>{mounted ? 'Unmount scene' : 'Mount scene'}</button></div>
+    <div className="adapter-example-tabs"><button className="adapter-remount" onClick={() => setMounted(value => !value)}>{mounted ? 'Unmount scene' : 'Mount scene'}</button></div>
     <div className="adapter-example-surface" data-adapter={adapter}>{mounted ? <div key={adapter} ref={container} className="datacenter-canvas" /> : <div className="adapter-example-unmounted">Scene unmounted</div>}</div>
     {error && <p role="alert">{error}</p>}
     <div className="datacenter-controls">{toggle('valveClosed', 'Valve closed')}{toggle('midnight', 'Midnight palette')}</div>

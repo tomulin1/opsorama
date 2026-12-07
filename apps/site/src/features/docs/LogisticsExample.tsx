@@ -3,15 +3,16 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { logisticsDefinition, updateLogistics, type LogisticsSession } from '../../../examples/logistics-data';
 import type { SceneRenderer } from '@opsorama/three';
+import { useExampleAdapter } from './example-adapter';
 
 export function LogisticsExample() {
-  const [adapter, setAdapter] = useState<'React' | 'Vue' | 'JavaScript'>('React'), [mounted, setMounted] = useState(true);
+  const adapter = useExampleAdapter(), [mounted, setMounted] = useState(true);
   const [open, setOpen] = useState(false), [midnight, setMidnight] = useState(false);
   const [selected, setSelected] = useState<string | null>(null), [error, setError] = useState<string | null>(null);
   const container = useRef<HTMLDivElement>(null), session = useRef<LogisticsSession | null>(null), renderer = useRef<SceneRenderer | null>(null);
   const latest = useRef({ open, midnight }); latest.current = { open, midnight };
   useEffect(() => {
-    if (!mounted) return;
+    if (!mounted || !adapter) return;
     let active = true, view: LogisticsSession | undefined, unsubscribe: (() => void) | undefined;
     setError(null); setSelected(null);
     const ready = (value: SceneRenderer) => { if (active) renderer.current = value; };
@@ -26,7 +27,7 @@ export function LogisticsExample() {
   }, [adapter, mounted]);
   useEffect(() => { if (session.current) updateLogistics(session.current.store, open, midnight); }, [open, midnight]);
   return <section className="datacenter-example" aria-label="Logistics kit">
-    <div className="adapter-example-tabs">{(['React', 'Vue', 'JavaScript'] as const).map(value => <button key={value} aria-pressed={adapter === value} className={adapter === value ? 'active' : ''} onClick={() => { setAdapter(value); setMounted(true); }}>{value}</button>)}<button className="adapter-remount" onClick={() => setMounted(value => !value)}>{mounted ? 'Unmount scene' : 'Mount scene'}</button></div>
+    <div className="adapter-example-tabs"><button className="adapter-remount" onClick={() => setMounted(value => !value)}>{mounted ? 'Unmount scene' : 'Mount scene'}</button></div>
     <div className="adapter-example-surface" data-adapter={adapter}>{mounted ? <div key={adapter} ref={container} className="datacenter-canvas" /> : <div className="adapter-example-unmounted">Scene unmounted</div>}</div>
     {error && <p role="alert">{error}</p>}
     <div className="datacenter-controls"><label>Open dock <input aria-label="Open dock" type="checkbox" checked={open} onChange={event => setOpen(event.target.checked)} /></label><label>Midnight palette <input aria-label="Midnight palette" type="checkbox" checked={midnight} onChange={event => setMidnight(event.target.checked)} /></label></div>
