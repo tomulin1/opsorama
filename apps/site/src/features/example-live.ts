@@ -1,6 +1,7 @@
 import type { WarehouseEvent, WarehouseSnapshot } from './warehouse/model';
 import type { AquaticsSnapshot } from './aquatics/model';
-import type { ParkingSnapshot } from './parking/model';
+import { routeTimes } from '@opsorama/core';
+import { ROUTE_GATE_POINT, arrivalRoute, departureRoute, entryQueuePlate, type CarMovement, type ParkingSnapshot } from './parking/model';
 
 /**
  * Simulated live readings for domain examples whose panels show measurements. Each function takes the scenario's mock
@@ -74,20 +75,37 @@ export function liveAquatics(base: AquaticsSnapshot, seconds: number): AquaticsS
 
 /** One cycle of the car park's arrival story, in scene seconds. */
 export const PARKING_LIVE_CYCLE = 180;
+/** Scene seconds into the cycle when the first waiting car drives in and when it leaves its bay again. */
+export const PARKING_LIVE_EVENTS = Object.freeze({ enter: 20, leave: 140 });
 /**
- * The car park live: the clock runs, and while a car waits at the entry it is let in at 0:30, parks in the first free
- * short-stay bay (zone A) with a two-hour ticket and leaves again at 2:30, so the occupancy, the free count on the guidance sign and the
- * entry counter move. Bookings and alerts keep their scenario values.
+ * The car park live: the clock runs, and while a car waits at the entry the barrier opens at 0:19, the car drives
+ * in along `arrivalRoute` to the first free short-stay bay (zone A) and parks there with a two-hour ticket, while
+ * the second waiting car moves up. At 2:20 it backs out and drives out through the exit barrier to the street along
+ * `departureRoute`. Each boom is up from a second before the car reaches it until two seconds after. Occupancy, the
+ * free count on the guidance sign and the entry and exit counters move with it. Bookings and alerts keep their
+ * scenario values.
  */
 export function liveParking(base: ParkingSnapshot, seconds: number): ParkingSnapshot {
   const time = addMinutes(base.time, Math.floor(seconds / SECONDS_PER_MINUTE)), cycle = seconds % PARKING_LIVE_CYCLE, laps = Math.floor(seconds / PARKING_LIVE_CYCLE);
   const bay = base.bays.find(record => record.zone === 'A' && !record.occupant && !record.closed);
   if (!base.gates.entry.queue || !bay) return { ...base, time };
-  const parked = cycle >= 30 && cycle < 150, entered = laps + (cycle >= 30 ? 1 : 0), left = laps + (cycle >= 150 ? 1 : 0);
-  const since = addMinutes(base.time, Math.floor((seconds - cycle + 30) / SECONDS_PER_MINUTE));
+  const { enter, leave } = PARKING_LIVE_EVENTS, arrival = arrivalRoute(bay.id), departure = departureRoute(bay.id);
+  const arriveTimes = routeTimes(arrival), leaveTimes = routeTimes(departure), parkedAt = enter + arriveTimes[arriveTimes.length - 1].arrive;
+  const leftAt = leave + leaveTimes[leaveTimes.length - 1].arrive, entryBoom = enter + arriveTimes[ROUTE_GATE_POINT.arrive].arrive, exitBoom = leave + leaveTimes[ROUTE_GATE_POINT.leave].arrive;
+  const entered = laps + (cycle >= enter ? 1 : 0), exited = laps + (cycle >= exitBoom ? 1 : 0), parked = cycle >= parkedAt && cycle < leave;
+  // The car that drives in is the one that waited first in this lap; its plate follows it into the bay and out again.
+  const plateText = entryQueuePlate(base.gates.entry.today + laps), since = addMinutes(base.time, Math.floor((seconds - cycle + parkedAt) / SECONDS_PER_MINUTE));
+  const movements: CarMovement[] = [];
+  if (cycle >= enter && cycle < parkedAt) movements.push({ plate: plateText, kind: 'arrive', bayId: bay.id, elapsed: cycle - enter });
+  if (cycle >= enter && base.gates.entry.queue > 1) movements.push({ plate: entryQueuePlate(base.gates.entry.today + laps + 1), kind: 'advance', elapsed: cycle - enter });
+  if (cycle >= leave && cycle < leftAt) movements.push({ plate: plateText, kind: 'leave', bayId: bay.id, elapsed: cycle - leave });
+  const near = (at: number) => cycle >= at - 1 && cycle < at + 2;
   return {
-    ...base, time,
-    bays: base.bays.map(record => record === bay && parked ? { ...record, occupant: { plate: '5LV 2026', since, entitlement: 'ticket', paidUntil: addMinutes(since, 120) } } : record),
-    gates: { entry: { ...base.gates.entry, today: base.gates.entry.today + entered, queue: Math.max(0, base.gates.entry.queue - (parked ? 1 : 0)) }, exit: { ...base.gates.exit, today: base.gates.exit.today + left } },
+    ...base, time, movements,
+    bays: base.bays.map(record => record === bay && parked ? { ...record, occupant: { plate: plateText, since, entitlement: 'ticket', paidUntil: addMinutes(since, 120) } } : record),
+    gates: {
+      entry: { ...base.gates.entry, open: near(entryBoom), today: base.gates.entry.today + entered, queue: base.gates.entry.queue - (cycle >= enter ? 1 : 0) },
+      exit: { ...base.gates.exit, open: near(exitBoom), today: base.gates.exit.today + exited },
+    },
   };
 }

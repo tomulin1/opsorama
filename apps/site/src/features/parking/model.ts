@@ -1,4 +1,4 @@
-import { createSceneStore, type AssetNode, type SceneNode, type SceneStore, type Vec3, type VisualState } from '@opsorama/core';
+import { createSceneStore, type AssetNode, type NodeRoute, type SceneNode, type SceneStore, type Vec3, type VisualState } from '@opsorama/core';
 import { PARKING_BAY, personHairColor, type CarVariant, type ParkingBayVariant } from '@opsorama/objects';
 
 /** Zones of the car park; the host's parking system owns the real zone and tariff definitions. */
@@ -35,10 +35,20 @@ export interface Occupant { plate: string; since: string; entitlement: Entitleme
 export interface BayRecord { id: string; zone: ZoneId; kind: ParkingBayVariant; occupant?: Occupant; closed?: string; alert?: string; }
 export interface Reservation { id: string; bayId: string; holder: string; plate: string; from: string; until: string; channel: BookingChannel; status: ReservationStatus; note?: string; }
 export interface PayStationRecord { id: 'P1' | 'P2'; label: string; status: PayStationStatus; paymentsToday: number; note: string; }
+/** A barrier: boom state, passages today and waiting cars. Waiting cars at the entry have the plates `entryQueuePlate(today + k)`. */
 export interface GateRecord { open: boolean; today: number; queue: number; }
+/**
+ * A car on the move as the host's plate recognition and guidance report it: `arrive` from the entry barrier to bay
+ * `bayId`, `leave` from bay `bayId` out through the exit barrier to the street, or `advance` from second to first
+ * place at the entry barrier. `elapsed` is seconds since the movement started; the scene draws it along
+ * `arrivalRoute`, `departureRoute` or `advanceRoute`.
+ */
+export interface CarMovement { plate: string; kind: 'arrive' | 'leave' | 'advance'; bayId?: string; elapsed: number; }
 export interface ParkingSnapshot {
   scenario: ParkingScenario; time: string; bays: readonly BayRecord[]; reservations: readonly Reservation[];
   payStations: readonly PayStationRecord[]; gates: { entry: GateRecord; exit: GateRecord };
+  /** Cars between the street, a barrier and a bay; none in the static mock snapshots. */
+  movements?: readonly CarMovement[];
 }
 
 /** Bays per zone, in the order of their row from −x to +x. */
@@ -57,6 +67,8 @@ export const isPast = (time: string, limit: string) => minutes(time) > minutes(l
 const car = (plate: string, since: string, entitlement: Entitlement = 'ticket', extra: Partial<Occupant> = {}): Occupant => ({ plate, since, entitlement, ...extra });
 /** Mock plates; real registrations come from the host's plate recognition and are personal data. */
 const plate = (n: number) => `${1 + n % 9}${String.fromCharCode(65 + n * 7 % 26)}${String.fromCharCode(65 + n * 11 % 26)} ${String(1000 + n * 379 % 9000)}`;
+/** Mock plate of the car that will be entry number `sequence` of the day, so a waiting car keeps its plate and look as it moves up. */
+export const entryQueuePlate = (sequence: number) => plate(1000 + sequence);
 function lot(occupied: Readonly<Record<string, Occupant>>, closed: Readonly<Record<string, string>> = {}, alerts: Readonly<Record<string, string>> = {}): BayRecord[] {
   return BAY_IDS.map(id => ({ id, zone: id[0] as ZoneId, kind: bayKind(id), ...(occupied[id] ? { occupant: occupied[id] } : {}), ...(closed[id] ? { closed: closed[id] } : {}), ...(alerts[id] ? { alert: alerts[id] } : {}) }));
 }
@@ -220,9 +232,38 @@ export const bayPosition = (id: string): Vec3 => {
 };
 export const bayYaw = (id: string) => id[0] === 'E' ? RAPID_HUB.yaw : ROWS[id[0] as Exclude<ZoneId, 'E'>].yaw;
 export const AISLES = Object.freeze({ north: -7, south: 9, east: 13, west: -18 });
-export const GATES = Object.freeze({ entry: v(14.5, 21.5), exit: v(11.5, 21.5) });
-/** Centre line z of the street along the south edge. */
-const STREET_Z = 27;
+export const GATES = Object.freeze({ entry: v(14.5, 19), exit: v(11.5, 19) });
+/** Centre line z of the street along the south edge; westbound traffic keeps to the north lane (right-hand traffic). */
+export const STREET_Z = 32.5;
+const LANES = Object.freeze({ westbound: STREET_Z - 1.5, eastbound: STREET_Z + 1.5 });
+/** Waiting places at the entry barrier: first right behind the boom, second further down the driveway, both facing −z. */
+const entryQueuePosition = (place: number) => v(GATES.entry[0], GATES.entry[2] + 3 + place * 5.3);
+/** Lot driving lines: westbound cars keep to the north half of the south aisle, eastbound cars to its south half, clear of the lamp posts. */
+const LOT_LANES = Object.freeze({ westbound: AISLES.south - 1.3, eastbound: AISLES.south + 1.3 });
+const CAR_PROFILE = { acceleration: 2.5, turnRate: 1.5, turnInPlaceAngle: 2.2, cornerRadius: 3, cornerSpeed: 2 } as const;
+/** Where a car stands in a bay: the parking-bay vehicle anchor, 0.1 m from the bay centre toward its mouth. */
+const parkedPosition = (bayId: string): Vec3 => { const [x, , z] = bayPosition(bayId), yaw = bayYaw(bayId); return v(x + Math.sin(yaw) * .1, z + Math.cos(yaw) * .1); };
+/** From the first waiting place through the entry barrier, west along the south aisle and nose in to a zone A bay. */
+export function arrivalRoute(bayId: string): NodeRoute {
+  if (bayId[0] !== 'A') throw new Error(`arrivalRoute drives to zone A bays only; ${bayId} is in zone ${bayId[0]}.`);
+  const [x, , z] = parkedPosition(bayId), [gx, , gz] = GATES.entry;
+  return { points: [entryQueuePosition(0), v(gx, gz), v(gx, LOT_LANES.westbound), v(x, LOT_LANES.westbound), v(x, z)], speed: 3.2, startYaw: Math.PI, endYaw: 0, profile: CAR_PROFILE };
+}
+/** Out of a zone A bay in reverse, east along the south aisle, out through the exit barrier and west along the street. */
+export function departureRoute(bayId: string): NodeRoute {
+  if (bayId[0] !== 'A') throw new Error(`departureRoute starts from zone A bays only; ${bayId} is in zone ${bayId[0]}.`);
+  const [x, , z] = parkedPosition(bayId), [gx, , gz] = GATES.exit;
+  return {
+    points: [v(x, z), v(x, LOT_LANES.eastbound), v(gx, LOT_LANES.eastbound), v(gx, gz), v(gx, LANES.westbound), v(-25, LANES.westbound)],
+    speed: 3.2, segmentSpeeds: [1.2, 3.2, 3.2, 3.2, 7], reverseSegments: 1, startYaw: 0, endYaw: -Math.PI / 2, profile: CAR_PROFILE,
+  };
+}
+/** The second waiting car moves up to the barrier after a two-second pause. */
+export const advanceRoute = (): NodeRoute => ({ points: [entryQueuePosition(1), entryQueuePosition(0)], speed: 2, stops: [{ index: 0, seconds: 2 }], startYaw: Math.PI, endYaw: Math.PI, profile: { acceleration: 2 } });
+/** Index of the barrier point in `arrivalRoute` and `departureRoute`, for timing the boom. */
+export const ROUTE_GATE_POINT = Object.freeze({ arrive: 1, leave: 3 });
+/** Through traffic: a loop along the eastbound lane and back along the westbound lane, turning at the street ends. Illustrative. */
+const TRAFFIC_LOOP: readonly Vec3[] = [v(-25, LANES.eastbound), v(25, LANES.eastbound), v(25, LANES.westbound), v(-25, LANES.westbound), v(-25, LANES.eastbound)];
 /** Loop of a car looking for a space: up the east lane, west along the north aisle, down the west lane, back along the south aisle. */
 export const SEARCH_LOOP: readonly Vec3[] = [v(AISLES.east + 1, AISLES.south), v(AISLES.east + 1, AISLES.north - 1), v(AISLES.west, AISLES.north - 1), v(AISLES.west, AISLES.south + 1), v(AISLES.east + 1, AISLES.south + 1), v(AISLES.east + 1, AISLES.south)];
 
@@ -236,15 +277,21 @@ const plateLabel = (text: string) => ({ surfaceLabel: { kind: 'text' as const, t
 
 /** Ground, surfaces, carports, lights and planting that do not depend on the snapshot. */
 export const parkingBase: readonly SceneNode[] = [
-  { id: 'ground', kind: 'ground', size: [58, 58], position: [0, 0, 5], color: '#dfe8dd' },
+  { id: 'ground', kind: 'ground', size: [58, 64], position: [0, 0, 6], color: '#dfe8dd' },
   decor('lot', 'terrain', v(-2.5, .6), { variant: 'asphalt', footprint: [38, 33.2] }),
   // The access: a two-lane street of 6 m road tiles along the south edge, a T-junction at the driveway and a two-lane
   // driveway (entry east, exit west of the dashed centre line) through the barriers into the car park.
-  decor('lane-south', 'terrain', v(13, 17.9), { variant: 'asphalt', footprint: [6, 1.6] }),
+  decor('lane-south', 'terrain', v(13, 17.6), { variant: 'asphalt', footprint: [6, 1] }),
   ...Array.from({ length: 9 }, (_, i) => -23 + i * 6).map(x => decor(`road:${x}`, 'road', v(x, STREET_Z), { variant: x === GATES.entry[0] - 1.5 ? 't-junction' : 'straight', ...(x === GATES.entry[0] - 1.5 ? { rotation: [0, Math.PI, 0] as Vec3 } : {}) })),
-  decor('driveway', 'road', v(GATES.entry[0] - 1.5, 21), { variant: 'straight', rotation: [0, Math.PI / 2, 0] }),
+  // Two tiles of driveway leave room for two waiting cars between the barriers and the street.
+  ...[20.5, 26.5].map((z, i) => decor(`driveway-${i}`, 'road', v(GATES.entry[0] - 1.5, z), { variant: 'straight', rotation: [0, Math.PI / 2, 0] })),
   decor('sidewalk-west', 'sidewalk', v(-8, STREET_Z - 3.75), { footprint: [36, 1.5] }),
   decor('sidewalk-east', 'sidewalk', v(22, STREET_Z - 3.75), { footprint: [12, 1.5] }),
+  ...([[-21, 24.5], [-9, 24.5], [3, 24.5], [23.5, 24.5]] as const).map(([x, z], i) => decor(`street-tree-${i}`, 'tree', v(x, z))),
+  ...[0, 5.5, 11].map((elapsed, i) => {
+    const look = carLook(`traffic-${i}`);
+    return decor(`traffic:${i}`, 'car', TRAFFIC_LOOP[0], { variant: look.variant, color: look.color, route: { points: [...TRAFFIC_LOOP], speed: 7, loop: true, elapsed, profile: { acceleration: 4, turnRate: 2, turnInPlaceAngle: 3.1, cornerRadius: 1.4, cornerSpeed: 3 } } });
+  }),
   decor('walkway', 'terrain', v(-2.75, 18.6), { variant: 'pavers', footprint: [24.5, 2.8] }),
   decor('verge-east', 'terrain', v(21, 7.75), { variant: 'grass', footprint: [8, 16.5] }),
   decor('rapid-hub', 'terrain', v(19.9, -6), { variant: 'asphalt', footprint: [6.8, 11] }),
@@ -273,7 +320,7 @@ export function parkingNodes(snapshot: ParkingSnapshot): SceneNode[] {
       // Zone D has 22 kW pedestal chargers at the head of each bay; zone E has DC rapid chargers with a screen message.
       if (bay.zone === 'E') {
         const message = charging ? 'CHARGING\n150 kW' : bay.occupant ? 'DONE\nPLEASE MOVE' : status === 'held' && booking ? `BOOKED\n${booking.from}` : 'FREE\n150 kW';
-        nodes.push({ id: `charger:${bay.id}`, entityId: bay.id, kind: 'asset', asset: 'rapid-charger', position: v(x + 2.9, z), rotation: [0, RAPID_HUB.yaw, 0], state: chargerState, selectable: true, options: { surfaceLabel: { kind: 'text', layout: 'multiline', text: message, color: charging ? '#9fd8ff' : bay.occupant ? '#ffcf5a' : '#8ff0c8', background: '#0f1d2c' } } });
+        nodes.push({ id: `charger:${bay.id}`, entityId: bay.id, kind: 'asset', asset: 'rapid-charger', variant: bay.occupant ? 'plugged' : 'holstered', position: v(x + 2.9, z), rotation: [0, RAPID_HUB.yaw, 0], state: chargerState, selectable: true, options: { surfaceLabel: { kind: 'text', layout: 'multiline', text: message, color: charging ? '#9fd8ff' : bay.occupant ? '#ffcf5a' : '#8ff0c8', background: '#0f1d2c' } } });
       } else nodes.push({ id: `charger:${bay.id}`, entityId: bay.id, kind: 'asset', asset: 'ev-charger', position: v(x, z - 2.9), state: chargerState, selectable: true });
     }
     if (bay.closed) nodes.push(decor(`cone:${bay.id}`, 'traffic-cone', bayPosition(bay.id)));
@@ -281,13 +328,20 @@ export function parkingNodes(snapshot: ParkingSnapshot): SceneNode[] {
   snapshot.payStations.forEach((station, i) => nodes.push({ id: `pay:${station.id}`, entityId: station.id, kind: 'asset', asset: 'pay-station', position: v(i ? 6 : -6, 18.9), rotation: [0, Math.PI, 0], state: payState(station), label: `${station.id} · ${PAY_STATUS[station.status].label}`, labelMode: 'active', selectable: true, options: { surfaceLabel: { kind: 'text', text: station.status === 'out-of-order' ? 'OUT OF ORDER' : 'PAY HERE', color: station.status === 'out-of-order' ? '#ffb4a8' : '#e9f3ff', background: '#14263d' } } }));
   for (const [id, gate] of Object.entries(snapshot.gates) as ['entry' | 'exit', GateRecord][]) {
     nodes.push({ id: `gate:${id}`, entityId: id, kind: 'asset', asset: 'gate', variant: gate.open ? 'open' : 'closed', position: GATES[id], rotation: [0, id === 'entry' ? Math.PI : 0, 0], label: `${id === 'entry' ? 'Entry' : 'Exit'} · ${gate.today} today`, labelMode: 'active', selectable: true });
-    // Waiting cars: the first inbound car waits on the driveway facing −z and the next approaches in the eastbound
-    // street lane (right-hand traffic); outbound cars queue north of the exit facing +z.
+    // Waiting cars: inbound ones on the driveway facing −z, outbound ones north of the exit facing +z. An inbound car
+    // keeps its plate and look as it moves up; one that is moving up follows `advanceRoute`.
     for (let k = 0; k < Math.min(2, gate.queue); k++) {
-      const look = carLook(`${id}-${snapshot.time}-${k}`), [x, , z] = GATES[id];
-      const pose: [Vec3, number] = id === 'exit' ? [v(x, z - 3 - k * 5.5), 0] : k === 0 ? [v(x, z + 3), Math.PI] : [v(x - 7, STREET_Z + 1.5), Math.PI / 2];
-      nodes.push(decor(`queue:${id}:${k}`, 'car', pose[0], { variant: look.variant, color: look.color, rotation: [0, pose[1], 0] }));
+      const [x, , z] = GATES[id], plateText = id === 'entry' ? entryQueuePlate(gate.today + k) : `exit-${snapshot.scenario}-${k}`, look = carLook(plateText);
+      const advance = id === 'entry' && snapshot.movements?.find(movement => movement.kind === 'advance' && movement.plate === plateText);
+      nodes.push(decor(`queue:${id}:${plateText}`, 'car', id === 'exit' ? v(x, z - 3 - k * 5.5) : entryQueuePosition(k), {
+        variant: look.variant, color: look.color, rotation: [0, id === 'entry' ? Math.PI : 0, 0], ...(advance ? { route: { ...advanceRoute(), elapsed: advance.elapsed } } : {}),
+      }));
     }
+  }
+  for (const movement of snapshot.movements ?? []) {
+    if (movement.kind === 'advance' || !movement.bayId) continue;
+    const look = carLook(movement.plate), route = movement.kind === 'arrive' ? arrivalRoute(movement.bayId) : departureRoute(movement.bayId);
+    nodes.push(decor(`moving:${movement.plate}`, 'car', route.points[0], { variant: look.variant, color: look.color, route: { ...route, elapsed: movement.elapsed }, options: plateLabel(movement.plate), label: `${movement.plate} · ${movement.kind === 'arrive' ? `to ${movement.bayId}` : `leaving ${movement.bayId}`}`, labelMode: 'active' }));
   }
   nodes.push({ id: 'sign:entrance', entityId: 'entrance', kind: 'asset', asset: 'parking-sign', position: v(19, 21.2), label: 'Guidance sign', labelMode: 'active', selectable: true, options: { surfaceLabel: { kind: 'text', layout: 'multiline', text: signText(snapshot), color: '#ffcf5a', background: '#0d1622' } } });
   const metrics = parkingMetrics(snapshot);

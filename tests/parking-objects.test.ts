@@ -14,7 +14,7 @@ const worldAnchor = (object: THREE.Object3D, name: string) => { object.updateMat
 const forward = (object: THREE.Object3D) => new THREE.Vector3(0, 0, 1).applyQuaternion(object.getWorldQuaternion(new THREE.Quaternion()));
 
 const VARIANTS: Readonly<Record<string, readonly (string | undefined)[]>> = {
-  car: ['hatchback', 'sedan', 'suv'], 'parking-bay': ['standard', 'accessible', 'ev', 'reserved'], 'bay-lock': ['raised', 'lowered'], 'pay-station': [undefined], 'rapid-charger': [undefined], 'parking-sign': [undefined], carport: [undefined],
+  car: ['hatchback', 'sedan', 'suv'], 'parking-bay': ['standard', 'accessible', 'ev', 'reserved'], 'bay-lock': ['raised', 'lowered'], 'pay-station': [undefined], 'rapid-charger': ['holstered', 'plugged'], 'parking-sign': [undefined], carport: [undefined],
 };
 /** Parts that `color` changes; every other part keeps its palette role or a fixed natural tone. */
 const COLOR_PARTS: Readonly<Record<string, readonly string[]>> = {
@@ -46,7 +46,7 @@ describe('parking objects', () => {
   });
 
   it('rejects unknown variants', () => {
-    for (const asset of ['car', 'parking-bay', 'bay-lock']) expect(() => build(asset, { variant: 'unknown' }), asset).toThrow(/Unknown/);
+    for (const asset of ['car', 'parking-bay', 'bay-lock', 'rapid-charger']) expect(() => build(asset, { variant: 'unknown' }), asset).toThrow(/Unknown/);
   });
 
   it('applies color to the documented parts only and inherits scene palette roles elsewhere', () => {
@@ -112,6 +112,17 @@ describe('parking objects', () => {
     const raised = build('bay-lock'), lowered = build('bay-lock', { variant: 'lowered' });
     expect(new THREE.Box3().setFromObject(raised).max.y).toBeGreaterThan(.5); expect(new THREE.Box3().setFromObject(lowered).max.y).toBeLessThan(.16);
     disposeObject(raised); disposeObject(lowered);
+  });
+
+  it('runs the plugged rapid-charger cable to the charge port of a sedan parked nose in at the bay', () => {
+    const charger = build('rapid-charger', { variant: 'plugged' }), bay = worldAnchor(charger, 'bay').position;
+    // A parking-bay vehicle anchor sits 0.1 m toward the bay mouth and turns the car to face the charger.
+    const car = build('car', { variant: 'sedan' }); car.position.set(bay.x, 0, bay.z + .1); car.rotation.y = Math.PI;
+    const port = worldAnchor(car, 'charge-port').getWorldPosition(new THREE.Vector3());
+    const plug = new THREE.Box3().setFromObject(named(charger, 'rapid-connector').find(mesh => mesh.position.z > 1)!).getCenter(new THREE.Vector3());
+    expect(plug.distanceTo(port)).toBeLessThan(.15);
+    expect(named(charger, 'rapid-cable')).toHaveLength(2); expect(named(build('rapid-charger'), 'rapid-connector')).toHaveLength(2);
+    disposeObject(charger); disposeObject(car);
   });
 
   it('places label surfaces on their faces and hides the placeholders', () => {

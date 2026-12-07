@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { validateScene, type AssetNode, type SceneNode } from '@opsorama/core';
 import { assetValidator } from '@opsorama/three';
 import { PARKING_BAY, catalogAssets } from '@opsorama/objects';
-import { liveParking, PARKING_LIVE_CYCLE } from '../apps/site/src/features/example-live';
-import { BAY_IDS, SCENARIOS, ZONE_BAYS, activeReservation, applyParkingSnapshot, bayPosition, bayState, bayStatus, createParkingStore, parkingMetrics, parkingNodes, signText, zoneCounts, type ParkingScenario } from '../apps/site/src/features/parking/model';
+import { liveParking, PARKING_LIVE_CYCLE, PARKING_LIVE_EVENTS } from '../apps/site/src/features/example-live';
+import { BAY_IDS, SCENARIOS, arrivalRoute, entryQueuePlate, ZONE_BAYS, activeReservation, applyParkingSnapshot, bayPosition, bayState, bayStatus, createParkingStore, parkingMetrics, parkingNodes, signText, zoneCounts, type ParkingScenario } from '../apps/site/src/features/parking/model';
 
 const asset = (nodes: readonly SceneNode[], id: string) => nodes.find(node => node.id === id) as AssetNode;
 const scenarios = Object.keys(SCENARIOS) as ParkingScenario[];
@@ -76,7 +76,18 @@ describe('car park dashboard model', () => {
     expect(parkingMetrics(at(160)).free).toBe(free); expect(at(160).gates.exit.today).toBe(base.gates.exit.today + 1);
     expect(parkingMetrics(at(PARKING_LIVE_CYCLE + 40)).free).toBe(free - 1);
     expect(at(60).time).toBe('12:36');
-    for (const seconds of [0, 40, 160]) expect(errors(parkingNodes(at(seconds)))).toEqual([]);
+    for (const seconds of [0, 25, 40, 150, 160]) expect(errors(parkingNodes(at(seconds)))).toEqual([]);
+    // The waiting car drives in along its route and keeps its plate from the queue to the bay and out again.
+    const first = entryQueuePlate(base.gates.entry.today), second = entryQueuePlate(base.gates.entry.today + 1);
+    expect(parkingNodes(at(10)).some(node => node.id === `queue:entry:${first}`)).toBe(true); expect(at(10).gates.entry.open).toBe(false);
+    const driving = parkingNodes(at(25)), mover = asset(driving, `moving:${first}`);
+    expect(mover.route?.points[0]).toEqual(arrivalRoute('A05').points[0]); expect(mover.route?.elapsed).toBe(5);
+    expect(asset(driving, `queue:entry:${second}`).route?.elapsed).toBe(5); expect(driving.some(node => node.id === `queue:entry:${first}`)).toBe(false);
+    expect(at(40).bays.find(record => record.id === 'A05')?.occupant?.plate).toBe(first); expect(at(40).movements).toEqual([{ plate: second, kind: 'advance', elapsed: 20 }]);
+    expect(asset(parkingNodes(at(150)), `moving:${first}`).route?.reverseSegments).toBe(1);
+    const boom = (seconds: number) => at(seconds).gates;
+    expect(boom(PARKING_LIVE_EVENTS.enter + 1).entry.open).toBe(true); expect(boom(PARKING_LIVE_EVENTS.enter + 8).entry.open).toBe(false);
+    expect([...Array(40).keys()].map(i => boom(PARKING_LIVE_EVENTS.leave + i).exit.open).filter(Boolean).length).toBe(3);
     // Without a waiting car only the clock runs.
     expect(liveParking(SCENARIOS.evening, 100).bays).toBe(SCENARIOS.evening.bays);
   });

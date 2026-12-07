@@ -68,7 +68,7 @@ export const carDescriptor = parking({
   locomotion: 'The two front wheels (car-steering-pivot) steer along the driven curve, atan(wheelbase * turnRate / speed) with the variant wheelbase (2.55–2.85 m), up to 0.6 rad either way; they keep their angle at stops and turn straight when the route or controller ends. The tires do not roll.',
   anchors: [
     { name: 'driver', purpose: 'Ground point beside the driver door on the left (+x) side, where a person gets in or out.' },
-    { name: 'charge-port', purpose: 'Charging flap on the left rear quarter, for a cable from an EV charger.' },
+    { name: 'charge-port', purpose: 'Charging flap on the right front wing, for a cable from an EV charger; a rapid-charger in variant plugged reaches it when the car is parked nose in at the charger bay anchor.' },
     { name: 'plate', purpose: 'Centre of the rear number plate.' },
     { name: 'top', purpose: 'Roof centre, for a label.' },
   ],
@@ -163,7 +163,8 @@ export const payStationDescriptor = parking({
 export const rapidChargerDescriptor = parking({
   asset: 'rapid-charger', name: 'Rapid charger', purpose: 'A DC rapid charger column with a large screen, two holstered connectors and light strips for the charging state, for EV hubs, car parks and fleet depots.',
   bounds: { min: [-.44, 0, -.33], max: [.44, 2.1, .33] },
-  note: 'A rounded 0.72 × 0.5 m column on a 0.88 × 0.66 m plinth, 2.1 m tall, facing +z; connectors hang on both sides (0.88 m across). The screen is centred at 1.42 m. The bay anchor marks the centre of a 5 m bay in front.',
+  largest: { node: { variant: 'plugged' }, bounds: { min: [-.45, 0, -.33], max: [1.13, 2.1, 1.48] } },
+  note: 'A rounded 0.72 × 0.5 m column on a 0.88 × 0.66 m plinth, 2.1 m tall, facing +z; connectors hang on both sides (0.88 m across). The screen is centred at 1.42 m. The bay anchor marks the centre of a 5 m bay in front. Variant plugged runs the +x cable to RAPID_CHARGER.port, 1.4 m in front and 0.9 m to the +x side, where a car parked nose in at the bay anchor has its charge port.',
   colorRole: 'accent', colorParts: 'the crown',
   roles: [
     { role: 'accent', parts: 'Crown' },
@@ -174,9 +175,12 @@ export const rapidChargerDescriptor = parking({
     { role: 'text', parts: 'Lightning mark and placeholder screen rows' },
     ...stateRoles(['normal', 'busy', 'warning', 'critical', 'inactive'], 'Front light strips'),
   ],
-  options: [surfaceLabelOption('the screen, such as host-supplied power, price or a message; it replaces the placeholder rows'), stateOption],
+  options: [
+    { field: 'variant', type: "'holstered' | 'plugged'", default: 'holstered', update: 'rebuild', description: 'Both connectors in their holsters, or the +x connector plugged into a car at the bay: its cable runs to RAPID_CHARGER.port. The host sets it from the charging session.', samples: [{ variant: 'plugged' }] },
+    surfaceLabelOption('the screen, such as host-supplied power, price or a message; it replaces the placeholder rows'), stateOption,
+  ],
   states: lampStates(['normal', 'busy', 'warning', 'critical', 'inactive'], 'Only the two front light strips: normal green (available), busy blue (charging), warning amber (for example a finished car still plugged in), critical red (fault), inactive unlit (off or held for a booking).', 'Name the session or fault in the node label or the host HTML list.'),
-  staticPose: 'Always static; the cables do not move.',
+  staticPose: 'Always static; switching the variant rebuilds the cable without an animation.',
   anchors: [
     { name: 'plug', purpose: 'Connector on the +x side, where a cable meets a car charge port.' },
     { name: 'screen', purpose: 'Centre of the screen.' },
@@ -186,7 +190,7 @@ export const rapidChargerDescriptor = parking({
   hit: 'Every visible mesh of the charger.',
   relationships: 'Stand it at the head of a parking-bay (variant ev); the host owns charging sessions, power, pricing and faults.',
   textures: 'Screen artwork only, owned by the instance.',
-  limits: ['No charging, power or payment logic; the cables are decorative and never reach a car.'],
+  limits: ['No charging, power or payment logic.', 'The plugged cable ends at a fixed point for a car parked nose in at the bay anchor; it does not follow other positions or body styles exactly.'],
 });
 
 export const parkingSignDescriptor = parking({

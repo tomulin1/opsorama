@@ -11,6 +11,7 @@ import { PARKING_BAY } from './surfaces';
 export type CarVariant = 'hatchback' | 'sedan' | 'suv';
 export type ParkingBayVariant = 'standard' | 'accessible' | 'ev' | 'reserved';
 export type BayLockVariant = 'raised' | 'lowered';
+export type RapidChargerVariant = 'holstered' | 'plugged';
 
 const metal = { metalness: .35, roughness: .35 } as const;
 /** Natural tones that no palette role changes. */
@@ -118,7 +119,7 @@ export function createCar(node: AssetNode, context?: MaterialContext): THREE.Obj
   block(car, [.36, .03, .004], [0, c.sill + .2, -L - .038], p.screen, 'car-plate-placeholder');
   // Mount for the rear plate's surface label, so the artwork follows each variant's length.
   const mount = new THREE.Group(); mount.name = 'car-plate-mount'; mount.position.set(0, c.sill + .2, -L - .037); mount.rotation.y = Math.PI; car.add(mount);
-  anchor(car, 'driver', [W / 2 + .5, 0, pillarZ + .3]); anchor(car, 'charge-port', [W / 2, belt - .1, -L + .7]); anchor(car, 'plate', [0, c.sill + .2, -L - .04]); anchor(car, 'top', [0, H, 0]);
+  anchor(car, 'driver', [W / 2 + .5, 0, pillarZ + .3]); anchor(car, 'charge-port', [-W / 2 - .005, belt - .14, L - .75]); anchor(car, 'plate', [0, c.sill + .2, -L - .04]); anchor(car, 'top', [0, H, 0]);
   steerWheels(car, node, steered, { wheelbase: c.front - c.rear, maxAngle: .6 });
   return car;
 }
@@ -207,19 +208,23 @@ export function createPayStation(node: AssetNode, context?: MaterialContext): TH
   return kiosk;
 }
 
-/** DC rapid charger geometry in metres: column footprint and height, the screen centre on the front face and the bay anchor distance. */
-export const RAPID_CHARGER = Object.freeze({ width: .72, depth: .5, height: 2.1, screen: [0, 1.42, .256] as const, bay: 2.9 });
+/**
+ * DC rapid charger geometry in metres: column footprint and height, the screen centre on the front face, the bay anchor
+ * distance and `port`, where the plugged cable ends: the front-right charge port of a `car` parked nose in at the bay anchor.
+ */
+export const RAPID_CHARGER = Object.freeze({ width: .72, depth: .5, height: 2.1, screen: [0, 1.42, .256] as const, bay: 2.9, port: [.9, .74, 1.4] as const });
 const RAPID_TONES = { surface: '#f1f4f7', accent: '#16a37f', structure: '#3a4656', trim: '#c3cedc', screen: '#0f1d2c', text: '#ffffff' } as const;
 /**
  * DC rapid charger facing +z: a tall rounded column with a colored crown and lightning mark, a large screen, two
  * holstered connectors on thick cables, one on each side, and light strips on both front edges that glow in the host
  * state (normal green available, busy blue charging, warning amber such as a finished car still plugged in,
- * critical red fault, inactive unlit off or reserved). The screen is a surface-label area for a host-supplied power,
- * price or message. Static. Color changes the crown.
+ * critical red fault, inactive unlit off or reserved). Variant `plugged` takes the +x connector out of its holster and
+ * runs its cable to `RAPID_CHARGER.port`, the charge port of a car parked nose in at the bay anchor. The screen is a
+ * surface-label area for a host-supplied power, price or message. Static. Color changes the crown.
  */
 export function createRapidCharger(node: AssetNode, context?: MaterialContext): THREE.Object3D {
-  const p = objectPalette(node, context, 'accent', RAPID_TONES), { width: Wc, depth: Dc, height: Hc, screen, bay } = RAPID_CHARGER;
-  const charger = new THREE.Group(); charger.name = 'rapid-charger';
+  const variant = variantOf(node, ['holstered', 'plugged'] as const, 'rapid charger'), p = objectPalette(node, context, 'accent', RAPID_TONES), { width: Wc, depth: Dc, height: Hc, screen, bay, port } = RAPID_CHARGER;
+  const charger = new THREE.Group(); charger.name = `rapid-charger-${variant}`;
   block(charger, [Wc + .16, .1, Dc + .16], [0, .05, 0], p.structure, 'rapid-plinth', { bevel: .03 });
   block(charger, [Wc, Hc - .4, Dc], [0, .1 + (Hc - .4) / 2, 0], p.surface, 'rapid-body', { bevel: .12, roughness: .4 });
   block(charger, [Wc + .02, .32, Dc + .02], [0, Hc - .16, 0], p.accent, 'rapid-crown', { bevel: .12, roughness: .4 });
@@ -231,6 +236,13 @@ export function createRapidCharger(node: AssetNode, context?: MaterialContext): 
     block(charger, [.03, 1.2, .02], [side * (Wc / 2 - .06), 1.08, Dc / 2 - .002], tone, 'rapid-status', state === 'inactive' ? { roughness: .6 } : { emissive: tone, roughness: .35 });
     // Each side carries a holstered connector on a thick cable that loops down and back up.
     block(charger, [.1, .2, .16], [side * (Wc / 2 + .04), 1.05, .05], p.structure, 'rapid-holster', { bevel: .03 });
+    if (variant === 'plugged' && side > 0) {
+      // The cable leaves the column low on the +x side, sags to the ground and rises beside the car body to its charge port.
+      const curve = new THREE.CatmullRomCurve3([[Wc / 2 + .02, .6, -.02], [Wc / 2 + .15, .2, .2], [port[0] + .16, .06, .75], [port[0] + .15, .32, port[2] - .2], [port[0] + .09, port[1] - .06, port[2]]].map(point => new THREE.Vector3(...point)));
+      part(charger, new THREE.TubeGeometry(curve, 40, .04, 10, false), p.screen, 'rapid-cable', { roughness: .6 });
+      block(charger, [.12, .12, .16], [port[0] + .04, port[1], port[2]], p.screen, 'rapid-connector', { bevel: .025 });
+      continue;
+    }
     block(charger, [.07, .16, .1], [side * (Wc / 2 + .05), 1.08, .12], p.screen, 'rapid-connector', { bevel: .025 });
     const cable = part(charger, new THREE.TorusGeometry(.26, .028, 8, 28, Math.PI), p.screen, 'rapid-cable', { roughness: .6 });
     cable.rotation.set(0, Math.PI / 2, Math.PI); cable.position.set(side * (Wc / 2 + .05), .78, -.02);

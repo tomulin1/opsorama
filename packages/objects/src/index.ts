@@ -60,7 +60,7 @@ export type { DiningTableVariant, PatioUmbrellaVariant, ServingPlatesVariant } f
 export { LAP_POOL, WADING_POOL, STARTING_BLOCK, lapPoolLaneZ } from './aquatics';
 export type { LapPoolVariant, WadingPoolVariant, SwimmerVariant, SunLoungerVariant } from './aquatics';
 export { CAR, PARKING_BAY_PARTS, PAY_STATION, RAPID_CHARGER, PARKING_SIGN, CARPORT } from './parking';
-export type { CarVariant, ParkingBayVariant, BayLockVariant } from './parking';
+export type { CarVariant, ParkingBayVariant, BayLockVariant, RapidChargerVariant } from './parking';
 export { ANIMAL_POSES, BIRD_POSES } from './animals';
 export { BARN, CROP_DEFAULT_STAGE, CROP_FIELD, CROP_STAGES, PADDOCK_FENCE } from './farm';
 export type { BarnVariant, ChickenCoopVariant, CropStage, HayBaleVariant, PaddockFenceVariant, TroughVariant } from './farm';
