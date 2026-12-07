@@ -101,7 +101,7 @@ export const PATH_COLORS = { machine: '#e3a12f', person: '#1f9d63' } as const;
  * How a crew path is drawn, in metres: a flat band this wide, its tube squashed to `flat` of its height so it lies on the
  * floor, with white chevrons inside it every `chevronSpacing` pointing the way of travel and an arrowhead at its end.
  */
-const PATH_STROKE = { width: .14, flat: .25, arrowLength: .45, arrowWidth: .42, chevronSpacing: .8, chevronLength: .06, chevronHalfWidth: .045, chevronWidth: .022 } as const;
+const PATH_STROKE = { width: .14, flat: .25, arrowLength: .28, arrowWidth: .26, chevronSpacing: .8, chevronLength: .06, chevronHalfWidth: .045, chevronWidth: .022 } as const;
 /** Color of the chevrons inside a crew path. */
 const CHEVRON_COLOR = '#ffffff';
 /**
