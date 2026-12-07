@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateScene, type MarkerNode, type PathNode, type TextNode } from '@opsorama/core';
+import { validateScene, type MarkerNode, type LineNode, type TextNode } from '@opsorama/core';
 import { createShiftGame } from '../apps/site/src/features/cutoff/rules';
 import { FLOAT_SECONDS, PATH_COLORS, floatingNodes, lightingAt, moveLabel, playNodes } from '../apps/site/src/features/cutoff/scene';
 
@@ -16,15 +16,17 @@ describe('Cut-off scene', () => {
     ]);
   });
 
-  it('draws the paths of the crew on the move only when asked, in the colors of their command rings', () => {
+  it('draws the paths of the crew on the move as thin lines with arrowheads only when asked, in the colors of their command rings', () => {
     const game = createShiftGame({ scenario: 'peak', seed: 1 });
     game.move('forklift', { kind: 'unload', dock: 'D1' });
     game.advance(1);
-    const paths = (show: boolean) => playNodes(game, [], { paths: show }).filter((node): node is PathNode => node.kind === 'path');
+    const paths = (show: boolean) => playNodes(game, [], { paths: show }).filter((node): node is LineNode => node.kind === 'line' && node.id.startsWith('path:'));
     expect(paths(false)).toEqual([]);
-    const forklift = paths(true).find(node => node.id === 'path:forklift');
+    const forklift = paths(true).find(node => node.id === 'path:forklift'), arrow = paths(true).find(node => node.id === 'path:forklift:arrow');
     expect(forklift?.color).toBe(PATH_COLORS.machine);
+    expect(forklift!.width).toBeLessThanOrEqual(.05);
     expect(forklift!.points.length).toBeGreaterThanOrEqual(2);
+    expect(arrow?.points).toContainEqual(forklift!.points.at(-1));
     expect(validateScene({ schemaVersion: 1, nodes: playNodes(game, [], { paths: true }) })).toEqual([]);
   });
 

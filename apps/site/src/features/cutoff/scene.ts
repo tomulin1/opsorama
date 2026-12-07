@@ -1,4 +1,4 @@
-import { routeDuration, type LightingPreset, type MarkerNode, type MarkerTone, type PathNode, type SceneNode, type TextNode } from '@opsorama/core';
+import { routeDuration, type LightingPreset, type MarkerNode, type LineNode, type MarkerTone, type SceneNode, type Vec3, type TextNode } from '@opsorama/core';
 import { DEPARTMENTS, GOODS_COLORS, cageOutlet, faceGoods, minutesOf, skuGoods, type DepartmentId, type EcommerceSnapshot, type LocationId } from '../ecommerce/model';
 import { DOCK_WAITING_NOTE, type Move } from '../ecommerce/simulation';
 import type { ActorView, BikeStatus, CarrierStatus, ChannelStatus, ShiftGame } from './rules';
@@ -97,16 +97,33 @@ export function playable(nodes: readonly SceneNode[], snapshot: EcommerceSnapsho
 const MAX_FLOATS = 12;
 /** Path colors, the command ring's tones: amber for the machines, green for the people. */
 export const PATH_COLORS = { machine: '#e3a12f', person: '#1f9d63' } as const;
+/** How a crew path is drawn: a thin stroke this wide and this high above the floor, with an arrowhead this long and wide at its end, in metres. */
+const PATH_STROKE = { width: .05, lift: .03, arrowLength: .4, arrowWidth: .32 } as const;
 /**
- * The way each of the crew is driving or walking now: a path along the route of its current trip, from where the trip began
- * to where it ends, which goes when the actor arrives. Actors standing still have none.
+ * The way each of the crew is driving or walking now: a thin line on the floor along the route of its current trip, from
+ * where the trip began to where it ends (`path:<id>`), with an arrowhead pointing into the destination
+ * (`path:<id>:arrow`). Both go when the actor arrives. Actors standing still have none.
  */
-export function crewPaths(nodes: readonly SceneNode[], actors: readonly Pick<ActorView, 'id'>[]): PathNode[] {
+export function crewPaths(nodes: readonly SceneNode[], actors: readonly Pick<ActorView, 'id'>[]): LineNode[] {
   const crew = new Set(actors.map(actor => actor.id));
   return nodes.flatMap(node => {
     if (node.kind !== 'asset' || !crew.has(node.id) || !node.route || node.route.loop || (node.route.elapsed ?? 0) >= routeDuration(node.route)) return [];
-    return [{ kind: 'path', id: `path:${node.id}`, points: node.route.points, color: MACHINES.has(node.id) ? PATH_COLORS.machine : PATH_COLORS.person, selectable: false }];
+    const color = MACHINES.has(node.id) ? PATH_COLORS.machine : PATH_COLORS.person;
+    const points = node.route.points.map(([x, y, z]): Vec3 => [x, y + PATH_STROKE.lift, z]);
+    const line: LineNode = { kind: 'line', id: `path:${node.id}`, points, color, width: PATH_STROKE.width, selectable: false };
+    const arrow = arrowhead(points);
+    return arrow ? [line, { kind: 'line', id: `path:${node.id}:arrow`, points: arrow, color, width: PATH_STROKE.width, selectable: false } satisfies LineNode] : [line];
   });
+}
+/** The outline of an arrowhead whose tip is the last point and which points along the last segment, or null when the path has no length. */
+function arrowhead(points: readonly Vec3[]): Vec3[] | null {
+  const tip = points[points.length - 1];
+  const from = [...points].reverse().find(point => Math.hypot(point[0] - tip[0], point[2] - tip[2]) > 1e-3);
+  if (!from) return null;
+  const length = Math.hypot(tip[0] - from[0], tip[2] - from[2]), dx = (tip[0] - from[0]) / length, dz = (tip[2] - from[2]) / length;
+  const back = Math.min(PATH_STROKE.arrowLength, length), half = PATH_STROKE.arrowWidth / 2;
+  const wing = (side: number): Vec3 => [tip[0] - dx * back - dz * half * side, tip[1], tip[2] - dz * back + dx * half * side];
+  return [wing(1), tip, wing(-1), wing(1)];
 }
 
 /** What the game scene adds to the simulation's nodes. */

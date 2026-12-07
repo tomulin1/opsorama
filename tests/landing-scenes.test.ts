@@ -29,7 +29,7 @@ describe('home page scenes', () => {
     clock.mockRestore();
     // The scene source notifies its binding asynchronously.
     await new Promise(resolve => setTimeout(resolve, 0));
-    expect(scene.store.getSnapshot().nodes.some(node => node.kind === 'path')).toBe(true);
+    expect(scene.store.getSnapshot().nodes.some(node => node.kind === 'line' && node.id.startsWith('path:'))).toBe(true);
     stop();
     expect(scene.metrics?.dark).toBe(true);
     scene.dispose();
