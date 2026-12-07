@@ -78,7 +78,9 @@ export interface ZoomControlProps<T> {
   format?: ZoomFormat;
   /** Host-sampled frames per second after a divider; null shows a placeholder, undefined hides it. */
   fps?: number | null; reset?: boolean; onReset?: () => void; disabled?: boolean;
-  caption?: T; icons?: { zoomIn?: T; zoomOut?: T; reset?: T }; labels?: Partial<ZoomLabels>;
+  /** Optional visible label before the controls, such as 'Zoom'. Default: none; the group keeps its accessible name from `labels.group`. */
+  caption?: T;
+  icons?: { zoomIn?: T; zoomOut?: T; reset?: T }; labels?: Partial<ZoomLabels>;
   id?: string; className?: string; style?: PanelStyle;
   /** compact: 26 px buttons, the default everywhere. comfortable: 30 px buttons. Coarse pointers keep 44 px targets in both. */
   density?: 'compact' | 'comfortable';
