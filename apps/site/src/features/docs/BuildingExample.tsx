@@ -5,14 +5,15 @@ import { isNodeVisible, nodeView, setNodeView, type ChildrenLoadState, type Scen
 import { BUILDING_TYPES, BUILDING_TYPE_LABELS, isBuilding, type BuildingType } from '@opsorama/objects';
 import type { SceneRenderer } from '@opsorama/three';
 import type { BuildingSession, BuildingStateCallback } from '../../../examples/building-data';
+import { useExampleAdapter } from './example-adapter';
 
 export function BuildingExample() {
-  const [adapter, setAdapter] = useState<'React' | 'Vue' | 'JavaScript'>('React'), [mounted, setMounted] = useState(true);
+  const adapter = useExampleAdapter(), [mounted, setMounted] = useState(true);
   const [snapshot, setSnapshot] = useState<SceneSnapshot>(), [states, setStates] = useState<Record<string, ChildrenLoadState>>({});
   const [error, setError] = useState<string>(), [objects, setObjects] = useState(0), [geometries, setGeometries] = useState(0);
   const container = useRef<HTMLDivElement>(null), session = useRef<BuildingSession>(null), renderer = useRef<SceneRenderer>(null);
   useEffect(() => {
-    if (!mounted) return;
+    if (!mounted || !adapter) return;
     let active = true, view: BuildingSession | undefined, unsubscribe: (() => void) | undefined;
     setError(undefined); setSnapshot(undefined); setStates({}); setObjects(0);
     const onState: BuildingStateCallback = (id, state, failure) => { if (active) { setStates(value => ({ ...value, [id]: state })); if (failure) setError(failure.message); } };
@@ -27,7 +28,7 @@ export function BuildingExample() {
   }, [adapter, mounted]);
   const selected = snapshot?.nodes.find(node => node.id === snapshot.selection?.nodeId);
   return <section aria-label="Building containers">
-    <div className="adapter-example-tabs">{(['React', 'Vue', 'JavaScript'] as const).map(value => <button key={value} aria-pressed={adapter === value} className={adapter === value ? 'active' : ''} onClick={() => { setAdapter(value); setMounted(true); }}>{value}</button>)}<button className="adapter-remount" onClick={() => setMounted(value => !value)}>{mounted ? 'Unmount scene' : 'Mount scene'}</button></div>
+    <div className="adapter-example-tabs"><button className="adapter-remount" onClick={() => setMounted(value => !value)}>{mounted ? 'Unmount scene' : 'Mount scene'}</button></div>
     <div className="adapter-example-surface">{mounted ? <div key={adapter} ref={container} className="building-canvas" /> : <div className="adapter-example-unmounted">Scene unmounted</div>}</div>
     <p>Hover over a building to peek. Open it to keep the cutaway visible while inspecting its contents. Each building loads independently.</p>
     {error && <p role="alert">{error}</p>}

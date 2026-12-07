@@ -33,9 +33,9 @@ test('catalog displays expose valid settings, snippets, artwork and remount clea
 });
 
 test('all native adapters update display inputs and screen artwork, resize, select and dispose', async ({ page }) => {
-  const errors: string[] = []; page.on('pageerror', error => errors.push(error.message)); await page.goto('/examples/displays');
+  const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   for (const adapter of ['React', 'Vue', 'JavaScript']) {
-    await page.getByRole('button', { name: adapter, exact: true }).click(); await expect(page.locator('canvas')).toHaveCount(1);
+    await page.goto(`/examples/displays?adapter=${adapter.toLowerCase()}`); await expect(page.locator('canvas')).toHaveCount(1);
     for (const [asset, name] of [['monitor', 'Monitor / screen'], ['information-board', 'Information board'], ['led-display', 'LED numeric display'], ['analog-clock', 'Analog clock'], ['digital-clock', 'Digital clock'], ['stopwatch', 'Stopwatch'], ['countdown-timer', 'Countdown timer']]) {
       await page.getByLabel('Display model').selectOption(asset); await expect(page.getByRole('button', { name: `Select ${name}`, exact: true })).toBeVisible();
       if (asset === 'monitor' || asset === 'information-board') await page.getByLabel('Screen text').fill('Queue\n12 pending');

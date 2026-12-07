@@ -60,6 +60,8 @@ test('generic panels support native content, controlled updates and teardown acr
   await page.goto('/docs/data-panels');
   await expect(page.getByRole('heading', { name: 'Panels', exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Generic panel samples' }).locator('.dp-panel')).toHaveCount(11);
+  // The documentation mounts one adapter: the panels look the same in each, so no framework switcher is shown there.
+  await expect(page.getByRole('region', { name: 'Generic panel samples' }).getByRole('button', { name: 'Vue', exact: true })).toHaveCount(0);
 });
 
 test('plain JS preserves focused rows through updates and cleans up its roots', async ({ page }) => {

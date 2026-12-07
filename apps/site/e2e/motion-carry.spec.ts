@@ -12,7 +12,7 @@ test('pickers carry order parcels from the shelf to the packing bench in every a
   await page.screenshot({ path: 'artifacts/motion-carry-react.png' });
   await expect(events.filter({ hasText: 'put down' }).first()).toBeVisible({ timeout: 40_000 });
   for (const adapter of ['Vue', 'JavaScript']) {
-    await page.getByRole('button', { name: adapter, exact: true }).click();
+    await page.goto(`/examples/motion?adapter=${adapter.toLowerCase()}`);
     await expect(page.locator('.adapter-example-surface canvas')).toHaveCount(1);
     await expect(carrying.first()).toBeVisible({ timeout: 40_000 });
     await page.screenshot({ path: `artifacts/motion-carry-${adapter.toLowerCase()}.png` });

@@ -4,17 +4,18 @@ import { type AssetNode, type SceneSettings } from '@opsorama/core';
 import { validateSurfaceLabel } from '@opsorama/objects';
 import { catalogObjects, objectNode } from './objects';
 import { ObjectDisplayControls } from './ObjectDisplayControls';
+import { useExampleAdapter } from './example-adapter';
 
 const displays = catalogObjects.filter(item => item.category === 'Displays & time');
 export function DisplayExample() {
-  const [adapter, setAdapter] = useState<'React' | 'Vue' | 'JavaScript'>('React'), [mounted, setMounted] = useState(true);
+  const adapter = useExampleAdapter(), [mounted, setMounted] = useState(true);
   const [node, setNode] = useState<AssetNode>(() => ({ ...objectNode(displays[0]), label: displays[0].name, scale: [2.5, 2.5, 2.5], options: { surfaceLabel: { kind: 'text', layout: 'multiline', text: 'Operations\nAll systems ready' } } } as AssetNode));
   const [motion, setMotion] = useState(false), [paused, setPaused] = useState(false), [error, setError] = useState<string>();
   const container = useRef<HTMLDivElement>(null), session = useRef<{ update(node: AssetNode): void; configure(settings: Partial<SceneSettings>): void; dispose(): void } | null>(null);
   const latest = useRef({ node, motion, paused }); latest.current = { node, motion, paused };
   const item = useMemo(() => displays.find(item => item.asset === node.asset)!, [node.asset]);
   useEffect(() => {
-    if (!mounted) return;
+    if (!mounted || !adapter) return;
     let active = true, view: typeof session.current = null; setError(undefined);
     void (async () => {
       const mount = adapter === 'React' ? (await import('../../../examples/display-react')).mountDisplayReact : adapter === 'Vue' ? (await import('../../../examples/display-vue')).mountDisplayVue : (await import('../../../examples/display-javascript')).mountDisplayJavaScript;
@@ -26,7 +27,7 @@ export function DisplayExample() {
   useEffect(() => { session.current?.update(node); }, [node]);
   useEffect(() => { session.current?.configure({ motion, paused }); }, [motion, paused]);
   return <section className="adapter-example" aria-label="Displays and time">
-    <div className="adapter-example-tabs">{(['React', 'Vue', 'JavaScript'] as const).map(name => <button key={name} aria-pressed={adapter === name} onClick={() => { setAdapter(name); setMounted(true); }}>{name}</button>)}<button onClick={() => setMounted(value => !value)}>{mounted ? 'Unmount scene' : 'Mount scene'}</button></div>
+    <div className="adapter-example-tabs"><button onClick={() => setMounted(value => !value)}>{mounted ? 'Unmount scene' : 'Mount scene'}</button></div>
     <div className="adapter-example-surface">{mounted ? <div key={adapter} ref={container} style={{ height: 380, position: 'relative' }} /> : <p>Scene unmounted</p>}</div>
     <div className="indicator-controls">
       <label>Model<select aria-label="Display model" value={node.asset} onChange={event => { const next = displays.find(item => item.asset === event.target.value)!; setNode({ ...objectNode(next), label: next.name, scale: [2.5, 2.5, 2.5], ...(!next.display ? { options: { surfaceLabel: { kind: 'text', layout: 'multiline', text: 'Operations\nAll systems ready' } } as const } : {}) } as AssetNode); }}>{displays.map(item => <option key={item.asset} value={item.asset}>{item.name}</option>)}</select></label>
