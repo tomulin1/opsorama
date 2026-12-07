@@ -161,6 +161,26 @@ End-to-end tests (slow): `pnpm --filter @opsorama/site exec playwright install c
 
 ## License
 
-[MIT](LICENSE), copyright 2026 Tomas Jirsa. This covers the source code, procedural models, documentation and supplied SVG assets unless identified otherwise; third-party material keeps its own license; see [third-party notices](THIRD_PARTY_NOTICES.md). A "Powered by Opsorama" credit is welcome but optional.
+[MIT](LICENSE), copyright 2026 Tomas Jirsa. This covers the source code, procedural models, documentation and supplied SVG assets unless identified otherwise; third-party material keeps its own license; see [third-party notices](THIRD_PARTY_NOTICES.md).
+
+### Crediting Opsorama
+
+If Opsorama helps your project, we would appreciate a link to [opsorama.dev](https://opsorama.dev), for example in your README, documentation, an about page or an application footer. It helps other people find the toolkit and keeps the project going. This is a request, not a license condition: the MIT License only requires that you keep the copyright and permission notice, and you may leave the credit out, for example in white-label or internal applications.
+
+Copy whichever form fits:
+
+```md
+Built with [Opsorama](https://opsorama.dev)
+```
+
+```md
+[![Built with Opsorama](https://img.shields.io/badge/built_with-Opsorama-4C70A6)](https://opsorama.dev)
+```
+
+```html
+<a href="https://opsorama.dev">Powered by Opsorama</a>
+```
+
+Brand assets and usage guidance are in [the brand guide](docs/BRAND.md).
 
 Contact: [contact@opsorama.dev](mailto:contact@opsorama.dev) · [Website](https://opsorama.dev) · [GitHub](https://github.com/tomulin1/opsorama)
