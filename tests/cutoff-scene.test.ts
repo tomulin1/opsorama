@@ -16,7 +16,7 @@ describe('Cut-off scene', () => {
     ]);
   });
 
-  it('draws the paths of the crew on the move as thin lines with arrowheads only when asked, in the colors of their command rings', () => {
+  it('draws the paths of the crew on the move as flat bands with chevrons and an arrowhead only when asked, in the colors of their command rings', () => {
     const game = createShiftGame({ scenario: 'peak', seed: 1 });
     game.move('forklift', { kind: 'unload', dock: 'D1' });
     game.advance(1);
@@ -24,9 +24,10 @@ describe('Cut-off scene', () => {
     expect(paths(false)).toEqual([]);
     const forklift = paths(true).find(node => node.id === 'path:forklift'), arrow = paths(true).find(node => node.id === 'path:forklift:arrow');
     expect(forklift?.color).toBe(PATH_COLORS.machine);
-    expect(forklift!.width).toBeLessThanOrEqual(.05);
+    expect(forklift!.width).toBeLessThanOrEqual(.15);
     expect(forklift!.points.length).toBeGreaterThanOrEqual(2);
     expect(arrow?.points).toContainEqual(forklift!.points.at(-1));
+    expect(paths(true).find(node => node.id === 'path:forklift:chevrons')?.color).toBe('#ffffff');
     expect(validateScene({ schemaVersion: 1, nodes: playNodes(game, [], { paths: true }) })).toEqual([]);
   });
 
