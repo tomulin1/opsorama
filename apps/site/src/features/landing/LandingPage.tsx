@@ -2,16 +2,17 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, ChevronLeft, ChevronRight, GripHorizontal, Maximize2, Minimize2 } from 'lucide-react';
-import { DashboardProvider, NodeHtml, SceneCanvas, useScene, useSceneStore } from '@opsorama/react';
-import { ActionRing, type MetricAction } from '@opsorama/react/ui';
-import type { SceneLoadState, SceneRenderer } from '@opsorama/three';
+import { DashboardProvider, SceneCanvas, useScene, useSceneStore } from '@opsorama/react';
+import type { MetricAction } from '@opsorama/react/ui';
+import type { SceneLoadState, ScenePointerEvent, SceneRenderer } from '@opsorama/three';
 import { catalogAssets } from '@opsorama/objects';
 import { SiteHeader } from '@/components/toolkit/SiteHeader';
 import { ProjectLinks } from '@/components/toolkit/ProjectLinks';
 import { HudMetrics, HudZoom, useHudMetricSize } from '../example-hud';
-import { createLandingScene, LANDING_SCENE_IMAGES, type LandingScene, type LandingSceneId, type SceneMenu, type SceneMetrics } from './scenes';
+import { createLandingScene, LANDING_SCENE_IMAGES, type LandingScene, type LandingSceneId, type SceneCommands, type SceneMetrics } from './scenes';
 import type { SceneSide } from './side-panels';
 import type { AgentLog } from './agent-build';
+import { useShiftCommands } from '../cutoff/commands';
 import '@opsorama/ui/styles.css';
 
 /** Later slides of the intro carousel; each names one use of the toolkit, links to the page that runs it and shows that page's scene behind the panel. */
@@ -129,14 +130,14 @@ function IntroCarousel({ active, onShow }: { active: number; onShow: (index: num
 }
 
 /** A scene's canvas and zoom controls; its feed runs while it is shown. */
-function SceneViewport({ scene, onLoaded }: { scene: LandingScene; onLoaded(): void }) {
+function SceneViewport({ scene, onLoaded, onRenderer, onPointer }: { scene: LandingScene; onLoaded(): void; onRenderer(renderer: SceneRenderer): void; onPointer(event: ScenePointerEvent): void }) {
   const renderer = useRef<SceneRenderer | null>(null), [ready, setReady] = useState<SceneRenderer | null>(null);
-  const onReady = useCallback((value: SceneRenderer) => { renderer.current = value; setReady(value); }, []);
+  const onReady = useCallback((value: SceneRenderer) => { renderer.current = value; setReady(value); onRenderer(value); }, [onRenderer]);
   const onLoad = useCallback((state: SceneLoadState) => { if (state.phase === 'loaded') onLoaded(); }, [onLoaded]);
   // The feed runs from the renderer's frames once the canvas has one.
   useEffect(() => ready ? scene.run?.(ready) : undefined, [scene, ready]);
   return <>
-    <div className="hud-scene-surface"><SceneCanvas assets={catalogAssets} className="hud-canvas" controllers={scene.controllers} wheelZoom onReady={onReady} onLoad={onLoad} /></div>
+    <div className="hud-scene-surface"><SceneCanvas assets={catalogAssets} className="hud-canvas" controllers={scene.controllers} wheelZoom onReady={onReady} onLoad={onLoad} onPointer={onPointer} /></div>
     <div className="hud-viewport-controls landing-controls"><HudZoom rendererRef={renderer} defaultZoom={scene.zoom} /></div>
   </>;
 }
@@ -174,28 +175,34 @@ function SceneHud({ metrics, side }: { metrics?: SceneMetrics; side?: SceneSide 
 }
 const noSubscribe = () => () => {}, noVersion = () => 0;
 
-/** The example's command ring, open over its node as in the example. It only shows the commands: `inert` keeps clicks and focus off it. */
-function SceneMenuRing({ menu }: { menu: SceneMenu }) {
-  useSyncExternalStore(menu.subscribe, menu.version, menu.version);
-  const ring = menu.read();
-  return ring && <NodeHtml nodeId={menu.nodeId} className="co-ring-anchor landing-ring">
-    <div inert><ActionRing layout="card" density="compact" unfold title={ring.title} label={`Commands of ${ring.title}`} tone={ring.tone} actions={ring.actions} /></div>
-  </NodeHtml>;
+/**
+ * The game's commands over its scene, as in the game: the forklift's ring stands open at first, a click on one of the crew opens
+ * theirs and its commands (Stop, Cancel next, Auto, Send truck, Move with what to take and where) go to the running shift.
+ */
+function SceneCommandsLayer({ commands, renderer, pointer }: { commands: SceneCommands; renderer: SceneRenderer | null; pointer: React.RefObject<((event: ScenePointerEvent) => void) | null> }) {
+  useSyncExternalStore(commands.subscribe, commands.version, commands.version);
+  const game = useCallback(() => commands.game, [commands]);
+  const { overlay, onPointer, message } = useShiftCommands({ game, view: commands.view(), renderer, refresh: commands.refresh, onPicking: commands.setPicking, initialActor: commands.initialActor });
+  useEffect(() => { pointer.current = onPointer; return () => { pointer.current = null; }; }, [pointer, onPointer]);
+  return <>{overlay}{message && <p className="landing-command-message" role="status" data-tone={message.tone}>{message.text}</p>}</>;
 }
 
 /** Creates the scene for `id` and disposes it when another scene replaces it or the page closes. */
 function BackgroundScene({ id }: { id: LandingSceneId }) {
   const [scene, setScene] = useState<LandingScene | null>(null), [loaded, setLoaded] = useState(false);
   const onLoaded = useCallback(() => setLoaded(true), []);
+  // The scene's clicks go to its commands, once they are mounted.
+  const [renderer, setRenderer] = useState<SceneRenderer | null>(null), pointer = useRef<((event: ScenePointerEvent) => void) | null>(null);
+  const onPointer = useCallback((event: ScenePointerEvent) => pointer.current?.(event), []);
   useEffect(() => {
     const value = createLandingScene(id);
     setScene(value);
     return () => { setScene(null); value.dispose(); };
   }, [id]);
   // Until the scene is built its panels stand greyed out and inert over the scene's image, so nothing invites a click before it works.
-  return scene && <DashboardProvider store={scene.store}><SceneViewport scene={scene} onLoaded={onLoaded} />
+  return scene && <DashboardProvider store={scene.store}><SceneViewport scene={scene} onLoaded={onLoaded} onRenderer={setRenderer} onPointer={onPointer} />
     <div className="landing-hud" data-loading={loaded ? undefined : 'true'} inert={!loaded}>{(scene.metrics || scene.side) && <SceneHud metrics={scene.metrics} side={scene.side} />}{scene.log && <AgentLogPanel log={scene.log} />}</div>
-    {loaded && scene.menu && <SceneMenuRing menu={scene.menu} />}
+    {loaded && scene.commands && <SceneCommandsLayer commands={scene.commands} renderer={renderer} pointer={pointer} />}
   </DashboardProvider>;
 }
 

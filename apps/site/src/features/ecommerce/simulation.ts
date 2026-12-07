@@ -8,7 +8,7 @@ import {
 } from './model';
 import {
   APRON_Y, BELT_END_X, BELT_Y, BELT_Z, BIKE_AT, BIKE_FROM_WEST, BIKE_GONE_EAST, CAGE_X, CART_AT_INDUCT, OUTLET_CAGE_X, OUTLET_DROPS, cageAt, CHECKOUT_X, DEFAULT_ZOOM, DOCK_Z, FEMININE, FLOOR_Y, GONDOLAS, PACK_X, PALLET_STACK, PUT_WALL_X, RACK_LEVELS, ROBOT_DECK, SHOPPERS, STACKED_PALLET, STAFF, STAGING_SPOTS, TRUCK_X, YARD_X,
-  ALONG_Z, CART_CORRAL, RACK_TURN, dockMouth, ecommerceNodes, ecommerceSlots, queuePoints, replenishSpot, warehouseNavigation,
+  ALONG_Z, CART_CORRAL, RACK_PLACES, RACK_TURN, dockMouth, ecommerceNodes, ecommerceSlots, queuePoints, replenishSpot, warehouseNavigation,
 } from './scene';
 
 /** Fixed simulation step in seconds, so the outcome does not depend on the frame rate. */
@@ -382,6 +382,11 @@ export function createEcommerceSimulation(scenario: EcommerceScenario = 'peak', 
   const palletLabel = (id: string, sku: string) => `${id.split(':')[1]} · ${sku}`;
   const inRack = (id: string) => { const placed = handling.placement(id); return placed && 'container' in placed && placed.container.startsWith('rack:') ? placed.container.slice(5) as LocationId : undefined; };
   const reservePallets = (sku: string) => [...units].filter(([id, unit]) => unit.kind === 'pallet' && unit.sku === sku && !claimed.has(id) && inRack(id)).map(([id]) => id);
+  /** A SKU's reserve pallets, the one whose rack is nearest its pick face first, so a replenishment takes the shortest drive. */
+  const nearestReserve = (sku: string) => {
+    const face = replenishSpot(SKUS[sku].pick), away = (id: string) => { const at = RACK_PLACES[inRack(id)!].position; return Math.hypot(at[0] - face[0], at[2] - face[2]); };
+    return reservePallets(sku).sort((a, b) => away(a) - away(b));
+  };
 
   // Each occupied rack position is one real pallet. A SKU announced as out of reserve has none.
   const unreserved = new Set(start.alerts.filter(alert => /no reserve/i.test(alert.task)).map(alert => alert.sku));
@@ -545,7 +550,7 @@ export function createEcommerceSimulation(scenario: EcommerceScenario = 'peak', 
   function autoReach(): Move | undefined {
     for (const [face, job] of replenishing) if (job.ready && (units.get(job.pallet)?.load ?? 0) === 0) return { kind: 'clear', face: face as LocationId };
     const low = Object.keys(onHand).filter(sku => onHand[sku] < minimum[sku] && !replenishing.has(SKUS[sku].pick) && reservePallets(sku).length).sort((a, b) => onHand[a] - onHand[b])[0];
-    if (low) return { kind: 'replenish', pallet: reservePallets(low)[0] };
+    if (low) return { kind: 'replenish', pallet: nearestReserve(low)[0] };
     const spot = staging.findIndex(Boolean);
     if (spot < 0) return undefined;
     // The emptiest rack of the SKU's family comes first, so both rows fill evenly; any free rack is the fallback.

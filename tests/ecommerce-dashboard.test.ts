@@ -137,6 +137,14 @@ describe('e-commerce dashboard model', () => {
     }
   });
 
+  it('lets the reach truck cross between the rack aisle and the return row anywhere, not only at the aisle ends', () => {
+    // A bay of R01 and the pick face F1 behind it are about a metre apart; the truck used to drive to the aisle end and back.
+    const plan = warehouseNavigation.plan({ agent: 'reach-truck', from: 'rack:R01:load-0', to: 'replen:F1:drop' });
+    expect(plan.ok && plan.route.length).toBeLessThan(2);
+    const across = warehouseNavigation.plan({ agent: 'reach-truck', from: 'aisle:R05', to: 'replen:F4:drop' });
+    expect(across.ok && across.route.length).toBeLessThan(7);
+  });
+
   it('renders every node of the peak snapshot with the shared factories', () => {
     // Surface labels draw on a DOM canvas, so this Node test builds the models without them.
     for (const original of startNodes('peak')) {

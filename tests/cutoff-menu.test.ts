@@ -80,12 +80,12 @@ describe('Cut-off commands: actor, source, target', () => {
     // the receiving check beside it, and the problem markers step aside while a command is given.
     expect(sourceMarks(reach).every(mark => mark.kind === 'source')).toBe(true);
     expect([markAnchor('rack:R12'), markAnchor(STAGING_TARGET)]).toEqual(['rack:R12', 'qa:station']);
-    const markers = (commanding: boolean) => playNodes(shift, [], commanding).filter((node): node is MarkerNode => node.kind === 'marker');
+    const markers = (commanding: boolean) => playNodes(shift, [], { commanding }).filter((node): node is MarkerNode => node.kind === 'marker');
     // The D2 truck docks and waits for its unload.
     shift.advance(60);
     expect(markers(false).length).toBeGreaterThan(0);
     expect(markers(true)).toEqual([]);
-    expect(validateScene({ schemaVersion: 1, nodes: playNodes(shift, [], true) })).toEqual([]);
+    expect(validateScene({ schemaVersion: 1, nodes: playNodes(shift, [], { commanding: true }) })).toEqual([]);
     shift.dispose();
   });
 

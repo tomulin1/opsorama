@@ -59,6 +59,10 @@
 .landing-hud { transition: opacity 240ms ease, filter 240ms ease; }
 .landing-hud[data-loading] { opacity: .45; filter: grayscale(.8); }
 @media (prefers-reduced-motion: reduce) { .landing-hud { transition: none; } }
+/* What the last command to the game's crew did, or why the game refused it; above the zoom controls, at the bottom centre. */
+.landing-command-message { position: absolute; z-index: 30; bottom: 64px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 32px); margin: 0; padding: 7px 10px; border-radius: 8px; font-size: 12px; box-shadow: 0 6px 18px rgb(32 48 64 / .16); pointer-events: none; }
+.landing-command-message[data-tone="success"] { color: #17573c; background: #e9f6f1; }
+.landing-command-message[data-tone="critical"] { color: #9b1c31; background: #fdecef; }
 .landing-controls { flex-direction: row; justify-content: flex-end; align-items: center; left: auto; }
 .landing-sections { width: 100%; padding-top: 10px; padding-bottom: 10px; }
 .landing-sections footer { align-items: center; padding-top: 0; }

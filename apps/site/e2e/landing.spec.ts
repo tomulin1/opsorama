@@ -46,9 +46,17 @@ test('home intro panel moves through the toolkit uses on request', async ({ page
   await carousel.getByRole('button', { name: 'Show slide 4: Management games' }).click();
   await expect(carousel.getByRole('link', { name: 'Play Cut-off' })).toHaveAttribute('href', '/examples/cutoff');
   await expect(page.locator('.landing-hero')).toHaveAttribute('style', /landing-scenes\/cutoff\.webp/);
-  // The game shows the forklift's command ring open over it, for show only.
-  await expect(page.locator('.landing-ring')).toContainText('Forklift', { timeout: 30_000 });
-  await expect(page.locator('.landing-ring [inert]')).toHaveCount(1);
+  // The game opens with the forklift's command ring, and its commands reach the running shift: Auto switches its assist off.
+  const forklift = page.getByRole('toolbar', { name: 'Commands of Forklift' }), auto = forklift.getByRole('switch', { name: 'Work by yourself', exact: true });
+  await expect(auto).toHaveAttribute('aria-checked', 'true', { timeout: 30_000 });
+  await auto.dispatchEvent('click');
+  await expect(auto).toHaveAttribute('aria-checked', 'false');
+  await expect(page.locator('.landing-command-message')).toContainText('Forklift waits for your commands');
+  // Move shows what the forklift can take, and Escape goes back.
+  await forklift.getByRole('button', { name: 'Move' }).dispatchEvent('click');
+  await expect(page.getByRole('status', { name: 'Giving a command' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('status', { name: 'Giving a command' })).toHaveCount(0);
   await carousel.getByRole('button', { name: 'Show slide 5: Built with AI coding agents' }).click();
   await expect(carousel.getByRole('link', { name: 'Read about validation' })).toHaveAttribute('href', '/docs/validation');
   // An agent builds the office behind the panel, and its log shows the prompt and the nodes it adds.

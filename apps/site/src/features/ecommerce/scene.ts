@@ -251,7 +251,19 @@ export const queuePoints = (lane: CheckoutId): readonly string[] => [0, 1, 2].ma
 /** Shop aisle in front of one gondola row: its browse and fill stops, and where the queues start. */
 const shopRow = (row: number) => byX([...GONDOLA_X.flatMap((x, column) => { const item = GONDOLAS[row * 4 + column]; return [[`${item.id}:browse`, x], [`${item.id}:fill`, x + .7]] as const; }), ...(row === FRONT_GONDOLA_ROW ? (Object.entries(CHECKOUT_X) as [CheckoutId, number][]).map(([id, x]) => [`row:${id}`, x] as const) : []), [`cross:${row}`, CROSS_X]]);
 const backRow = byX(backSpots.map(([id, name, x]) => [`replen:${id}:${name}`, x] as const));
-const returnRow = byX([...FACES.map(id => [`return:${id}`, PICK_FACES[id].x] as const), ['aisle-return-west', -4.5], ['aisle-return-east', 9.9], ['return:stack', PALLET_STACK[0]]]);
+const returnPlaces: readonly (readonly [string, number])[] = [...FACES.map(id => [`return:${id}`, PICK_FACES[id].x] as const), ['aisle-return-west', -4.5], ['aisle-return-east', 9.9], ['return:stack', PALLET_STACK[0]]];
+const returnRow = byX(returnPlaces);
+/** The front rack aisle from west to east, with the bays' load points; it ends at the staging lane. */
+const aislePlaces: readonly (readonly [string, number])[] = [...frontRacks.flatMap(id => { const x = RACK_PLACES[id].position[0]; return [[`aisle:${id}`, x], [`rack:${id}:load-0`, x - .65], [`rack:${id}:load-1`, x + .65]] as const; }), ['aisle-west', -4.5], ['aisle-east', 9.9], ['aisle-end', 13.2]];
+/**
+ * The rack aisle and the return row behind the pick faces are one 0.6 m wide strip of floor, so the reach truck may cross
+ * between them anywhere: each return point by a pick face or the pallet stack joins the nearest aisle points west and east of it. Without these links a truck
+ * from a bay to the pick face behind it drove to the end of the aisle and back.
+ */
+const aisleCrossings: NavEdge[] = returnPlaces.filter(([id]) => !id.startsWith('aisle-return-')).flatMap(([id, x]) => {
+  const west = aislePlaces.filter(place => place[1] <= x).sort((a, b) => b[1] - a[1])[0], east = aislePlaces.filter(place => place[1] > x).sort((a, b) => a[1] - b[1])[0];
+  return [west, east].filter(Boolean).map(place => ({ from: id, to: place![0], lane: 'rack-aisle' }));
+});
 
 /**
  * Where agents may move. Pickers circulate one way along the pick faces and
@@ -283,7 +295,7 @@ export const warehouseNavigation = createNavGraph({
   ],
   edges: [
     ...chain(['pick-west', ...pickStops.map(value => value.id), 'induct-in', 'induct', 'induct-out', 'pick-return-east', 'pick-return-west', 'pick-west'], 'pick-loop'),
-    ...link([...byX([...frontRacks.flatMap(id => { const x = RACK_PLACES[id].position[0]; return [[`aisle:${id}`, x], [`rack:${id}:load-0`, x - .65], [`rack:${id}:load-1`, x + .65]] as const; }), ['aisle-west', -4.5], ['aisle-east', 9.9], ['aisle-end', 13.2]]), 'staging-aisle'], 'rack-aisle'),
+    ...link([...byX(aislePlaces), 'staging-aisle'], 'rack-aisle'), ...aisleCrossings,
     ...link([...deepRacks.flatMap(id => [`rack:${id}:load-0`, `rack:${id}:load-1`]), 'deep-east', 'staging:0:reach'], 'rack-aisle'),
     ...link(['staging:0:reach', 'staging:1:reach', 'staging:2:reach', 'staging-aisle', 'staging:3:reach', 'staging:4:reach', 'staging:5:reach'], 'rack-aisle'),
     { from: 'aisle-west', to: 'aisle-return-west', lane: 'rack-aisle' }, { from: 'aisle-east', to: 'aisle-return-east', lane: 'rack-aisle' },
