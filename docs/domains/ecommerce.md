@@ -8,6 +8,8 @@ A shop or operations manager sees the shop floor and the warehouse that fulfils 
 
 The illustrative floor plan uses one catalog floor per process area. The shop has tiles and the warehouse has concrete. Both declare interior footprints for [contact shadows](../../packages/three/README.md#indoor-contact-shadows). Floors ignore clicks. The HTML panels name the areas and show their status.
 
+The shop and Cut-off use [industrial finishes](../../packages/objects/README.md#industrial-finishes) and [room reflections](../../packages/three/README.md#room-environment) at intensity 0.22. The dashboard starts in daylight. Cut-off adjusts the light with the shift clock. Concrete and asphalt grain, darker shelf recesses and subtle shading at carton bases remain visible on low quality, where room reflections turn off.
+
 | Area | Site | What the models show |
 | --- | --- | --- |
 | Shop floor | Shop | Twenty gondolas in six departments, one per type of goods (four each for Kitchen, Home, Outdoor and Toys, two each for Tech and Sport); each gondola shows only its department's iconic item; browsing shoppers |

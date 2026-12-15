@@ -1,6 +1,6 @@
 import { createNavGraph, resolveInteractionSlots, type AssetNode, type ControllerFactory, type ControllerRegistry, type NavEdge, type NavPoint, type ResolvedSlot, type SceneNode, type Vec3 } from '@opsorama/core';
-import { PALLET, TRUCK, assetInteractionSlots, assetMotionProfiles, personHairColor } from '@opsorama/objects';
-import { contactShadows } from '@opsorama/three';
+import { PALLET, TRUCK, assetInteractionSlots, assetMotionProfiles, catalogAssets, personHairColor, withIndustrialFinishes } from '@opsorama/objects';
+import { contactShadows, roomEnvironment } from '@opsorama/three';
 import {
   AREAS, CAGE_CAPACITY, CARRIERS, COLLECT_CAPACITY, DEPARTMENTS, HOLD_CAPACITY, LOCATIONS, OUTLETS, PUT_WALL_CAPACITY, RETURNS_TOTE_CAPACITY,
   cageCounts, departmentFacings, departmentLow, heldAt, locationState, orderArea, orderOutlet, stagedAt, stagedFor,
@@ -10,8 +10,9 @@ import { closeWallJoints } from '../example-walls';
 
 /** Finished floor level shared by the shop, warehouse and moving actors. */
 export const FLOOR_Y = .095;
+export const ecommerceAssets = withIndustrialFinishes(catalogAssets);
 /** Contact patches cover the supporting bases, leaving overhangs such as forklift tines clear. */
-export const ecommercePlugins = [contactShadows({
+export const ecommercePlugins = [roomEnvironment(.22), contactShadows({
   floorY: FLOOR_Y,
   footprints: {
     worker: [.55, .44], visitor: [.55, .44], 'security-guard': [.55, .44], 'potted-plant': [.47, .47],

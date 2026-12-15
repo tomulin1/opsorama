@@ -12,13 +12,12 @@ import { SiteHeader } from '@/components/toolkit/SiteHeader';
 import { HudMetrics, HudZoom, MetricSizeControl, useHudMetricSize } from '../example-hud';
 import { AREAS, area, orderArea, type AreaId, type EcommerceScenario, type Order } from './model';
 import { createFeedSources, feedFrameListener, publishFeed, type FeedSources } from './feed-sources';
-import { DEFAULT_ZOOM, ecommerceControllers, ecommercePlugins, orderNodeId } from './scene';
+import { DEFAULT_ZOOM, ecommerceAssets, ecommerceControllers, ecommercePlugins, orderNodeId } from './scene';
 import { createEcommerceSimulation, createEcommerceStore, type EcommerceSimulation } from './simulation';
 import {
   DockPanel, EcommerceLibrary, EcommerceSidePanel, ecommerceHudMetrics, OrderTable, StageLegend, StockPanel, type EcommerceSidePanelId,
 } from './components';
 import '@opsorama/ui/styles.css';
-import { catalogAssets } from '@opsorama/objects';
 
 const SCENARIO_LABELS: Readonly<Record<EcommerceScenario, string>> = { peak: 'Monday morning peak', steady: 'Wednesday afternoon', night: 'Sunday night shift' };
 const SCENARIO_NOTES: Readonly<Record<EcommerceScenario, string>> = {
@@ -82,7 +81,7 @@ function EcommerceViewport({ simulation, sources }: { simulation: { current: Eco
 
   return <section className="ec-viewport hud-viewport" aria-label="Online shop and fulfilment centre" data-panel-theme={panelTheme} data-expanded={expanded} data-metric-size={metricSize} data-panels-visible={panelsVisible} data-left-panel={leftPanel ?? 'none'} data-side-panel={sidePanel ?? 'none'}>
     {/* The scene stays mounted, so toggling or expanding panels never remounts the canvas. */}
-    <div className="hud-scene-surface"><SceneCanvas assets={catalogAssets} className="hud-canvas" controllers={ecommerceControllers} plugins={ecommercePlugins} wheelZoom onReady={onReady} /></div>
+    <div className="hud-scene-surface"><SceneCanvas assets={ecommerceAssets} className="hud-canvas" controllers={ecommerceControllers} plugins={ecommercePlugins} wheelZoom onReady={onReady} /></div>
 
     {panelsVisible && <div className="hud-top">
       <DataPanel className="hud-navigation" label="Shop and warehouse navigation" density="compact" slots={{ header: <div className="hud-navigation-heading"><span className="hud-symbol dp-tone" data-tone="info"><Store size={24} /></span><div className="hud-navigation-title"><span className="hud-eyebrow">DOMAIN 01 / E-COMMERCE</span><h1>Online shop &amp; fulfilment centre</h1></div><button type="button" className="hud-icon-button" aria-label={expanded ? 'Exit expanded view' : 'Expand viewport'} onClick={() => setExpanded(value => !value)}>{expanded ? <Minimize2 size={17} /> : <Maximize2 size={17} />}</button></div> }}>
