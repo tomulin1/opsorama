@@ -185,6 +185,27 @@ const stop = renderer.onFrame(frame => console.log(frame.frame, frame.time), { s
 - `onFrame(listener, { step?, maxSteps? })` runs once per rendered frame after node motion (`delta` = frame seconds × speed, 0 while paused), or with `step` (1/240–1/10 s) on a fixed simulation step before node motion: never while paused or hidden, still with motion off, at most `maxSteps` (default 4) steps per frame with the rest reported in `frame.dropped`. Listener errors go to `onError`; unsubscribing inside a listener is safe.
 - `plugins` (mount-time) are set up in order after the first scene sync and cleaned up in reverse order when the renderer is disposed. The context gives `scene`, `renderer`, `container`, `store`, `camera()`, `nodeObject(id)` (read only), `loaded`, `onFrame`, `onCameraChange` and `reportError`. Duplicate names throw; a throwing setup disposes the renderer and `createSceneRenderer` throws an error naming the plugin.
 
+### Room environment
+
+`roomEnvironment(intensity)` provides indirect light and reflections from a fixed studio room. The optional intensity is a number from 0 to 1, default 0.35. Use 0 to disable it. The plugin keeps the visible background, dims the reflections at dusk, at night and in the midnight theme, and reduces the hemisphere light to compensate for the extra illumination. Moving objects reflect the fixed room. The map contains no live scene objects.
+
+```ts
+import { createSceneStore } from '@opsorama/core';
+import { createSceneRenderer, roomEnvironment } from '@opsorama/three';
+import { withIndustrialFinishes } from '@opsorama/objects';
+import { vehiclesKit } from '@opsorama/objects/vehicles';
+
+const store = createSceneStore({ schemaVersion: 1, nodes: [
+  { id: 'van', kind: 'asset', asset: 'delivery-van' },
+] }, { lighting: 'daylight' });
+const renderer = createSceneRenderer(container, store, {
+  assets: withIndustrialFinishes(vehiclesKit), plugins: [roomEnvironment(.22)],
+});
+// Later: renderer.dispose(); store.dispose();
+```
+
+For React and Vue pass the same stable `assets` and `plugins` to `SceneCanvas`. The plugin owns one prefiltered room map per active renderer. It releases the map on low quality and recreates it when quality returns to balanced or high. Disposal releases the map and subscription. A pre-existing environment or lack of half-float render targets leaves the preset unchanged. A generation failure goes to `onError` and the renderer continues with the preset.
+
 ### Indoor contact shadows
 
 Use the optional `contactShadows` plugin for a soft patch under an upright asset on a horizontal floor. Supply the width and depth of each supporting base in local metres. Leave out overhangs such as forks. The renderer follows the asset's pivot, yaw and scale, even while the asset moves.

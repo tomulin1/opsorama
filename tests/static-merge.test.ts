@@ -35,6 +35,23 @@ function probe(object: THREE.Object3D, steps = 14): string[] {
 }
 
 describe('static part merging', () => {
+  it('multiplies normalized RGB vertex shading by the linear material color and keeps alpha separate', () => {
+    const root = new THREE.Group();
+    for (const channels of [3, 3, 4, 4]) {
+      const part = box(root, '#4080ff', [root.children.length, 0, 0]);
+      const values = new Uint8Array(part.geometry.getAttribute('position').count * channels).fill(128);
+      part.geometry.setAttribute('color', new THREE.BufferAttribute(values, channels, true));
+      part.material.vertexColors = true;
+    }
+    expect(mergeStaticParts(root)).toEqual({ meshesBefore: 4, meshesAfter: 3 });
+    const [mesh] = merged(root), color = mesh.geometry.getAttribute('color');
+    const expected = new THREE.Color('#4080ff').multiplyScalar(128 / 255);
+    expect(color.getX(0)).toBeCloseTo(expected.r);
+    expect(color.getY(0)).toBeCloseTo(expected.g);
+    expect(color.getZ(0)).toBeCloseTo(expected.b);
+    disposeObject(root);
+  });
+
   it('merges static meshes that differ only in color and keeps other materials apart', () => {
     const root = new THREE.Group();
     box(root, '#ff0000', [0, 0, 0]); box(root, '#00ff00', [1, 0, 0]); box(root, '#0000ff', [2, 0, 0]); box(root, '#ff0000', [3, 0, 0], { roughness: .2 });

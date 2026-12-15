@@ -35,6 +35,7 @@ export { createScenePointerEvent, hoverTransitions, isSelectableNode, nearestNod
 export type { PointerInput, ScenePointerEvent, ScenePointerEventType, ScenePointerType } from './pointer';
 export { setupRendererPlugins, validateRendererPlugins } from './plugins';
 export { contactShadows, type ContactShadowOptions } from './contact-shadows';
+export { roomEnvironment } from './room-environment';
 export type { PluginHost, RendererPlugin, RendererPluginContext } from './plugins';
 export { createNodeHtmlLayer, validateNodeHtmlOptions, NODE_HTML_ALIGNS, NODE_HTML_ATTRIBUTE, NODE_HTML_TRANSLATE, NODE_HTML_Z_INDEX } from './node-html';
 export type { NodeHtmlAlign, NodeHtmlHandle, NodeHtmlLayer, NodeHtmlOptions, NodeHtmlProjector, NodeHtmlState } from './node-html';

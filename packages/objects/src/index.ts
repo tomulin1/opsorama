@@ -2,6 +2,7 @@
 import './options';
 export { LAB_PALETTES, resolveLabPalette } from './laboratory';
 export { describeComposition } from './composition';
+export { withIndustrialFinishes } from './finishes';
 export type { CompositionDescriptor } from './composition';
 export type { ForkliftVariant, LoadingDockVariant } from './logistics';
 export { assetDisplayDefinitions, validateDisplay, formatDisplay } from './displays';
