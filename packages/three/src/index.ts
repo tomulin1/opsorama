@@ -34,6 +34,7 @@ export type { FrameClock, FrameClockState, FrameListenerOptions, SceneFrame } fr
 export { createScenePointerEvent, hoverTransitions, isSelectableNode, nearestNodeHit, nodeAncestors, resolvePointerTarget, selectionTarget, SCENE_POINTER_EVENT_TYPES } from './pointer';
 export type { PointerInput, ScenePointerEvent, ScenePointerEventType, ScenePointerType } from './pointer';
 export { setupRendererPlugins, validateRendererPlugins } from './plugins';
+export { contactShadows, type ContactShadowOptions } from './contact-shadows';
 export type { PluginHost, RendererPlugin, RendererPluginContext } from './plugins';
 export { createNodeHtmlLayer, validateNodeHtmlOptions, NODE_HTML_ALIGNS, NODE_HTML_ATTRIBUTE, NODE_HTML_TRANSLATE, NODE_HTML_Z_INDEX } from './node-html';
 export type { NodeHtmlAlign, NodeHtmlHandle, NodeHtmlLayer, NodeHtmlOptions, NodeHtmlProjector, NodeHtmlState } from './node-html';
