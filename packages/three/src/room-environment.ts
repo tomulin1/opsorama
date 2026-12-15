@@ -27,7 +27,7 @@ function makeRoomMap(renderer: THREE.WebGLRenderer) {
  * The room is synthetic and fixed in world space. It never replaces the visible background or reflects live objects.
  * `intensity` is a unitless multiplier in [0, 1], default .35. Zero disables the effect. The plugin dims the map
  * at dusk, at night and in the midnight theme. It reduces the preset's hemisphere fill to compensate.
- * Low quality, unsupported half-float targets and scenes with an
+ * With roomReflections off or low quality the map is released. Unsupported half-float targets and scenes with an
  * existing environment keep their original lighting. The renderer releases its map when the plugin unmounts.
  */
 export function roomEnvironment(intensity = .35): RendererPlugin {
@@ -60,11 +60,11 @@ export function roomEnvironment(intensity = .35): RendererPlugin {
       };
       let last = '';
       const update = () => {
-        const { quality, lighting, theme, sky, fog } = store.getSnapshot().settings;
-        const signature = `${quality}|${lighting}|${theme}|${sky}|${fog}`;
+        const { quality, lighting, theme, sky, fog, roomReflections } = store.getSnapshot().settings;
+        const signature = `${quality}|${lighting}|${theme}|${sky}|${fog}|${roomReflections}`;
         if (last === signature) return;
         last = signature;
-        if (quality === 'low') { release(); return; }
+        if (!roomReflections || quality === 'low') { release(); return; }
         if (failed || (scene.environment && scene.environment !== target?.texture)) return;
         if (!target) {
           try { target = makeRoomMap(renderer); }

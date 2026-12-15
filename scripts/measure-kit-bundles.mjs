@@ -79,9 +79,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
  * truck, delivery van and tractor, and the speed and turn rate that the renderer measures for `AssetFrame.locomotion`) grew
  * the engine from 121.7 to 122.1, the catalog from 384.3 to 385.4 (gzip 132.3 to 132.7) and the vehicles kit from 188.7 to
  * 189.8, so the catalog budget was raised from 385 to 387, about 2 above the new measurement.
+ * December 15, 2026: dynamic ambient occlusion, its shaders and the live effect settings added about 4.9 KiB
+ * minified (2 KiB gzip) to shared renderer entries. Allow 6 KiB more for the engine, catalog and kits.
  * Raise a budget only with a note that explains the growth.
  */
-const BUDGETS_KIB = { engine: 123, catalog: 387, kit: 191, handling: 30, data: 9.5, dataAll: 20.5 };
+const BUDGETS_KIB = { engine: 129, catalog: 393, kit: 197, handling: 30, data: 9.5, dataAll: 20.5 };
 const camel = name => name.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase()) + 'Kit';
 // Kits are the subpaths whose source is in src/kits/; the root and other entries such as ./handling are not kits.
 const kits = Object.entries(JSON.parse(fs.readFileSync(path.join(root, 'packages/objects/package.json'), 'utf8')).exports).filter(([, source]) => source.startsWith('./src/kits/')).map(([key]) => key.slice(2));

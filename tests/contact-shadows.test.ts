@@ -43,8 +43,15 @@ describe('contact shadows', () => {
     expect(frame().visible).toBe(false);
     object.position.y = .1;
     expect(frame().visible).toBe(true);
+    const release = vi.spyOn(batch.material.map!, 'dispose');
+    store.configure({ contactShadows: false });
+    expect(frame()).toBeUndefined();
+    expect(release).toHaveBeenCalledOnce();
+    expect(store.getSnapshot().settings.shadows).toBe(true);
+    store.configure({ contactShadows: true });
+    expect(frame().visible).toBe(true);
     store.configure({ shadows: false });
-    expect(frame().visible).toBe(false);
+    expect(frame()).toBeUndefined();
     store.configure({ shadows: true });
     expect(frame().visible).toBe(true);
     store.remove('floor');

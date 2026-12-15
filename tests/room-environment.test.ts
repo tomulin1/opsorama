@@ -15,6 +15,22 @@ function fixture(supported = true) {
 afterEach(() => vi.restoreAllMocks());
 
 describe('room environment', () => {
+  it('can suspend reflections without changing the preset, shadows or quality', () => {
+    const { scene, store, fill, context } = fixture();
+    const generate = vi.spyOn(THREE.PMREMGenerator.prototype, 'fromScene').mockImplementation(() => new THREE.WebGLCubeRenderTarget(64));
+    store.configure({ roomReflections: false });
+    const stop = roomEnvironment().setup(context);
+    expect(generate).not.toHaveBeenCalled();
+    store.configure({ roomReflections: true });
+    expect(scene.environment).not.toBeNull();
+    store.configure({ roomReflections: false });
+    expect(scene.environment).toBeNull();
+    expect(fill.intensity).toBe(2);
+    expect(store.getSnapshot().settings).toMatchObject({ quality: 'high', lighting: 'studio', shadows: true });
+    stop?.();
+    store.dispose();
+  });
+
   it('scales with the preset, handles quality changes, and frees targets and the subscription', () => {
     const { scene, store, fill, context } = fixture();
     const first = new THREE.WebGLCubeRenderTarget(64), second = new THREE.WebGLCubeRenderTarget(64);

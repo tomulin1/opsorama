@@ -106,6 +106,21 @@ docks.subscribe(() => console.log(freshnessOf(docks.getSnapshot())));
 // Later: unbind(); docks.dispose();
 ```
 
+## Graphics settings
+
+Each scene owns its rendering choices. Pass them to `createSceneStore` or change them with `store.configure` at any time. The same settings work in JavaScript, React and Vue.
+
+```ts
+import { createSceneStore } from '@opsorama/core';
+
+const store = createSceneStore(undefined, { ambientOcclusion: true, quality: 'balanced' });
+store.configure({ roomReflections: false, contactShadows: false });
+store.configure({ ambientOcclusion: false });
+store.dispose();
+```
+
+`ambientOcclusion` starts off. `roomReflections` and `contactShadows` default to true and only apply with their corresponding renderer plugins. Low quality temporarily suspends ambient occlusion and reflections. Turning off `shadows` also suspends contact shadows. These overrides preserve the individual choices. See [live graphics effects](../three/README.md#live-graphics-effects) for rendering costs and limitations.
+
 ## Camera settings
 
 `SceneSettings.camera` (`CameraSettings`) configures the camera: `projection` (`'orthographic'`, the default, or `'perspective'`), `controls` (`'pan'`, `'orbit'` or `'none'`), `fov` (degrees 20–75, perspective only), `yaw` and `pitch` (overview direction in radians), `overview` (`'ground'` or `'bounds'`) and `frameOnSelect`. The defaults reproduce the classic orthographic overview from the offset [16, 22, 30]. Replacing `camera` resets omitted fields to `DEFAULT_CAMERA_SETTINGS`, like `palette`; spread the current value to change one field. `SceneSettings.zoom` stays the single zoom for both projections.

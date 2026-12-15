@@ -185,6 +185,39 @@ const stop = renderer.onFrame(frame => console.log(frame.frame, frame.time), { s
 - `onFrame(listener, { step?, maxSteps? })` runs once per rendered frame after node motion (`delta` = frame seconds × speed, 0 while paused), or with `step` (1/240–1/10 s) on a fixed simulation step before node motion: never while paused or hidden, still with motion off, at most `maxSteps` (default 4) steps per frame with the rest reported in `frame.dropped`. Listener errors go to `onError`; unsubscribing inside a listener is safe.
 - `plugins` (mount-time) are set up in order after the first scene sync and cleaned up in reverse order when the renderer is disposed. The context gives `scene`, `renderer`, `container`, `store`, `camera()`, `nodeObject(id)` (read only), `loaded`, `onFrame`, `onCameraChange` and `reportError`. Duplicate names throw; a throwing setup disposes the renderer and `createSceneRenderer` throws an error naming the plugin.
 
+### Live graphics effects
+
+Use the same scene store in JavaScript, React or Vue. Turning effects on or off does not remount the renderer or rebuild models. The shop and Cut-off show these controls under **Graphics** next to zoom.
+
+```ts
+import { createSceneStore } from '@opsorama/core';
+import { createSceneRenderer, contactShadows, roomEnvironment } from '@opsorama/three';
+import { catalogAssets } from '@opsorama/objects';
+
+const store = createSceneStore({ schemaVersion: 1, nodes: [
+  { id: 'floor', kind: 'asset', asset: 'floor', interior: true, footprint: [12, 8] },
+  { id: 'lift', kind: 'asset', asset: 'forklift' },
+] }, { ambientOcclusion: true, quality: 'balanced' });
+const renderer = createSceneRenderer(container, store, {
+  assets: catalogAssets,
+  plugins: [roomEnvironment(.22), contactShadows({ floorY: 0, footprints: { forklift: [1.12, 1.85] } })],
+});
+store.configure({ roomReflections: false, contactShadows: false });
+store.configure({ ambientOcclusion: false });
+// Later: renderer.dispose(); store.dispose();
+```
+
+| Scene setting | Default | Effect |
+| --- | --- | --- |
+| `ambientOcclusion` | false | Dynamic screen-space ambient occlusion (SSAO) in the main scene, independent of shadows. No plugin required. |
+| `roomReflections` | true | Allows the mounted `roomEnvironment` plugin to supply indirect light and reflections. |
+| `shadows` | true | Enables directional shadows and allows contact shadows. |
+| `contactShadows` | true | Allows the mounted `contactShadows` plugin to draw floor patches while shadows are on. |
+
+SSAO uses current frame depth for both orthographic and perspective cameras. It adds two fullscreen draws and three GPU textures. High uses 18 samples at full resolution. Balanced uses 10 samples at half width and height. Both use a full-resolution HDR scene target. Above four million drawing-buffer pixels this target skips multisampling to limit memory use. Low temporarily disables SSAO and room reflections. Higher quality restores the selected effects. Disabling SSAO releases its targets and returns to direct drawing. Hardware without half-float render targets falls back to direct drawing and reports the limitation through `onError`.
+
+The effect is local to visible depth. Offscreen surfaces and transparent parts that do not write depth cannot occlude nearby geometry. Transparent colors and highlights may look different because the renderer composites in linear color before tone mapping. HTML labels, panels and standalone node previews stay outside the effect.
+
 ### Room environment
 
 `roomEnvironment(intensity)` provides indirect light and reflections from a fixed studio room. The optional intensity is a number from 0 to 1, default 0.35. Use 0 to disable it. The plugin keeps the visible background, dims the reflections at dusk, at night and in the midnight theme, and reduces the hemisphere light to compensate for the extra illumination. Moving objects reflect the fixed room. The map contains no live scene objects.

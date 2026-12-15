@@ -29,7 +29,7 @@ function shadowTexture() {
  * Optional renderer plugin for top-level upright assets on declared interior areas. Follows the drawn position, yaw
  * and scale every frame. Skips attachments, children and pivots over 1 cm from floorY. The shared soft patches are
  * approximate, do not clip at floor edges and never affect picking or the sun shadow map. SceneSettings.shadows
- * switches them on and off. Pass once in plugins. Each mount owns and releases its batch and texture.
+ * and SceneSettings.contactShadows must both be on. Pass once in plugins. Each mount owns and releases its batch and texture.
  */
 export function contactShadows({ floorY, footprints }: ContactShadowOptions): RendererPlugin {
   if (!Number.isFinite(floorY)) throw new Error('contactShadows needs a finite floorY in metres.');
@@ -46,16 +46,23 @@ export function contactShadows({ floorY, footprints }: ContactShadowOptions): Re
   return {
     name: 'contact-shadows',
     setup({ scene, store, nodeObject, onFrame }) {
-      const geometry = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-      const map = shadowTexture();
-      const material = new THREE.MeshBasicMaterial({ map, transparent: true, opacity: .29, depthWrite: false, toneMapped: false });
       const pose = new THREE.Object3D(), point: [number, number, number] = [0, floorY, 0];
-      let batch: THREE.InstancedMesh | undefined, previous: readonly SceneNode[] | undefined, areas: InteriorArea[] = [];
+      let batch: THREE.InstancedMesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | undefined;
+      let previous: readonly SceneNode[] | undefined, areas: InteriorArea[] = [];
       const candidates: { id: string; size: Footprint }[] = [];
+      function release() {
+        if (!batch) return;
+        batch.removeFromParent();
+        batch.dispose();
+        batch.geometry.dispose();
+        batch.material.map?.dispose();
+        batch.material.dispose();
+        batch = undefined;
+      }
       const stop = onFrame(() => {
         const { nodes, settings } = store.getSnapshot();
+        if (!settings.shadows || !settings.contactShadows) { release(); return; }
         if (batch) batch.visible = false;
-        if (!settings.shadows) return;
         if (nodes !== previous) {
           previous = nodes;
           areas = interiorAreas(nodes);
@@ -68,6 +75,8 @@ export function contactShadows({ floorY, footprints }: ContactShadowOptions): Re
         }
         if (!areas.length || !candidates.length) return;
         if (!batch || batch.instanceMatrix.count < candidates.length) {
+          const geometry = batch?.geometry ?? new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+          const material = batch?.material ?? new THREE.MeshBasicMaterial({ map: shadowTexture(), transparent: true, opacity: .29, depthWrite: false, toneMapped: false });
           batch?.removeFromParent();
           batch?.dispose();
           batch = new THREE.InstancedMesh(geometry, material, THREE.MathUtils.ceilPowerOfTwo(candidates.length));
@@ -94,14 +103,7 @@ export function contactShadows({ floorY, footprints }: ContactShadowOptions): Re
         batch.count = count;
         if (count) batch.instanceMatrix.needsUpdate = true;
       });
-      return () => {
-        stop();
-        batch?.removeFromParent();
-        batch?.dispose();
-        geometry.dispose();
-        material.dispose();
-        map.dispose();
-      };
+      return () => { stop(); release(); };
     },
   };
 }

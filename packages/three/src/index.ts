@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createAmbientOcclusion } from './ambient-occlusion';
 import type { CameraFollowEnd, CameraFollowHeading, CameraFollowOptions, CameraKeyframe, CameraPath, CameraTransition, CameraTransitionResult, CameraView, SceneNode, SceneSettings, SceneSnapshot, SceneStore, Selection, SceneOverlay, Vec3 } from '@opsorama/core';
 import { DEFAULT_CAMERA_TRANSITION, validateCameraFollow, validateCameraPath, validateCameraTransition, validateCameraView, ZOOM_RANGE } from '@opsorama/core';
 import { applyOrthographic, applyPerspective, clampPitch, ease, fitBounds, followExtent, followYaw, frameTarget, glideStep, groundExtent, groundRadius, groundTarget, interpolatePose, normalizeAngle, type CameraPose } from './camera-rig';
@@ -247,6 +248,7 @@ export function createSceneRenderer(container: HTMLElement, store: SceneStore, o
   // Checked before anything is created, so an invalid list leaves nothing to clean up.
   if (options.plugins !== undefined) validateRendererPlugins(options.plugins);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+  const occlusion = createAmbientOcclusion(renderer, options.onError);
   renderer.setPixelRatio(canvasPixelRatio(window.devicePixelRatio)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.16;
   renderer.domElement.setAttribute('aria-label', 'Interactive 3D operational scene'); renderer.domElement.style.cssText = 'display:block;width:100%;height:100%;';
@@ -459,6 +461,7 @@ export function createSceneRenderer(container: HTMLElement, store: SceneStore, o
     const environment = `${settings.theme}|${settings.lighting}|${settings.sky}|${settings.fog}`;
     if (environment !== appliedEnvironment) { appliedEnvironment = environment; applyEnvironment(settings); }
     if (settings.quality !== appliedQuality) { appliedQuality = settings.quality; applyQuality(settings.quality); }
+    occlusion.configure(settings);
     grid.visible = settings.grid; setShadowMapMode(renderer, scene, settings.shadows, renderer.shadowMap.type);
     labelLayer.dataset.motion = settings.motion && !settings.paused ? 'on' : 'off';
     // A refresh stays pending until a node loop completes, so a sync that throws is not forgotten by the next one.
@@ -605,7 +608,7 @@ export function createSceneRenderer(container: HTMLElement, store: SceneStore, o
   function teardown() {
     clearTimeout(sliceTimer); unsubscribe(); indicator?.dispose(); indicator = null;
     entries.forEach(cleanEntry); entries.clear(); textures.dispose(); glow.dispose(); highlights.dispose(); instancing?.dispose();
-    disposeObject(grid); sun.shadow.dispose(); sky?.dispose();
+    occlusion.dispose(); disposeObject(grid); sun.shadow.dispose(); sky?.dispose();
     renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove(); labelLayer.remove();
   }
   try { sync(); } catch (error) { teardown(); throw error; }
@@ -1103,7 +1106,7 @@ export function createSceneRenderer(container: HTMLElement, store: SceneStore, o
       scene.updateMatrixWorld(); if (areas.length) updatePlacements();
       if (scene.fog instanceof THREE.Fog) { const range = fogRange(camera.position.distanceTo(currentTarget), shadowExtent); scene.fog.near = range.near; scene.fog.far = range.far; }
       layoutLabels(); if (nodeHtml.size) nodeHtml.layout(projectHtml);
-      instancing?.update(); glow.update(time / 1000, animated && !settings.paused); if (highlights.size) highlights.update(time / 1000, animated && !settings.paused); renderer.render(scene, camera); renderedFrames++; emitCameraChange();
+      instancing?.update(); glow.update(time / 1000, animated && !settings.paused); if (highlights.size) highlights.update(time / 1000, animated && !settings.paused); occlusion.render(scene, camera); renderedFrames++; emitCameraChange();
       if (loadState.phase !== 'loaded') {
         renderer.domElement.style.opacity = ''; labelLayer.style.opacity = ''; indicator?.dispose(); indicator = null;
         reportLoad({ ...loadState, phase: 'loaded' }); resolveLoaded();
