@@ -7,6 +7,21 @@ const assets = withIndustrialFinishes(catalogAssets);
 const part = (object: THREE.Object3D, name: string) => object.getObjectByName(name) as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
 
 describe('industrial finishes', () => {
+  it('keeps the upper glazing lighter than the base on both vehicles without changing the catalog defaults', () => {
+    for (const [asset, name] of [['truck', 'truck-glass'], ['delivery-van', 'van-glass']] as const) {
+      const node = { kind: 'asset' as const, id: asset, asset };
+      const vehicle = assets[asset](node), original = catalogAssets[asset](node);
+      const glass = part(vehicle, name), position = glass.geometry.getAttribute('position'), color = glass.geometry.getAttribute('color');
+      expect(glass.material.vertexColors).toBe(true);
+      expect(part(original, name).material.vertexColors).toBe(false);
+      for (let i = 0; i < position.count; i++) expect(color.getX(i)).toBeCloseTo(position.getY(i) > 0 ? 1 : .14);
+      const bounds = new THREE.Box3().setFromObject(original);
+      expect(new THREE.Box3().setFromObject(vehicle)).toEqual(bounds);
+      disposeObject(vehicle);
+      disposeObject(original);
+    }
+  });
+
   it('shares asphalt between roads and yards, releases it at the last user and leaves tiles alone', () => {
     const road = assets.road({ kind: 'asset', id: 'road', asset: 'road' });
     const yard = assets.terrain({ kind: 'asset', id: 'yard', asset: 'terrain', variant: 'asphalt' });

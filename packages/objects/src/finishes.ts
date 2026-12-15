@@ -40,6 +40,11 @@ function shadePart(part: THREE.Object3D) {
     case 'parcel-body': case 'parcel-tape': gradient(part, material, 'y', .52); break;
     case 'wall-panel': gradient(part, material, 'y', .56); break;
     case 'wall-glass': material.opacity = .84; material.color.multiplyScalar(.24); break;
+    case 'truck-glass': case 'van-glass':
+      // Vertical panes mainly reflect the dark ground from above. Keep the sky tint even on low quality.
+      material.color.lerp(new THREE.Color('#a6cee2'), .28);
+      gradient(part, material, 'y', .14);
+      break;
     case 'pallet-block': material.color.multiplyScalar(.66); break;
     case 'truck-body': gradient(part, material, 'y', .74); break;
   }
@@ -47,7 +52,7 @@ function shadePart(part: THREE.Object3D) {
 
 /** A repeatable six-metre patch of aggregate. Mipmaps filter the grain down to a smooth tone in overview. */
 function aggregate(asphalt: boolean) {
-  const size = 128, pixels = new Uint8Array(size * size * 4);
+  const size = asphalt ? 256 : 128, pixels = new Uint8Array(size * size * 4);
   let seed = 1347;
   for (let i = 0; i < pixels.length; i += 4) {
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
