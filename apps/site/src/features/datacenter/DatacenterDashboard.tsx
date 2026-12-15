@@ -99,7 +99,7 @@ export function DatacenterDashboard() {
   const preview = store ? <DashboardProvider store={store}><HudNodePreview nodeId={previewId} /></DashboardProvider> : null;
   const scene = store ? <DashboardProvider store={store}><SceneCanvas assets={catalogAssets} className="datacenter-canvas" wheelZoom onReady={onReady} onError={onError} /></DashboardProvider> : null;
   return <main className="hud-page datacenter-page"><SiteHeader /><DatacenterViewport
-    scene={scene} preview={preview} ports={ports} modules={modules} motion={motion} zoom={zoom}
+    store={store} scene={scene} preview={preview} ports={ports} modules={modules} motion={motion} zoom={zoom}
     facility={state} freshness={freshness} room={room} rackPage={rackPage} selected={selected} error={error} rendererRef={renderer}
     onPortsChange={setPorts} onModulesChange={setModules} onMotionChange={setMotion}
     onZoomChange={changeZoom} onZoomReset={() => changeZoom(DEFAULT_ZOOM)}

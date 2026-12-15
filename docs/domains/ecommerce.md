@@ -10,6 +10,8 @@ The illustrative floor plan uses one catalog floor per process area. The shop ha
 
 The shop and Cut-off use [industrial finishes](../../packages/objects/README.md#industrial-finishes) and [room reflections](../../packages/three/README.md#room-environment) at intensity 0.22. The dashboard starts in daylight. Cut-off adjusts the light with the shift clock. Concrete and asphalt grain, darker shelf recesses and subtle shading at carton bases remain visible on low quality, where room reflections turn off.
 
+Open **Graphics** beside zoom to switch ambient occlusion, reflections and shadows without resetting the simulation. The shop and Cut-off start with dynamic ambient occlusion enabled. Low quality suspends it and reflections while keeping the choices for the next quality change.
+
 | Area | Site | What the models show |
 | --- | --- | --- |
 | Shop floor | Shop | Twenty gondolas in six departments, one per type of goods (four each for Kitchen, Home, Outdoor and Toys, two each for Tech and Sport); each gondola shows only its department's iconic item; browsing shoppers |

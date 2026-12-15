@@ -4,6 +4,8 @@ import { useEffect, useState, type ReactNode, type RefObject } from 'react';
 import { Activity, AlertTriangle, ArrowUpRight, Building2, Eye, EyeOff, Info, List, Maximize2, Minimize2, Settings2, X } from 'lucide-react';
 import { DataPanel, FieldList, StatusBadge, ZoomControl } from '@opsorama/react/ui';
 import { useRendererFps } from '@opsorama/react';
+import { HudGraphics } from '../hud-graphics';
+import type { SceneStore } from '@opsorama/core';
 import type { SceneRenderer } from '@opsorama/three';
 import type { PanelFreshness } from '@opsorama/core/data';
 import { datacenterDefinition, datacenterInletLimit, datacenterRecords, datacenterRooms, rackState, type DatacenterFacilityState, type DatacenterMode } from '../../../examples/datacenter-data';
@@ -13,6 +15,7 @@ import { DatacenterSidePanel, rackHealth, type DatacenterSidePanelId } from './s
 import '@opsorama/ui/styles.css';
 
 export interface DatacenterViewportProps {
+  store: SceneStore | null;
   /** The scene canvas, or null while it is preparing. Its identity stays stable for the life of the page. */
   scene: ReactNode;
   /** Live 3D copy of the inspected equipment, or null while the scene is preparing. */
@@ -28,10 +31,12 @@ export interface DatacenterViewportProps {
 
 
 /** Owns the FPS sample so its once-per-second update re-renders only the zoom bar, not the whole HUD. */
-function DatacenterZoom({ zoom, error, rendererRef, onZoomChange, onZoomReset }: DatacenterViewportProps) {
+function DatacenterZoom({ store, zoom, error, rendererRef, onZoomChange, onZoomReset }: DatacenterViewportProps) {
   // Shared sampler: reads completed renderer frames, no second animation loop.
   const fps = useRendererFps(rendererRef, !error);
-  return <ZoomControl className="hud-zoom" value={zoom} onChange={onZoomChange} step={.2} reset onReset={onZoomReset} disabled={!!error} caption="Zoom" fps={fps} labels={{ group: 'Camera zoom' }} />;
+  return <ZoomControl className="hud-zoom" value={zoom} onChange={onZoomChange} step={.2} reset onReset={onZoomReset} disabled={!!error} caption="Zoom" fps={fps} labels={{ group: 'Camera zoom' }}>
+    {store && <HudGraphics store={store} />}
+  </ZoomControl>;
 }
 
 /** Host-owned HUD composition over one scene. Shared panels own presentation; fixture data and commands stay here. */

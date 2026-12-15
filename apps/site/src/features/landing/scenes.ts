@@ -145,7 +145,7 @@ const noop = () => {};
 function cutoffScene(): LandingScene {
   const game = createShiftGame({ scenario: 'peak', seed: 1 });
   game.actors().forEach(actor => game.assist(actor.id, true));
-  const store = createSceneStore({ schemaVersion: 1, nodes: playNodes(game, []) }, { zoom: SHOP_ZOOM, lighting: lightingAt(game.clock) });
+  const store = createSceneStore({ schemaVersion: 1, nodes: playNodes(game, []) }, { zoom: SHOP_ZOOM, ambientOcclusion: true, lighting: lightingAt(game.clock) });
   type View = ShiftMetricsView & { actor: ActorView | undefined; departing: boolean };
   const view = (): View => ({ snapshot: game.snapshot(), score: game.score(), channels: game.channels(), carriers: game.carriers(), bike: game.bike(), actor: game.actors().find(actor => actor.id === MENU_ACTOR), departing: game.departing });
   const records = liveRecords(view());

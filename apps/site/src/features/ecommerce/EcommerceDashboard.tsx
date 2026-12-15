@@ -115,7 +115,7 @@ function EcommerceViewport({ simulation, sources }: { simulation: { current: Eco
     </DataPanel>}
 
     <div className="hud-viewport-controls">
-      <HudZoom rendererRef={renderer} defaultZoom={DEFAULT_ZOOM} />
+      <HudZoom rendererRef={renderer} defaultZoom={DEFAULT_ZOOM} plugins={ecommercePlugins} />
       <DataPanel className="hud-viewport-toolbar" label="Viewport controls" density="compact">
         <div className="hud-toolbar-group"><button type="button" aria-pressed={leftPanel === 'orders' && panelsVisible} onClick={() => toggleLeft('orders')}><ClipboardList size={14} />Orders</button><button type="button" aria-pressed={leftPanel === 'stock' && panelsVisible} onClick={() => toggleLeft('stock')}><Boxes size={14} />Stock</button><button type="button" aria-pressed={leftPanel === 'docks' && panelsVisible} onClick={() => toggleLeft('docks')}><Truck size={14} />Docks</button><button type="button" aria-pressed={leftPanel === 'about' && panelsVisible} onClick={() => toggleLeft('about')}><Info size={14} />Info</button><button type="button" aria-pressed={sidePanel === 'areas' && panelsVisible} onClick={() => toggleSide('areas')}><LayoutGrid size={14} />Areas</button></div>
         <MetricSizeControl size={metricSize} onChange={setMetricSize} />

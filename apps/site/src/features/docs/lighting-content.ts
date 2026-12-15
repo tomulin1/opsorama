@@ -3,12 +3,17 @@ import type { DocArticle } from './content';
 /** Lighting presets, sky, fog and quality profiles: scene settings that change light and resolution, never the models. */
 export const lightingArticle: DocArticle = {
   slug: 'lighting', title: 'Lighting and quality', category: 'FOUNDATIONS',
-  description: 'Light a scene with a preset, draw a sky gradient, fade distant parts into fog and lower the rendering cost for large scenes: four scene settings that change lights, background and resolution without rebuilding a model.',
+  description: 'Choose a lighting preset, add sky, fog or ambient occlusion, and tune rendering cost without rebuilding the scene.',
   sections: [
-    { id: 'settings', title: 'Four settings', paragraphs: [
+    { id: 'settings', title: 'Scene settings', paragraphs: [
       'lighting chooses a preset, sky and fog add a backdrop and depth, and quality sets the rendering cost. They are ordinary scene settings: pass them to createSceneStore or store.configure, in every adapter. The defaults (studio, no sky, no fog, high) are the look scenes had before these settings existed.',
     ], code: `const store = createSceneStore(definition, { lighting: 'daylight', sky: true });
-store.configure({ lighting: 'dusk', fog: true, quality: 'balanced' });`, language: 'typescript' },
+store.configure({ lighting: 'dusk', fog: true, ambientOcclusion: true, quality: 'balanced' });`, language: 'typescript' },
+    { id: 'graphics', title: 'Live graphics controls', paragraphs: [
+      'Ambient occlusion darkens nearby surfaces using the current camera depth. It updates as models move. It starts off by default. Parts outside the view and transparent surfaces that do not write depth cannot occlude other parts.',
+      'Use Graphics beside the zoom control in the domain examples. High samples full resolution, balanced samples half width and height, and low suspends ambient occlusion and room reflections. Returning to a higher quality restores your choices.',
+      'roomReflections and contactShadows default to true for scenes with the corresponding plugins. They have no effect without those plugins. Turning off shadows also suspends contact shadows. Ambient occlusion works independently.',
+    ], code: `store.configure({ ambientOcclusion: true, roomReflections: false, contactShadows: false });`, language: 'typescript' },
     { id: 'presets', title: 'Lighting presets', headers: ['Preset', 'Look'], rows: [
       ['studio', 'The default: even, bright light from a high sun; the background follows the theme.'],
       ['daylight', 'A high, warm sun with crisp shadows and a blue sky.'],

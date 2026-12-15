@@ -137,7 +137,7 @@ function SceneViewport({ scene, onLoaded }: { scene: LandingScene; onLoaded(): v
   useEffect(() => ready ? scene.run?.(ready) : undefined, [scene, ready]);
   return <>
     <div className="hud-scene-surface"><SceneCanvas assets={scene.assets ?? catalogAssets} className="hud-canvas" controllers={scene.controllers} plugins={scene.plugins} wheelZoom onReady={onReady} onLoad={onLoad} /></div>
-    <div className="hud-viewport-controls landing-controls"><HudZoom rendererRef={renderer} defaultZoom={scene.zoom} /></div>
+    <div className="hud-viewport-controls landing-controls"><HudZoom rendererRef={renderer} defaultZoom={scene.zoom} plugins={scene.plugins} /></div>
   </>;
 }
 

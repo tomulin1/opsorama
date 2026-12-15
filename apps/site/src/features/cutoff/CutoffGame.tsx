@@ -39,7 +39,7 @@ const clockPlus = (clock: string, minutes: number) => { const total = minutesOf(
 type Commanding = { actor: string; picking: boolean; source: string | null };
 
 function createStore(game: ShiftGame): SceneStore {
-  return createSceneStore({ schemaVersion: 1, nodes: playNodes(game, []) }, { zoom: DEFAULT_ZOOM, selectionStyle: 'glow', camera: { ...DEFAULT_CAMERA_SETTINGS, frameOnSelect: false }, paused: true, lighting: lightingAt(game.clock) });
+  return createSceneStore({ schemaVersion: 1, nodes: playNodes(game, []) }, { zoom: DEFAULT_ZOOM, ambientOcclusion: true, selectionStyle: 'glow', camera: { ...DEFAULT_CAMERA_SETTINGS, frameOnSelect: false }, paused: true, lighting: lightingAt(game.clock) });
 }
 
 /**
@@ -272,7 +272,7 @@ function CutoffViewport({ game }: { game: { current: ShiftGame } }) {
     {view.over && <div className="co-dialog-layer"><Report report={report} onAgain={() => restart(scenario, seed)} onNext={() => restart(LEVELS[(LEVELS.findIndex(item => item.scenario === scenario) + 1) % LEVELS.length].scenario, seed)} /></div>}
 
     <div className="hud-viewport-controls">
-      <HudZoom rendererRef={renderer} defaultZoom={DEFAULT_ZOOM} />
+      <HudZoom rendererRef={renderer} defaultZoom={DEFAULT_ZOOM} plugins={ecommercePlugins} />
       <DataPanel className="hud-viewport-toolbar" label="Viewport controls" density="compact">
         {panelsVisible && !panelOpen && <div className="hud-toolbar-group co-tab-group">{scoreButton}</div>}
         <div className="hud-toolbar-group hud-scene-controls"><button type="button" aria-pressed={paused} aria-label={paused ? 'Resume shift' : 'Pause shift'} disabled={!started || view.over} onClick={() => store.configure({ paused: !paused })}>{paused ? <Play size={14} /> : <Pause size={14} />}{paused ? 'Resume' : 'Pause'}</button>

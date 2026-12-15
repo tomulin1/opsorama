@@ -31,11 +31,11 @@ export const lightingDefinition: SceneDefinition = { schemaVersion: 1, nodes: [f
 export const sceneNodes = (): SceneNode[] => lightingDefinition.nodes.slice();
 
 /** What the example page changes; every field maps to a scene setting. */
-export interface LightingData { lighting: LightingPreset; theme: SceneSettings['theme']; sky: boolean; fog: boolean; quality: QualityLevel; perspective: boolean }
-export const DEFAULT_LIGHTING_DATA: LightingData = { lighting: 'studio', theme: 'light', sky: false, fog: false, quality: 'high', perspective: false };
+export interface LightingData { lighting: LightingPreset; theme: SceneSettings['theme']; sky: boolean; fog: boolean; ambientOcclusion: boolean; quality: QualityLevel; perspective: boolean }
+export const DEFAULT_LIGHTING_DATA: LightingData = { lighting: 'studio', theme: 'light', sky: false, fog: false, ambientOcclusion: false, quality: 'high', perspective: false };
 /** The settings of the page state: a perspective camera shows the sky and the fog best. */
 export const lightingSettings = (data: LightingData): SceneSettingsPatch => ({
-  lighting: data.lighting, theme: data.theme, sky: data.sky, fog: data.fog, quality: data.quality,
+  lighting: data.lighting, theme: data.theme, sky: data.sky, fog: data.fog, ambientOcclusion: data.ambientOcclusion, quality: data.quality,
   camera: data.perspective ? { projection: 'perspective', fov: 40 } : { projection: 'orthographic' },
 });
 /** A store with the page's settings; the component adapters start it empty and add the nodes as components. */
@@ -48,7 +48,7 @@ export interface LightingCallbacks { ready(renderer: SceneRenderer): void; selec
 /** The usage snippet of each adapter: the settings are the same everywhere, on the store. */
 export function lightingSnippet(framework: 'react' | 'vue' | 'javascript'): string {
   const configure = `// Lighting, sky, fog and quality are scene settings: they change lights, background and resolution, never the models.
-store.configure({ lighting: 'dusk', sky: true, fog: true, quality: 'balanced' });`;
+store.configure({ lighting: 'dusk', sky: true, fog: true, ambientOcclusion: true, quality: 'balanced' });`;
   if (framework === 'javascript') return `const store = createSceneStore(definition, { lighting: 'daylight', sky: true });
 const renderer = createSceneRenderer(container, store, { assets });
 ${configure}`;
