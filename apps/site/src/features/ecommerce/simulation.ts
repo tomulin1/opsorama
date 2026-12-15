@@ -1410,5 +1410,5 @@ export function createEcommerceSimulation(scenario: EcommerceScenario = 'peak', 
 
 /** A scene store for a scenario's starting state; the dashboard then publishes `simulation.nodes()` to it. */
 export function createEcommerceStore(scenario: EcommerceScenario = 'peak', simulation = createEcommerceSimulation(scenario)): SceneStore {
-  return createSceneStore({ schemaVersion: 1, nodes: simulation.nodes() }, { zoom: DEFAULT_ZOOM });
+  return createSceneStore({ schemaVersion: 1, nodes: simulation.nodes() }, { zoom: DEFAULT_ZOOM, lighting: 'daylight' });
 }

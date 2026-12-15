@@ -20,7 +20,7 @@ const outputDir = join(resolve(dirname(fileURLToPath(import.meta.url)), '..'), '
 const VIEWPORT = { width: 1536, height: 1024 };
 const SIZE = { width: 768, height: 480 }, QUALITY = .86;
 /** Everything over the scene that a preview leaves out. */
-const OVERLAYS = '.hud-top, .hud-side-panel, .hud-floating-panel, .hud-viewport-controls, .kit-scene-labels, .kit-scene-loading';
+const OVERLAYS = '.hud-top, .hud-side-panel, .hud-floating-panel, .hud-viewport-controls, .co-dialog-layer, .kit-scene-labels, .kit-scene-loading';
 
 function option(name) {
   const index = process.argv.indexOf(name);

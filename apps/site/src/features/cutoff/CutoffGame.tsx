@@ -13,7 +13,7 @@ import { SiteHeader } from '@/components/toolkit/SiteHeader';
 import { HudDockStatus, HudMetrics, HudZoom, useHudMetricSize } from '../example-hud';
 import { feedFrameListener, type FeedSources, type LoopFeed } from '../ecommerce/feed-sources';
 import { DEPARTMENTS, GOODS_LABELS, SKUS, minutesOf, skuGoods, type EcommerceSnapshot } from '../ecommerce/model';
-import { DEFAULT_ZOOM, ecommerceControllers } from '../ecommerce/scene';
+import { DEFAULT_ZOOM, ecommerceControllers, ecommercePlugins } from '../ecommerce/scene';
 import type { Move } from '../ecommerce/simulation';
 
 import { QUEUE_LIMIT, SHIFT_LEVELS, SHIFT_SECONDS, createShiftGame, type ActorView, type BikeStatus, type CarrierStatus, type ChannelStatus, type ShiftGame, type ShiftNotice, type ShiftReport, type ShiftScenario, type ShiftScore } from './rules';
@@ -198,7 +198,7 @@ function CutoffViewport({ game }: { game: { current: ShiftGame } }) {
   const scoreButton = <button type="button" className="co-panel-tab" aria-expanded={panelOpen} aria-label={`Open the shift panel, score ${score.total}`} onClick={() => setPanelOpen(true)}><Flag size={14} />Shift<strong>{score.total}</strong><ChevronDown size={14} className="co-tab-chevron" /></button>;
 
   return <section className="co-viewport hud-viewport" aria-label="Cut-off shift game" data-metric-size={metricSize} data-panels-visible={panelsVisible} data-left-panel="none" data-commanding={commanding ? 'true' : undefined}>
-    <div className="hud-scene-surface"><SceneCanvas assets={catalogAssets} className="hud-canvas" controllers={ecommerceControllers} wheelZoom onReady={onReady} onPointer={onPointer} /></div>
+    <div className="hud-scene-surface"><SceneCanvas assets={catalogAssets} className="hud-canvas" controllers={ecommerceControllers} plugins={ecommercePlugins} wheelZoom onReady={onReady} onPointer={onPointer} /></div>
 
     {/* The pills are the keyboard's way to take and bring: hidden until focused, so the scene shows only the tints and ghosts. */}
     {commanding && !view.over && marks.map(mark => <NodeHtml key={`${mark.kind}:${mark.key}`} nodeId={markAnchor(mark.key)} className="co-ring-anchor co-pill-anchor">

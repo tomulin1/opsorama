@@ -9,7 +9,7 @@ import type { SceneRenderer } from '@opsorama/three';
 import { runFeed, type LoopFeed } from '../ecommerce/feed-sources';
 import { ecommerceHudMetrics } from '../ecommerce/components';
 import type { EcommerceSnapshot } from '../ecommerce/model';
-import { DEFAULT_ZOOM as SHOP_ZOOM, ecommerceControllers } from '../ecommerce/scene';
+import { DEFAULT_ZOOM as SHOP_ZOOM, ecommerceControllers, ecommercePlugins } from '../ecommerce/scene';
 import { createEcommerceSimulation, createEcommerceStore } from '../ecommerce/simulation';
 import { cutoffHudMetrics, type ShiftMetricsView } from '../cutoff/metrics';
 import { createShiftGame, type ActorView } from '../cutoff/rules';
@@ -58,6 +58,7 @@ export interface LandingScene {
   /** The example's default zoom, for the zoom controls' reset. */
   zoom: number;
   controllers?: typeof ecommerceControllers;
+  plugins?: typeof ecommercePlugins;
   /** The coding agent's log, for the scene an agent builds before the visitor's eyes. */
   log?: AgentLog;
   metrics?: SceneMetrics;
@@ -97,7 +98,7 @@ function shopScene(): LandingScene {
   const simulation = createEcommerceSimulation('peak'), store = createEcommerceStore('peak', simulation);
   const records = liveRecords<EcommerceSnapshot>(simulation.snapshot());
   const metrics: SceneMetrics = { label: 'Operations metrics', subscribe: records.subscribe, version: records.version, read: actions => withActions(ecommerceHudMetrics(records.get(), noActions(['orders', 'cutoff', 'stock', 'shoppers'])), actions) };
-  return { store, zoom: SHOP_ZOOM, controllers: ecommerceControllers, metrics, side: shopSide(records.get), run: renderer => feedStore(renderer, store, simulation, records.source), dispose: () => { records.dispose(); store.dispose(); simulation.dispose(); } };
+  return { store, zoom: SHOP_ZOOM, controllers: ecommerceControllers, plugins: ecommercePlugins, metrics, side: shopSide(records.get), run: renderer => feedStore(renderer, store, simulation, records.source), dispose: () => { records.dispose(); store.dispose(); simulation.dispose(); } };
 }
 
 /** The rack bay A05-07-L, whose inspector the distribution centre opens with. */
@@ -164,7 +165,7 @@ function cutoffScene(): LandingScene {
       return actor ? { title: actor.label, tone: MACHINES.has(actor.id) ? 'warning' : 'success', actions: actorActions(actor, ring, game, noop, { picking: false, available: true, toggle: noop }) } : null;
     },
   };
-  return { store, zoom: SHOP_ZOOM, controllers: ecommerceControllers, metrics, menu, run: renderer => { const stopLight = records.subscribe(followLight), stop = feedStore(renderer, store, feed, records.source); return () => { stop(); stopLight(); }; }, dispose: () => { records.dispose(); store.dispose(); game.dispose(); } };
+  return { store, zoom: SHOP_ZOOM, controllers: ecommerceControllers, plugins: ecommercePlugins, metrics, menu, run: renderer => { const stopLight = records.subscribe(followLight), stop = feedStore(renderer, store, feed, records.source); return () => { stop(); stopLight(); }; }, dispose: () => { records.dispose(); store.dispose(); game.dispose(); } };
 }
 
 const FACTORIES: Readonly<Record<LandingSceneId, () => LandingScene>> = { shop: shopScene, warehouse: warehouseScene, datacenter: datacenterScene, cutoff: cutoffScene, office: createAgentBuild };
