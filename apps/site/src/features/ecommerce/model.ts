@@ -24,18 +24,18 @@ export type DepartmentId = 'kitchen' | 'home' | 'outdoor' | 'toys' | 'tech' | 's
 /** Floor rectangle in metres: [west x, east x, back z, front z]. */
 export type Rect = readonly [number, number, number, number];
 export interface AreaLayout { id: AreaId; label: string; site: 'Shop' | 'Warehouse'; description: string; rect: Rect; color: string; }
-/** Process areas tile the building; each is one selectable zone in the scene. Positions are illustrative metres. */
+/** Each process area has a floor selected from the Areas panel. Positions are illustrative metres. */
 export const AREAS: readonly AreaLayout[] = [
-  { id: 'shop', label: 'Shop floor', site: 'Shop', description: 'Gondolas by department; shoppers browse with carts and baskets.', rect: [-26, -9, -20.4, -1], color: '#e2eaf3' },
-  { id: 'checkout', label: 'Checkouts', site: 'Shop', description: 'Three staffed lanes; the queue forms toward the shop floor.', rect: [-26, -15, -1, 5], color: '#e9e4f3' },
-  { id: 'collect', label: 'Click & collect', site: 'Shop', description: 'Online orders picked in the warehouse wait at the counter or in the lockers.', rect: [-15, -9, -1, 5], color: '#f4e7dc' },
-  { id: 'receiving', label: 'Receiving', site: 'Warehouse', description: 'The forklift unloads docks D1–D2 into the staging lane, next to the receiving check.', rect: [14, 22, -20.4, -5], color: '#e1eee5' },
-  { id: 'storage', label: 'Reserve storage', site: 'Warehouse', description: 'Two rows of pallet racks, R01–R14, on two aisles. The reach truck puts pallets away and brings them to the pick faces.', rect: [-8, 14, -20.4, -5], color: '#e6e9ef' },
-  { id: 'picking', label: 'Forward picking', site: 'Warehouse', description: 'Carton flow racks F1–F4 and shelves S1–S2, replenished from reserve.', rect: [-8, 8, -5, 0], color: '#edf0dc' },
-  { id: 'sorting', label: 'Sortation', site: 'Warehouse', description: 'Picked totes ride the conveyor onto a robot; a sorter takes each tote off the robot into the put wall.', rect: [8, 22, -5, 0], color: '#dfedf1' },
-  { id: 'packing', label: 'Packing', site: 'Warehouse', description: 'Three packing benches with scales and label printers.', rect: [2, 14, 0, 5], color: '#f3ecde' },
-  { id: 'dispatch', label: 'Dispatch', site: 'Warehouse', description: 'Roll cages per carrier, pallet wrapping and outbound dock D3.', rect: [14, 22, 0, 5], color: '#ece2f1' },
-  { id: 'returns', label: 'Returns', site: 'Warehouse', description: 'Returned items are inspected, restocked or held in quarantine.', rect: [-8, 2, 0, 5], color: '#f3e3e3' },
+  { id: 'shop', label: 'Shop floor', site: 'Shop', description: 'Gondolas by department; shoppers browse with carts and baskets.', rect: [-26, -9, -20.4, -1], color: '#c3baae' },
+  { id: 'checkout', label: 'Checkouts', site: 'Shop', description: 'Three staffed lanes; the queue forms toward the shop floor.', rect: [-26, -15, -1, 5], color: '#bbb2a7' },
+  { id: 'collect', label: 'Click & collect', site: 'Shop', description: 'Online orders picked in the warehouse wait at the counter or in the lockers.', rect: [-15, -9, -1, 5], color: '#c6b8a6' },
+  { id: 'receiving', label: 'Receiving', site: 'Warehouse', description: 'The forklift unloads docks D1–D2 into the staging lane, next to the receiving check.', rect: [14, 22, -20.4, -5], color: '#979d9c' },
+  { id: 'storage', label: 'Reserve storage', site: 'Warehouse', description: 'Two rows of pallet racks, R01–R14, on two aisles. The reach truck puts pallets away and brings them to the pick faces.', rect: [-8, 14, -20.4, -5], color: '#9d9c99' },
+  { id: 'picking', label: 'Forward picking', site: 'Warehouse', description: 'Carton flow racks F1–F4 and shelves S1–S2, replenished from reserve.', rect: [-8, 8, -5, 0], color: '#a2a19a' },
+  { id: 'sorting', label: 'Sortation', site: 'Warehouse', description: 'Picked totes ride the conveyor onto a robot; a sorter takes each tote off the robot into the put wall.', rect: [8, 22, -5, 0], color: '#9da2a4' },
+  { id: 'packing', label: 'Packing', site: 'Warehouse', description: 'Three packing benches with scales and label printers.', rect: [2, 14, 0, 5], color: '#aaa39a' },
+  { id: 'dispatch', label: 'Dispatch', site: 'Warehouse', description: 'Roll cages per carrier, pallet wrapping and outbound dock D3.', rect: [14, 22, 0, 5], color: '#9a999d' },
+  { id: 'returns', label: 'Returns', site: 'Warehouse', description: 'Returned items are inspected, restocked or held in quarantine.', rect: [-8, 2, 0, 5], color: '#a59d99' },
 ];
 export const area = (id: AreaId) => AREAS.find(item => item.id === id)!;
 

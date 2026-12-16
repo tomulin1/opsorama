@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { createSceneStore, validateNode, type AssetNode, type SceneNode } from '@opsorama/core';
-import { catalogAssets } from '@opsorama/objects';
+import { createSceneStore, interiorAreas, isWithinInteriorArea, validateNode, type AssetNode, type SceneNode } from '@opsorama/core';
+import { SURFACE_LEVELS, catalogAssets } from '@opsorama/objects';
 import { disposeObject } from '@opsorama/three';
 import {
   AISLES, AREAS, DOCKS, LANE_CAPACITY, SCENARIOS, aisleUsage, areaState, bayCount, deliveryLate, loadAtRisk, minutesBetween, stagedPallets, warehouseAlerts, warehouseMetrics, yardDwell,
   type WarehouseScenario,
 } from '../apps/site/src/features/warehouse/model';
-import { AMR_LOOP, HALL, applyWarehouseSnapshot, createWarehouseStore, reachLoop, warehouseNodes } from '../apps/site/src/features/warehouse/scene';
+import { AMR_LOOP, FLOOR_Y, HALL, applyWarehouseSnapshot, createWarehouseStore, reachLoop, warehouseNodes } from '../apps/site/src/features/warehouse/scene';
 
 const scenarios = Object.keys(SCENARIOS) as WarehouseScenario[];
 const assets = (nodes: readonly SceneNode[]) => nodes.filter((node): node is AssetNode => node.kind === 'asset');
@@ -22,6 +22,23 @@ describe('distribution centre dashboard', () => {
     // Every alert and event points at a node of this snapshot.
     for (const alert of warehouseAlerts(snapshot)) expect(ids.has(alert.node), alert.id).toBe(true);
     for (const event of snapshot.events) expect(ids.has(event.node), event.text).toBe(true);
+  });
+
+  it('keeps the dock and rack fixture plane within the finished hall, including between process areas', () => {
+    const nodes = warehouseNodes(SCENARIOS.dispatch);
+    const hall = assets(nodes).find(node => node.id === 'hall-floor')!;
+    const hallTop = hall.position![1] + SURFACE_LEVELS.floor;
+    expect(hallTop).toBeLessThan(FLOOR_Y);
+    expect(FLOOR_Y - hallTop).toBeLessThan(.01);
+    expect(isWithinInteriorArea([0, FLOOR_Y, 2], interiorAreas(nodes))).toBe(true);
+    for (const area of AREAS) {
+      if (!area.rect) continue;
+      const [x0, x1, z0, z1] = area.rect;
+      expect(nodes.find(node => node.id === `area:${area.id}`)).toMatchObject({
+        kind: 'asset', asset: 'floor', entityId: area.id, selectable: false,
+        position: [(x0 + x1) / 2, FLOOR_Y - SURFACE_LEVELS.floor, (z0 + z1) / 2], footprint: [x1 - x0, z1 - z0],
+      });
+    }
   });
 
   it('keeps docks, trucks, deliveries and loads consistent', () => {

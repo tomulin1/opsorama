@@ -1,11 +1,24 @@
-import { createNavGraph, createSceneStore, resolveSceneSlots, toNodeRoute, type AssetNode, type NodeRoute, type ResolvedSlot, type SceneNode, type SceneStore, type Vec3, type WaypointStop } from '@opsorama/core';
+import { createNavGraph, createSceneStore, resolveSceneSlots, toNodeRoute, type AssetNode, type NodeRoute, type ResolvedSlot, type SceneNode, type SceneSettingsPatch, type SceneStore, type Vec3, type WaypointStop } from '@opsorama/core';
 import { assetInteractionSlots, assetMotionProfiles } from '@opsorama/objects';
 import {
   AREAS, EMPLOYEES, FOCUS_PODS, HOT_DESKS, KITCHEN_SEATS, ROOMS, SCENARIOS, TEAMS, TEAM_DESKS,
   areaStatus, boardNotes, currentBooking, currentTicket, employee, hotDeskUser, inOffice, nextBooking, peopleAt, podOccupant, presence, project, projectColor, stateOf,
   type AreaId, type Employee, type FocusPodId, type OfficeScenario, type OfficeSnapshot, type RoomId, type TeamId, type Ticket,
 } from './model';
+import { contactShadows, roomEnvironment } from '@opsorama/three';
 import { closeWallJoints } from '../example-walls';
+import { applySnapshotLighting, snapshotLighting } from '../snapshot-lighting';
+
+export const officeGraphics = (snapshot: OfficeSnapshot): SceneSettingsPatch => ({ lighting: snapshotLighting(snapshot.time), ambientOcclusion: true });
+export const officePlugins = [roomEnvironment(.22), contactShadows({
+  floorY: 0,
+  footprints: {
+    worker: [.55, .44], 'desk-pod': [3.8, 1.8], 'meeting-table': [3.3, 1.7], 'focus-pod': [1.08, 1.08],
+    'dining-table': [1.4, 1.4], 'bar-counter': [3, 1.7], 'host-stand': [.65, .5],
+    bench: [1.5, .45], whiteboard: [1.9, .35], 'potted-plant': [.47, .47],
+    'information-board': [.7, .4], 'mobile-robot': [.7, .7], 'waste-bin': [.55, .45],
+  },
+})];
 
 const p = (x: number, z: number, y = 0): Vec3 => [x, y, z];
 const yaw = (value: number): Vec3 => [0, value, 0];
@@ -33,11 +46,11 @@ const AREA_PINS: Readonly<Record<AreaId, Vec3>> = {
 
 /** Furniture that people sit at; it also supplies the seat slots where seated figures are placed. */
 export const podNodes: readonly AssetNode[] = [
-  ...TEAMS.map(value => selectable(`pod:${value.id}`, value.id, 'desk-pod', p(TEAM_X[value.id], POD_Z), `${value.label} desks`, { count: TEAM_DESKS, color: '#5b6f8a' })),
-  selectable('pod:hot', 'hot', 'desk-pod', p(HOT_X, POD_Z), 'Hot desks', { count: HOT_DESKS.length, color: '#7b8798' }),
+  ...TEAMS.map(value => selectable(`pod:${value.id}`, value.id, 'desk-pod', p(TEAM_X[value.id], POD_Z), `${value.label} desks`, { count: TEAM_DESKS, color: '#445963' })),
+  selectable('pod:hot', 'hot', 'desk-pod', p(HOT_X, POD_Z), 'Hot desks', { count: HOT_DESKS.length, color: '#6f746a' }),
 ];
-export const tableNodes: readonly AssetNode[] = ROOMS.map(value => selectable(`room:${value.id}`, value.id, 'meeting-table', p(TABLE_X[value.id], TABLE_Z), `${value.name} room`, { count: value.seats, color: '#435b77' }));
-export const focusNodes: readonly AssetNode[] = FOCUS_PODS.map(id => selectable(`focus:${id}`, id, 'focus-pod', p(FOCUS_X[id], FOCUS_Z), `Focus pod ${id}`, { color: '#3f8f7a' }));
+export const tableNodes: readonly AssetNode[] = ROOMS.map(value => selectable(`room:${value.id}`, value.id, 'meeting-table', p(TABLE_X[value.id], TABLE_Z), `${value.name} room`, { count: value.seats, color: '#47575d' }));
+export const focusNodes: readonly AssetNode[] = FOCUS_PODS.map(id => selectable(`focus:${id}`, id, 'focus-pod', p(FOCUS_X[id], FOCUS_Z), `Focus pod ${id}`, { color: '#426d62' }));
 const kitchenTableNodes: readonly AssetNode[] = KITCHEN_TABLES.map((position, i) => selectable(`kitchen:table-${i + 1}`, 'kitchen', 'dining-table', position, `Kitchen table ${i + 1}`, { variant: 'round', count: 0, color: '#c07a52' }));
 const benchNode = selectable('reception:bench', 'reception', 'bench', p(15.6, -10.3), 'Waiting bench');
 const seats = resolveSceneSlots([...podNodes, ...tableNodes, ...focusNodes, ...kitchenTableNodes, benchNode], assetInteractionSlots);
@@ -50,23 +63,23 @@ export function deskSeat(desk: string): ResolvedSlot {
   return slot;
 }
 
-const wall = (id: string, x: number, z: number, variant: 'solid' | 'window' | 'door', extra: Partial<AssetNode> = {}) => fixture(id, 'wall-segment', [x, 0, z], { variant, color: '#e6ebf0', ...extra });
+const wall = (id: string, x: number, z: number, variant: 'solid' | 'window' | 'door', extra: Partial<AssetNode> = {}) => fixture(id, 'wall-segment', [x, 0, z], { variant, color: '#e7e5dd', materials: { trim: '#64737a' }, ...extra });
 /** Low partitions (1.1 m) separate the rooms without hiding them from the camera. */
-const partition = (id: string, x: number, z: number, length: number, along: 'x' | 'z') => wall(id, x, z, 'solid', { scale: [length / 4, .42, 1], color: '#cfd9e3', ...(along === 'z' ? { rotation: yaw(HALF) } : {}) });
+const partition = (id: string, x: number, z: number, length: number, along: 'x' | 'z') => wall(id, x, z, 'solid', { scale: [length / 4, .42, 1], color: '#c3c6b8', ...(along === 'z' ? { rotation: yaw(HALF) } : {}) });
 const floor = (id: string, rect: readonly [number, number, number, number], variant: string, color?: string) =>
-  fixture(id, 'floor', p((rect[0] + rect[1]) / 2, (rect[2] + rect[3]) / 2), { variant, footprint: [rect[1] - rect[0], rect[3] - rect[2]], ...(color ? { color } : {}) });
+  fixture(id, 'floor', p((rect[0] + rect[1]) / 2, (rect[2] + rect[3]) / 2), { variant, footprint: [rect[1] - rect[0], rect[3] - rect[2]], interior: true, ...(color ? { color } : {}) });
 
 /** Ground, floors, walls and decoration that do not depend on the snapshot. */
 export const officeBase: readonly SceneNode[] = closeWallJoints([
-  { id: 'ground', kind: 'ground', size: [44, 26], position: [0, 0, -1.5], color: '#d9e1d6' },
+  { id: 'ground', kind: 'ground', size: [44, 26], position: [0, 0, -1.5], color: '#b9c5b7' },
   // Floor finishes name the spaces: carpet per team neighbourhood, wood in the aisle and reception, tiles in the kitchen.
   ...TEAMS.map(value => floor(`floor:${value.id}`, AREAS.find(item => item.id === value.id)!.rect, 'carpet', value.floor)),
-  floor('floor:hot', [14, 18, -3.5, 7], 'carpet', '#d3d8de'),
-  floor('floor:aisle', [-18, 18, -5, -3.5], 'wood'),
-  floor('floor:rooms', [-18, -5, -11, -5], 'carpet', '#c7ced8'),
-  floor('floor:focus', [-5, 0, -11, -5], 'wood'),
-  floor('floor:kitchen', [0, 9, -11, -5], 'tiles'),
-  floor('floor:reception', [9, 18, -11, -5], 'wood'),
+  floor('floor:hot', [14, 18, -3.5, 7], 'carpet', '#b6b9b4'),
+  floor('floor:aisle', [-18, 18, -5, -3.5], 'wood', '#bc9973'),
+  floor('floor:rooms', [-18, -5, -11, -5], 'carpet', '#9fa9ae'),
+  floor('floor:focus', [-5, 0, -11, -5], 'wood', '#bc9973'),
+  floor('floor:kitchen', [0, 9, -11, -5], 'tiles', '#d3d4c9'),
+  floor('floor:reception', [9, 18, -11, -5], 'wood', '#bc9973'),
   // Back and side walls frame the cutaway; the camera side stays open.
   // Behind reception (x 12 and 16) the back wall is solid for the neon sign.
   ...[-16, -12, -8, -4, 0, 4, 8, 12, 16].map((x, i) => wall(`wall-back-${i}`, x, -11.1, x === 4 || x === 12 || x === 16 ? 'solid' : 'window')),
@@ -199,10 +212,13 @@ const nextLabel = (snapshot: OfficeSnapshot, id: RoomId) => { const next = nextB
 
 export const DEFAULT_ZOOM = 1.25;
 export function createOfficeStore(scenario: OfficeScenario = 'planning'): SceneStore {
-  return createSceneStore({ schemaVersion: 1, nodes: officeNodes(SCENARIOS[scenario]) }, { zoom: DEFAULT_ZOOM });
+  return createSceneStore({ schemaVersion: 1, nodes: officeNodes(SCENARIOS[scenario]) }, { ...officeGraphics(SCENARIOS[scenario]), zoom: DEFAULT_ZOOM });
 }
 /** Replace with a confirmed host snapshot. Nothing in the UI changes people, tickets or bookings optimistically. */
-export function applyOfficeSnapshot(store: SceneStore, snapshot: OfficeSnapshot): void { store.replace(officeNodes(snapshot)); }
+export function applyOfficeSnapshot(store: SceneStore, snapshot: OfficeSnapshot): void {
+  store.replace(officeNodes(snapshot));
+  applySnapshotLighting(store, snapshot.time);
+}
 
 /** Scene node for a person: the figure while they are in the office, otherwise their desk pod. */
 export function personSceneNode(snapshot: OfficeSnapshot, id: string): string {

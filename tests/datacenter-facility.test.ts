@@ -2,10 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { isNodeVisible, type AssetNode, type GroundNode } from '@opsorama/core';
 import { disposeObject } from '@opsorama/three';
-import { catalogAssets } from '@opsorama/objects';
+import { aisleLayout, catalogAssets } from '@opsorama/objects';
 import { animateAsset } from '../packages/three/src/animation';
 import { datacenterDefinition, datacenterRecords, datacenterRooms, makeDatacenterStore, setDatacenterRoom, setDatacenterScenario, updateDatacenter } from '../apps/site/examples/datacenter-data';
-import { HALL_ROW_Z, rackLocalPosition } from '../apps/site/examples/datacenter-facility';
+import { COLD_CENTRES, HALL_ROW_Z, ROWS, ROW_X, hallAisle, rackLocalPosition } from '../apps/site/examples/datacenter-facility';
 
 const entries = ['generator-set', 'air-cooled-chiller', 'electrical-switchgear', 'battery-bank', 'aisle-containment'] as const;
 const meshes = (object: THREE.Object3D) => { const result: THREE.Mesh[] = []; object.traverse(part => { if (part instanceof THREE.Mesh) result.push(part); }); return result; };
@@ -54,9 +54,93 @@ describe('research-informed facility composition', () => {
     expect(new Set(datacenterDefinition.nodes.map(node => node.id)).size).toBe(datacenterDefinition.nodes.length);
     expect(datacenterDefinition.nodes.find(node => node.id === 'cooling')).toMatchObject({ entityId: 'COOLING-A', parentId: 'hall-01' });
     for (const room of datacenterRooms.filter(room => room.kind === 'hall')) expect(datacenterRecords.filter(record => record.roomId === room.id)).toHaveLength(32);
-    expect(HALL_ROW_Z[1] - HALL_ROW_Z[0] - .93).toBeCloseTo(1.8); expect(HALL_ROW_Z[2] - HALL_ROW_Z[1] - .93).toBeCloseTo(1.2);
+    expect(HALL_ROW_Z[1] - HALL_ROW_Z[0] - .9).toBeCloseTo(1.8);
+    expect(ROWS[2].coolerZ - ROWS[1].coolerZ - 2 * .517).toBeCloseTo(1.2);
     for (let slot = 0; slot < 32; slot++) { const [x, , z] = rackLocalPosition(slot); expect(Math.abs(x) + .43).toBeLessThan(10); expect(Math.abs(z) + .465).toBeLessThan(9); }
   });
+  it('fits a continuous roof, two sliding door pairs and matching infill to a custom run', () => {
+    const aisle = { width: 1.2, bays: [{ width: .8, height: 2.3 }, { width: .3, height: 1.9 }, { width: .8, height: 2.3 }] };
+    const layout = aisleLayout(aisle);
+    const enclosure: AssetNode = { id: 'test', kind: 'asset', asset: 'aisle-containment', variant: 'enclosure', options: { aisle } };
+    const model = catalogAssets[enclosure.asset](enclosure);
+    expect(layout.length).toBeCloseTo(1.9);
+    expect(layout.roofY).toBeCloseTo(2.4);
+    expect(model.getObjectByName('anchor-start')!.position.x).toBeCloseTo(-.95);
+    expect(model.getObjectByName('anchor-end')!.position.x).toBeCloseTo(.95);
+    expect(meshes(model).filter(m => m.name === 'containment-door')).toHaveLength(4);
+    const panels = meshes(model).filter(m => m.name === 'containment-roof');
+    expect(panels).toHaveLength(3);
+    expect(panels.reduce((length, part) => length + new THREE.Box3().setFromObject(part).getSize(new THREE.Vector3()).x, 0)).toBeCloseTo(layout.length);
+    for (const infill of meshes(model).filter(m => m.name === 'containment-infill')) {
+      const bounds = new THREE.Box3().setFromObject(infill);
+      expect(bounds.max.y).toBeCloseTo(layout.roofY);
+      expect(bounds.min.y).toBeCloseTo(Math.abs(infill.position.x) < .01 ? 1.9 : 2.3);
+    }
+    disposeObject(model);
+    expect(() => aisleLayout({ width: NaN })).toThrow(/width/);
+    expect(() => aisleLayout({ bays: [] })).toThrow(/bays/);
+    expect(() => aisleLayout({ bays: [{ width: 0, height: 2 }] })).toThrow(/bays\[0\]/);
+    expect(() => catalogAssets[enclosure.asset].validate!({ ...enclosure, variant: 'roof' })).toThrow(/enclosure/);
+  });
+
+  it('matches every physical rack and cooling bay to the enclosure in all four halls', () => {
+    expect(hallAisle.length).toBeCloseTo(7.48);
+    expect(hallAisle.roofY).toBeCloseTo(2.264);
+    for (const hall of datacenterRooms.filter(room => room.kind === 'hall')) {
+      const parts = datacenterDefinition.nodes.filter((n): n is AssetNode => n.kind === 'asset' && n.parentId === hall.id);
+      const aisles = parts.filter(n => n.asset === 'aisle-containment');
+      expect(aisles).toHaveLength(2);
+      for (const [i, row] of ROWS.entries()) {
+        const centre = COLD_CENTRES[Math.floor(i / 2)];
+        const enclosure = aisles.find(n => n.position![2] === centre)!;
+        const layout = aisleLayout(enclosure.options!.aisle);
+        const equipment = parts.filter(n => (n.asset === 'equipment-cabinet' && n.position![2] === row.rackZ)
+          || (n.asset === 'cooling-unit' && n.position![2] === row.coolerZ)).sort((a, b) => a.position![0] - b.position![0]);
+        expect(equipment).toHaveLength(9);
+        expect(equipment[4].asset).toBe('cooling-unit');
+        let edge = ROW_X - layout.length / 2;
+        for (const [slot, node] of equipment.entries()) {
+          const model = catalogAssets[node.asset](node);
+          model.position.set(...node.position!);
+          model.rotation.set(...node.rotation!);
+          model.updateMatrixWorld(true);
+          const bounds = new THREE.Box3().setFromObject(model);
+          expect(bounds.min.x, node.id).toBeCloseTo(edge, 5);
+          expect(bounds.max.y - enclosure.position![1], node.id).toBeCloseTo(layout.bays[slot].height, 5);
+          expect(Math.abs((row.facing > 0 ? bounds.max.z : bounds.min.z) - centre)).toBeCloseTo(layout.width / 2, 5);
+          edge = bounds.max.x;
+          if (node.asset === 'cooling-unit') {
+            const distance = (name: string) => Math.abs(model.getObjectByName('anchor-' + name)!.getWorldPosition(new THREE.Vector3()).z - centre);
+            expect(distance('intake')).toBeGreaterThan(1.9);
+            expect(distance('exhaust')).toBeLessThan(.9);
+          } else {
+            const front = model.getObjectByName('anchor-front')!.getWorldPosition(new THREE.Vector3());
+            expect(Math.abs(front.z - centre)).toBeCloseTo(.9);
+          }
+          disposeObject(model);
+        }
+        expect(edge).toBeCloseTo(ROW_X + layout.length / 2, 5);
+      }
+    }
+  });
+
+  it('keeps the raised-floor finish flush with the rack bases and enables outdoor shadows', () => {
+    const store = makeDatacenterStore();
+    const { nodes, settings } = store.getSnapshot();
+    expect(settings).toMatchObject({ shadows: true, ambientOcclusion: true });
+    for (const room of datacenterRooms.filter(room => room.kind === 'hall')) {
+      const tiles = nodes.find(node => node.id === `${room.id}-tiles`)!;
+      expect(tiles).toMatchObject({ parentId: room.id, asset: 'floor', selectable: false });
+      const tileHeight = tiles.position![1];
+      for (const node of nodes) {
+        if (node.parentId === room.id && node.kind === 'asset' && node.asset === 'equipment-cabinet') {
+          expect(Math.abs(node.position![1] - tileHeight), node.id).toBeLessThan(.005);
+        }
+      }
+    }
+    store.dispose();
+  });
+
   it('room focus and recovery keep every room open with all records, counts and source identities', () => {
     const store = makeDatacenterStore(); updateDatacenter(store, 24, 6, false);
     const ids = store.getSnapshot().nodes.filter(node => !node.id.startsWith('alert-')).map(node => [node.id, node.entityId]);

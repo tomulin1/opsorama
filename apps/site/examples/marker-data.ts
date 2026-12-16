@@ -1,3 +1,4 @@
+import { studio } from './appearance';
 import { MARKER_SHAPES, type MarkerIconName, type MarkerNode, type MarkerShape, type MarkerTone, type SceneNode, type SceneSettings } from '@opsorama/core';
 
 /**
@@ -5,7 +6,7 @@ import { MARKER_SHAPES, type MarkerIconName, type MarkerNode, type MarkerShape, 
  * row with every shape in the tone and icon it usually carries. All three adapters mount these nodes.
  */
 export const markerStage: readonly SceneNode[] = [
-  { id: 'floor', kind: 'ground', size: [20, 10], position: [0, 0, 0], color: '#e4ebf2' },
+  { id: 'floor', kind: 'ground', size: [20, 10], position: [0, 0, 0], color: '#abb1b4' },
   { id: 'cabinet', kind: 'asset', asset: 'equipment-cabinet', count: 8, position: [0, 0, -1.6], label: 'Rack A02', labelMode: 'active', selectable: true },
 ];
 
@@ -27,8 +28,8 @@ export const markerShapeExamples: Readonly<Record<MarkerShape, { tone: MarkerTon
   shield: { tone: 'info', icon: 'lock', label: 'Shield · security' },
 });
 
-/** Scene settings shared by the three mounts: a closer camera than the default fit, no shadows. */
-export const markerSceneSettings: Partial<SceneSettings> = { shadows: false, zoom: 2.4 };
+/** Scene settings shared by the three mounts: a closer camera and studio lighting with ambient occlusion. */
+export const markerSceneSettings: Partial<SceneSettings> = { ...studio, zoom: 2.4 };
 
 /** Gallery markers, 2.2 m apart along the front of the floor. Badges float 0.8 m up; pins point at the floor. */
 export const markerGallery: readonly MarkerNode[] = MARKER_SHAPES.map((shape, index) => ({

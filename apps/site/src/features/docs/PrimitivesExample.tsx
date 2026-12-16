@@ -1,4 +1,5 @@
 'use client';
+import { useExampleGraphics } from './example-graphics';
 import { useEffect, useRef, useState } from 'react';
 import type { Selection } from '@opsorama/core';
 import type { SceneRenderer } from '@opsorama/three';
@@ -17,6 +18,7 @@ type Diagnostics = { batches: number; instances: number; textures: number };
  * return to their earlier count when text nodes are removed.
  */
 export function PrimitivesExample() {
+  const [graphics, setGraphicsStore] = useExampleGraphics();
   const [adapter, setAdapter] = useState<Adapter>('React'), [mounted, setMounted] = useState(true), [error, setError] = useState<string | null>(null);
   const [dataSet, setDataSet] = useState(0), [labels, setLabels] = useState(true), [selection, setSelection] = useState<Selection | null>(null), [loaded, setLoaded] = useState(false);
   const [diagnostics, setDiagnostics] = useState<Diagnostics | null>(null);
@@ -37,12 +39,13 @@ export function PrimitivesExample() {
       const mount = adapter === 'React' ? (await import('../../../examples/primitives-react')).mountPrimitivesReact : adapter === 'Vue' ? (await import('../../../examples/primitives-vue')).mountPrimitivesVue : (await import('../../../examples/primitives-javascript')).mountPrimitivesJavaScript;
       if (!active || !container.current) return;
       view = mount(container.current, {}, latest.current, callbacks); session.current = view;
+      setGraphicsStore(view.store);
     })().catch(failure => { if (active) setError(failure instanceof Error ? failure.message : String(failure)); });
-    return () => { active = false; clearInterval(timer); view?.dispose(); session.current = null; };
-  }, [adapter, mounted]);
+    return () => { active = false; clearInterval(timer); setGraphicsStore(null); view?.dispose(); session.current = null; };
+  }, [setGraphicsStore, adapter, mounted]);
   useEffect(() => { session.current?.setData({ values: chartValues(dataSet), labels }); }, [dataSet, labels]);
   return <section className="adapter-example primitives-example" aria-label="Primitives example">
-    <div className="adapter-example-tabs">{(['React', 'Vue', 'JavaScript'] as const).map(name => <button key={name} aria-pressed={adapter === name} className={adapter === name ? 'active' : ''} onClick={() => { setAdapter(name); setMounted(true); }}>{name}</button>)}<button className="adapter-remount" onClick={() => setMounted(value => !value)}>{mounted ? 'Unmount scene' : 'Mount scene'}</button></div>
+    <div className="adapter-example-tabs">{graphics}{(['React', 'Vue', 'JavaScript'] as const).map(name => <button key={name} aria-pressed={adapter === name} className={adapter === name ? 'active' : ''} onClick={() => { setAdapter(name); setMounted(true); }}>{name}</button>)}<button className="adapter-remount" onClick={() => setMounted(value => !value)}>{mounted ? 'Unmount scene' : 'Mount scene'}</button></div>
     <div className="adapter-example-surface" data-adapter={adapter}>{mounted ? <div key={adapter} ref={container} className="primitives-canvas" /> : <div className="adapter-example-unmounted">Scene unmounted</div>}</div>
     <div className="indicator-controls">
       <button type="button" onClick={() => setDataSet(value => value + 1)}>New data</button>

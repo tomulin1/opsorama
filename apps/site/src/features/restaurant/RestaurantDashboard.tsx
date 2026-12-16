@@ -9,11 +9,11 @@ import type { SceneStore } from '@opsorama/core';
 import type { SceneRenderer } from '@opsorama/three';
 import { SiteHeader } from '@/components/toolkit/SiteHeader';
 import { HudMetrics, HudNodePreview, HudZoom, MetricSizeControl, useHudMetricSize } from '../example-hud';
-import { SCENARIOS, STATIONS, TABLE_LAYOUT, restaurantNodes, createRestaurantStore, stationTickets, type RestaurantScenario, type StationId } from './model';
+import { SCENARIOS, STATIONS, TABLE_LAYOUT, restaurantPlugins, restaurantNodes, createRestaurantStore, stationTickets, type RestaurantScenario, type StationId } from './model';
 import { runServiceLoop } from './service-loop';
 import { CoolerInspector, EmptyInspector, RestaurantLibrary, restaurantHudMetrics, StationInspector, StationStrip, TableChips, TableInspector, TableLegend, TicketTable } from './components';
 import '@opsorama/ui/styles.css';
-import { catalogAssets } from '@opsorama/objects';
+import { exampleAssets } from '../../../examples/appearance';
 
 const SCENARIO_LABELS: Readonly<Record<RestaurantScenario, string>> = { rush: 'Friday dinner rush', quiet: 'Quiet afternoon', closed: 'After close' };
 const SCENARIO_NOTES: Readonly<Record<RestaurantScenario, string>> = { rush: 'One late grill ticket and a warm walk-in reading.', quiet: 'A few tables and a short ticket queue.', closed: 'Stations idle, oven cold.' };
@@ -68,7 +68,8 @@ function RestaurantViewport() {
   const changeScenario = (value: RestaurantScenario) => {
     const next = SCENARIOS[value], keep = new Set(restaurantNodes(next).map(node => node.id));
     store.apply({ remove: store.getSnapshot().nodes.filter(node => node.id.startsWith('plate:') && !keep.has(node.id)).map(node => node.id) });
-    show(next); setScenario(value);
+    show(next);
+    setScenario(value);
   };
   const toggleLeft = (panel: LeftPanel) => { setPanelsVisible(true); setLeftPanel(value => value === panel ? null : panel); if (window.matchMedia(NARROW_QUERY).matches) setSidePanel(null); };
   const toggleSide = (panel: SidePanel) => { setPanelsVisible(true); setSidePanel(value => value === panel ? null : panel); if (window.matchMedia(NARROW_QUERY).matches) setLeftPanel(null); };
@@ -80,7 +81,7 @@ function RestaurantViewport() {
 
   return <section className="rs-viewport hud-viewport" aria-label="Restaurant operations" data-expanded={expanded} data-metric-size={metricSize} data-panels-visible={panelsVisible} data-left-panel={leftPanel ?? 'none'} data-side-panel={sidePanel ?? 'none'}>
     {/* The scene stays mounted, so toggling or expanding panels never remounts the canvas. */}
-    <div className="hud-scene-surface"><SceneCanvas assets={catalogAssets} className="hud-canvas" wheelZoom onReady={onReady} /></div>
+    <div className="hud-scene-surface"><SceneCanvas assets={exampleAssets} className="hud-canvas" plugins={restaurantPlugins} wheelZoom onReady={onReady} /></div>
 
     {panelsVisible && <div className="hud-top">
       <DataPanel className="hud-navigation" label="Restaurant navigation" density="compact" slots={{ header: <div className="hud-navigation-heading"><span className="hud-symbol dp-tone" data-tone="info"><UtensilsCrossed size={24} /></span><div className="hud-navigation-title"><span className="hud-eyebrow">DOMAIN 22 / RESTAURANT</span><h1>Restaurant floor &amp; kitchen</h1></div><button type="button" className="hud-icon-button" aria-label={expanded ? 'Exit expanded view' : 'Expand viewport'} onClick={() => setExpanded(value => !value)}>{expanded ? <Minimize2 size={17} /> : <Maximize2 size={17} />}</button></div> }}>
@@ -113,7 +114,7 @@ function RestaurantViewport() {
     </DataPanel>}
 
     <div className="hud-viewport-controls">
-      <HudZoom rendererRef={renderer} defaultZoom={DEFAULT_ZOOM} />
+      <HudZoom rendererRef={renderer} defaultZoom={DEFAULT_ZOOM} plugins={restaurantPlugins} />
       <DataPanel className="hud-viewport-toolbar" label="Viewport controls" density="compact">
         <div className="hud-toolbar-group"><button type="button" aria-pressed={leftPanel === 'floor' && panelsVisible} onClick={() => toggleLeft('floor')}><UtensilsCrossed size={14} />Floor</button><button type="button" aria-pressed={leftPanel === 'tickets' && panelsVisible} onClick={() => toggleLeft('tickets')}><ClipboardList size={14} />Tickets</button><button type="button" aria-pressed={leftPanel === 'about' && panelsVisible} onClick={() => toggleLeft('about')}><Info size={14} />Info</button><button type="button" aria-pressed={sidePanel === 'stations' && panelsVisible} onClick={() => toggleSide('stations')}><ChefHat size={14} />Stations</button></div>
         <MetricSizeControl size={metricSize} onChange={setMetricSize} />

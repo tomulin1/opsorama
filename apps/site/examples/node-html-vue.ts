@@ -2,7 +2,7 @@ import { createApp, defineComponent, h, onMounted, onUnmounted, ref, type PropTy
 import type { SceneSettings } from '@opsorama/core';
 import { DashboardProvider, NodeHtml, SceneCanvas, useScene, useSceneRenderer, useSceneStore } from '@opsorama/vue';
 import type { ScenePointerEvent } from '@opsorama/three';
-import { catalogAssets } from '@opsorama/objects';
+import { exampleAssets } from './appearance';
 import { makeNodeHtmlStore, menuAfterClick, NODE_MENU_CLASS, nodeMenu, runMenuAction, type NodeHtmlCallbacks, type NodeHtmlSession } from './node-html-data';
 
 /** The menu over the open node; it re-renders with the store, so the status line follows the node. */
@@ -32,7 +32,7 @@ export function mountNodeHtmlVue(container: HTMLElement, settings: Partial<Scene
       const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') open.value = null; };
       onMounted(() => window.addEventListener('keydown', escape));
       onUnmounted(() => window.removeEventListener('keydown', escape));
-      return () => h(SceneCanvas, { assets: catalogAssets, wheelZoom: true, onPointer, style: { height: '420px' }, onReady: callbacks.ready }, { default: () => open.value ? h(NodeMenuContent, { nodeId: open.value, close: () => { open.value = null; } }) : null });
+      return () => h(SceneCanvas, { assets: exampleAssets, wheelZoom: true, onPointer, style: { height: '420px' }, onReady: callbacks.ready }, { default: () => open.value ? h(NodeMenuContent, { nodeId: open.value, close: () => { open.value = null; } }) : null });
     },
   });
   const app = createApp({ render: () => h(DashboardProvider, { store }, { default: () => h(Scene) }) });

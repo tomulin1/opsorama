@@ -5,7 +5,8 @@ export const ecommerceArticle: DocArticle = {
   sections: [
     { id: 'site', title: 'One site, ten process areas', paragraphs: [
       '/examples/ecommerce shows a shop (shop floor, checkouts, click & collect, parcel lockers and a returns box) next to its fulfilment warehouse: receiving with two inbound docks, two rows of reserve pallet racks on two aisles, forward picking on carton flow racks and shelves, sortation with a conveyor, robots and put walls, packing benches, dispatch with roll cages, a stretch wrapper and an outbound dock, and returns with a quarantine cage.',
-      'Each process area is a selectable zone node. Choosing an area in the scene or in the Areas panel opens its inspector and filters the order table. Area positions are illustrative and do not encode measured floor plans.',
+      'Each process area uses a floor asset with an explicit footprint. The shop uses tiles and the warehouse uses concrete. The contactShadows plugin adds soft shadows under people, vehicles and fixtures. Choose an area in the Areas panel to open its inspector and filter the order table. Floors ignore clicks. Area positions are illustrative.',
+      'The scene uses withIndustrialFinishes(catalogAssets) for painted steel, glass, concrete and asphalt. The roomEnvironment(.22) plugin adds studio reflections at balanced and high quality. The home page and Cut-off share both settings.',
     ] },
     { id: 'data', title: 'Snapshot records and what the models count', paragraphs: [
       'src/features/ecommerce/model.ts holds three scenarios (Monday morning peak, Wednesday afternoon, Sunday night shift). Each lists open orders with lines and picked quantities, occupancy per storage location, stock alerts, docks, crew per area, returns and the shop state, and each is the starting point of a mock feed. Metrics, panels and scene nodes are all derived from the current snapshot.',

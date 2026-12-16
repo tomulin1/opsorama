@@ -10,13 +10,13 @@ import type { SceneRenderer } from '@opsorama/three';
 import { SiteHeader } from '@/components/toolkit/SiteHeader';
 import { HudMetrics, HudNodePreview, HudZoom, MetricSizeControl, useHudMetricSize } from '../example-hud';
 import { EMPLOYEES, SCENARIOS, currentTicket, officeMetrics, project, team, ticket, tickets, type AreaId, type FocusPodId, type OfficeScenario, type ProjectId, type RoomId, type TeamId } from './model';
-import { DEFAULT_ZOOM, officeNodes, createOfficeStore, personSceneNode, ticketSceneNode } from './scene';
+import { DEFAULT_ZOOM, officeNodes, officePlugins, createOfficeStore, personSceneNode, ticketSceneNode } from './scene';
 import {
   ActivityList, AreaInspector, BoardInspector, DesksInspector, EmptyInspector, FocusInspector, KitchenInspector, OfficeLibrary, PeopleTable, PersonInspector,
   ProjectInspector, ProjectLegend, ProjectPanel, ReceptionInspector, RoomInspector, SpacesPanel, StatusLegend, TeamInspector, TeamList, TicketInspector, TicketTable, VisitorInspector, officeHudMetrics,
 } from './components';
 import '@opsorama/ui/styles.css';
-import { catalogAssets } from '@opsorama/objects';
+import { exampleAssets } from '../../../examples/appearance';
 
 const SCENARIO_LABELS: Readonly<Record<OfficeScenario, string>> = { planning: 'Monday sprint planning', release: 'Wednesday release day', hybrid: 'Friday hybrid day' };
 const SCENARIO_NOTES: Readonly<Record<OfficeScenario, string>> = {
@@ -99,7 +99,7 @@ function OfficeViewport() {
 
   return <section className="of-viewport hud-viewport" aria-label="Open-plan office" data-expanded={expanded} data-metric-size={metricSize} data-panels-visible={panelsVisible} data-left-panel={leftPanel ?? 'none'} data-side-panel={sidePanel ?? 'none'}>
     {/* The scene stays mounted, so toggling or expanding panels never remounts the canvas. */}
-    <div className="hud-scene-surface"><SceneCanvas assets={catalogAssets} className="hud-canvas" wheelZoom onReady={onReady} /></div>
+    <div className="hud-scene-surface"><SceneCanvas assets={exampleAssets} className="hud-canvas" plugins={officePlugins} wheelZoom onReady={onReady} /></div>
 
     {panelsVisible && <div className="hud-top">
       <DataPanel className="hud-navigation" label="Office navigation" density="compact" slots={{ header: <div className="hud-navigation-heading"><span className="hud-symbol dp-tone" data-tone="info"><Building2 size={24} /></span><div className="hud-navigation-title"><span className="hud-eyebrow">DOMAIN 09 / OPEN OFFICE</span><h1>Fernhill Studio office</h1></div><button type="button" className="hud-icon-button" aria-label={expanded ? 'Exit expanded view' : 'Expand viewport'} onClick={() => setExpanded(value => !value)}>{expanded ? <Minimize2 size={17} /> : <Maximize2 size={17} />}</button></div> }}>
@@ -140,7 +140,7 @@ function OfficeViewport() {
     </DataPanel>}
 
     <div className="hud-viewport-controls">
-      <HudZoom rendererRef={renderer} defaultZoom={DEFAULT_ZOOM} />
+      <HudZoom rendererRef={renderer} defaultZoom={DEFAULT_ZOOM} plugins={officePlugins} />
       <DataPanel className="hud-viewport-toolbar" label="Viewport controls" density="compact">
         <div className="hud-toolbar-group"><button type="button" aria-pressed={leftPanel === 'people' && panelsVisible} onClick={() => toggleLeft('people')}><Users size={14} />People</button><button type="button" aria-pressed={leftPanel === 'tickets' && panelsVisible} onClick={() => toggleLeft('tickets')}><KanbanSquare size={14} />Tickets</button><button type="button" aria-pressed={leftPanel === 'projects' && panelsVisible} onClick={() => toggleLeft('projects')}><Briefcase size={14} />Projects</button><button type="button" aria-pressed={leftPanel === 'spaces' && panelsVisible} onClick={() => toggleLeft('spaces')}><DoorOpen size={14} />Spaces</button><button type="button" aria-pressed={leftPanel === 'about' && panelsVisible} onClick={() => toggleLeft('about')}><Info size={14} />Info</button><button type="button" aria-pressed={sidePanel === 'teams' && panelsVisible} onClick={() => toggleSide('teams')}><Users size={14} />Teams</button></div>
         <MetricSizeControl size={metricSize} onChange={setMetricSize} />

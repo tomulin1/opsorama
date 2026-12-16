@@ -27,7 +27,8 @@ There is no single standard datacenter size. These sources range from a regional
 - Four IT halls: **20 × 18 m = 360 m² each**, **1,440 m² combined room footprint**. These room dimensions include their schematic walls, rather than claiming a measured net usable area.
 - Initial fit-out: **32 rack records per hall, 128 total**. Each hall has four rows of eight cabinets; the rest includes circulation, in-row cooling and an explicitly reserved growth strip. Floor reservation does not establish future power or rack capacity.
 - Cold aisles: **1.8 m** chosen from the manufacturer's listed options; hot aisle: **1.2 m**, a fixture service-clearance choice. Local egress, maintenance and electrical clearances need a real design review; no code compliance is claimed.
-- Rack depth remains approximately 0.93 m, with row centers chosen to keep those aisle gaps. Rack width/height/depth are geometry dimensions, never quantity encodings.
+- Each 7.48 m run consists of eight 0.86 m cabinets and one 0.6 m cooling bay in the centre. The cabinet fronts and projecting cooler grilles face the cold aisle. The 1.073 m deep cooling units set the narrowest warm-side clearance. The shallower cabinets provide more space behind them.
+- Roof panels sit on rails 2.264 m above the floor. Infill closes 0.1 m above each cabinet and 0.264 m over the cooler. Sliding leaves are shown closed at both ends. See [the enclosure layout](datacenter.md#fit-an-enclosure-to-two-matching-rows).
 
 The fictional building spans x = −32…36 m, z = −24…24 m. North is −z. Its center spine spans x = 0…4 m and the cross corridor z = −4…4 m.
 
@@ -66,7 +67,7 @@ flowchart LR
 
 Reuse `building`, `floor`, `terrain`, `wall-segment`, `equipment-cabinet`, `rack-server`, `network-switch`, `cooling-unit`, `ups-unit`, `desk-pod`, `information-board`, `shelf`, `pallet`, `loading-dock`, `delivery-van`, `potted-plant` and `map-pin` before adding models.
 
-Concrete missing shared silhouettes: `generator-set`, `air-cooled-chiller`, `electrical-switchgear`, `battery-bank`, and `aisle-containment` (end portal / roof module). These are catalog additions only once implemented, documented and checked. They need semantic palettes, partial materials/color overrides, useful static geometry, host-health indicators, base-center pivots, bounds and connection anchors. None should calculate redundancy, fuel, cooling duty or charge. Fixed decorative fans/modules are not count controls.
+The site also uses `generator-set`, `air-cooled-chiller`, `electrical-switchgear`, `battery-bank` and `aisle-containment`. The paired rows and enclosure share a bay layout. Visible fans and airflow arrows are illustrative. No model calculates redundancy, fuel, cooling duty or charge.
 
 The cabinet needs a documented **overview** variant that retains its dimensions, mounted-unit count and LED semantics with fewer structural details. The detailed variant remains compatible. Facility overview shows all room cutaways and compact racks; room focus keeps every room open and uses detailed racks in the selected room. One shared scene/store serves native JS/React/Vue. All source records remain available in a paginated HTML table; focusing changes detail, never totals or identity.
 

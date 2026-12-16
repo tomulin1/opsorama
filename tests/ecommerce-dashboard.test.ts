@@ -13,6 +13,18 @@ const scenarios = Object.keys(SCENARIOS) as EcommerceScenario[];
 const startNodes = (scenario: EcommerceScenario) => { const simulation = createEcommerceSimulation(scenario), nodes = simulation.nodes(); simulation.dispose(); return nodes; };
 
 describe('e-commerce truck yard', () => {
+  it('keeps indoor finishes at the walkable height and preserves area identities for the inspector', () => {
+    const nodes = startNodes('peak');
+    for (const area of AREAS) {
+      const [x0, x1, z0, z1] = area.rect;
+      expect(asset(nodes, `area:${area.id}`)).toMatchObject({
+        asset: 'floor', entityId: area.id, variant: area.site === 'Shop' ? 'tiles' : 'concrete',
+        position: [(x0 + x1) / 2, FLOOR_Y, (z0 + z1) / 2], footprint: [x1 - x0, z1 - z0],
+        interior: true, selectable: false,
+      });
+    }
+  });
+
   const footprint = (asset: string, position: readonly number[], rotation = 0) => {
     const model = catalogAssets[asset]({ id: asset, kind: 'asset', asset }); model.position.set(position[0], position[1], position[2]); model.rotation.y = rotation; model.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(model); disposeObject(model); return box;

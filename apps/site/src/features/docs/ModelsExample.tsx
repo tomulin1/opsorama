@@ -1,4 +1,5 @@
 'use client';
+import { useExampleGraphics } from './example-graphics';
 import { useEffect, useRef, useState } from 'react';
 import type { Selection } from '@opsorama/core';
 import { assetLoadsSettled, type SceneRenderer } from '@opsorama/three';
@@ -16,6 +17,7 @@ type Diagnostics = { batches: number; instances: number; geometries: number; tex
  * textures, and when the model file has loaded.
  */
 export function ModelsExample() {
+  const [graphics, setGraphicsStore] = useExampleGraphics();
   const [adapter, setAdapter] = useState<Adapter>('React'), [mounted, setMounted] = useState(true), [error, setError] = useState<string | null>(null);
   const [count, setCount] = useState(4), [theme, setTheme] = useState<ModelsData['theme']>('light'), [selection, setSelection] = useState<Selection | null>(null);
   const [status, setStatus] = useState<'loading' | 'scene' | 'models'>('loading'), [diagnostics, setDiagnostics] = useState<Diagnostics | null>(null);
@@ -36,12 +38,13 @@ export function ModelsExample() {
       const mount = adapter === 'React' ? (await import('../../../examples/models-react')).mountModelsReact : adapter === 'Vue' ? (await import('../../../examples/models-vue')).mountModelsVue : (await import('../../../examples/models-javascript')).mountModelsJavaScript;
       if (!active || !container.current) return;
       view = mount(container.current, {}, latest.current, callbacks); session.current = view;
+      setGraphicsStore(view.store);
     })().catch(failure => { if (active) setError(failure instanceof Error ? failure.message : String(failure)); });
-    return () => { active = false; clearInterval(timer); view?.dispose(); session.current = null; };
-  }, [adapter, mounted]);
+    return () => { active = false; clearInterval(timer); setGraphicsStore(null); view?.dispose(); session.current = null; };
+  }, [setGraphicsStore, adapter, mounted]);
   useEffect(() => { session.current?.setData({ count, theme }); }, [count, theme]);
   return <section className="adapter-example models-example" aria-label="glTF models example">
-    <div className="adapter-example-tabs">{(['React', 'Vue', 'JavaScript'] as const).map(name => <button key={name} aria-pressed={adapter === name} className={adapter === name ? 'active' : ''} onClick={() => { setAdapter(name); setMounted(true); }}>{name}</button>)}<button className="adapter-remount" onClick={() => setMounted(value => !value)}>{mounted ? 'Unmount' : 'Mount'}</button></div>
+    <div className="adapter-example-tabs">{graphics}{(['React', 'Vue', 'JavaScript'] as const).map(name => <button key={name} aria-pressed={adapter === name} className={adapter === name ? 'active' : ''} onClick={() => { setAdapter(name); setMounted(true); }}>{name}</button>)}<button className="adapter-remount" onClick={() => setMounted(value => !value)}>{mounted ? 'Unmount' : 'Mount'}</button></div>
     <div className="adapter-example-surface" data-adapter={adapter}>{mounted ? <div key={adapter} ref={container} className="models-canvas" /> : <div className="adapter-example-unmounted">Scene unmounted</div>}</div>
     <div className="indicator-controls">
       <button type="button" aria-pressed={count > 4} onClick={() => setCount(value => value > 4 ? 4 : 12)}>{`Parked drones: ${count}`}</button>

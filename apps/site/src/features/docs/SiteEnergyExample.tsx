@@ -1,4 +1,5 @@
 'use client';
+import { useExampleGraphics } from './example-graphics';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { siteEnergyDefinition, updateSiteEnergy, type SiteEnergyOptions, type SiteEnergySession } from '../../../examples/site-energy-data';
@@ -6,6 +7,7 @@ import type { SceneRenderer } from '@opsorama/three';
 import { useExampleAdapter } from './example-adapter';
 
 export function SiteEnergyExample() {
+  const [graphics, setGraphicsStore] = useExampleGraphics();
   const adapter = useExampleAdapter(), [mounted, setMounted] = useState(true);
   const [options, setOptions] = useState<SiteEnergyOptions>({ midnight: false, chargerFault: false, turbineStopped: false });
   const [selected, setSelected] = useState<string | null>(null), [error, setError] = useState<string | null>(null);
@@ -20,15 +22,16 @@ export function SiteEnergyExample() {
       const mount = adapter === 'React' ? (await import('../../../examples/site-energy-react')).mountSiteEnergyReact : adapter === 'Vue' ? (await import('../../../examples/site-energy-vue')).mountSiteEnergyVue : (await import('../../../examples/site-energy-javascript')).mountSiteEnergyJavaScript;
       if (!active || !container.current) return;
       view = mount(container.current, ready); session.current = view;
+      setGraphicsStore(view.store);
       updateSiteEnergy(view.store, latest.current);
       unsubscribe = view.store.subscribe(() => setSelected(view?.store.getSnapshot().selection?.nodeId ?? null));
     })().catch(failure => { if (active) setError(failure instanceof Error ? failure.message : String(failure)); });
-    return () => { active = false; unsubscribe?.(); view?.dispose(); session.current = null; renderer.current = null; };
-  }, [adapter, mounted]);
+    return () => { active = false; unsubscribe?.(); setGraphicsStore(null); view?.dispose(); session.current = null; renderer.current = null; };
+  }, [setGraphicsStore, adapter, mounted]);
   useEffect(() => { if (session.current) updateSiteEnergy(session.current.store, options); }, [options]);
   const toggle = (key: keyof SiteEnergyOptions, label: string) => <label>{label} <input aria-label={label} type="checkbox" checked={options[key]} onChange={event => setOptions(value => ({ ...value, [key]: event.target.checked }))} /></label>;
   return <section className="datacenter-example" aria-label="Site and energy kit">
-    <div className="adapter-example-tabs"><button className="adapter-remount" onClick={() => setMounted(value => !value)}>{mounted ? 'Unmount scene' : 'Mount scene'}</button></div>
+    <div className="adapter-example-tabs">{graphics}<button className="adapter-remount" onClick={() => setMounted(value => !value)}>{mounted ? 'Unmount scene' : 'Mount scene'}</button></div>
     <div className="adapter-example-surface" data-adapter={adapter}>{mounted ? <div key={adapter} ref={container} className="datacenter-canvas" /> : <div className="adapter-example-unmounted">Scene unmounted</div>}</div>
     {error && <p role="alert">{error}</p>}
     <div className="datacenter-controls">{toggle('chargerFault', 'Charger 1 fault')}{toggle('turbineStopped', 'Turbine stopped')}{toggle('midnight', 'Midnight palette')}</div>

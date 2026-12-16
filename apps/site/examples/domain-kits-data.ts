@@ -1,7 +1,8 @@
+import { daylight } from './appearance';
 import { createSceneStore, type SceneDefinition, type SceneNode, type SceneStore } from '@opsorama/core';
 import { personHairColor } from '@opsorama/objects';
 
-const zone = (id: string, label: string, center: readonly [number, number], size: readonly [number, number], color: string): SceneNode => ({ id, kind: 'zone', label, position: [center[0], .02, center[1]], size, color });
+const zone = (id: string, label: string, center: readonly [number, number], size: readonly [number, number], color: string): SceneNode => ({ id, kind: 'zone', label, position: [center[0], -.095, center[1]], size, color });
 const asset = (id: string, type: string, position: readonly [number, number], label?: string, extra: Partial<Extract<SceneNode, { kind: 'asset' }>> = {}): SceneNode =>
   ({ id, kind: 'asset', asset: type, position: [position[0], 0, position[1]], ...(label ? { label, selectable: true } : { selectable: false }), ...extra });
 
@@ -11,12 +12,12 @@ const person = (id: string, type: string, position: readonly [number, number], e
 
 /** Five illustrative domain areas built from shared models; no flight, patient, crop, production or event records are inferred. */
 export const domainKitsDefinition: SceneDefinition = { schemaVersion: 1, nodes: [
-  { id: 'ground', kind: 'ground', size: [62, 38] },
-  zone('zone-airport', 'Airport stand', [-19, -6], [20, 24], '#dfe7f1'),
-  zone('zone-industry', 'Port & construction', [2, -9], [20, 16], '#e8e2d4'),
-  zone('zone-farm', 'Farm', [22, -9], [16, 16], '#dcebd6'),
-  zone('zone-care', 'Care & kitchen', [0, 9.5], [18, 13], '#e6e3f0'),
-  zone('zone-events', 'Events', [21, 9.5], [16, 13], '#f1e3dc'),
+  { id: 'ground', kind: 'ground', size: [62, 38], color: '#a8b7ab' },
+  zone('zone-airport', 'Airport stand', [-19, -6], [20, 24], '#8c96a0'),
+  zone('zone-industry', 'Port & construction', [2, -9], [20, 16], '#b0a599'),
+  zone('zone-farm', 'Farm', [22, -9], [16, 16], '#98b481'),
+  zone('zone-care', 'Care & kitchen', [0, 9.5], [18, 13], '#beb5bb'),
+  zone('zone-events', 'Events', [21, 9.5], [16, 13], '#c2b097'),
   asset('aircraft', 'aircraft', [-19, -9], 'Aircraft'),
   asset('baggage-1', 'baggage-cart', [-15.5, 1.2], 'Baggage cart · 6 bags', { count: 6 }),
   asset('baggage-2', 'baggage-cart', [-15.5, 4], undefined, { count: 3 }),
@@ -45,7 +46,7 @@ export const domainKitsDefinition: SceneDefinition = { schemaVersion: 1, nodes: 
   person('person-visitor-2', 'visitor', [25, 15.6], { variant: 'walking', rotation: [0, Math.PI, 0], color: '#4f7fbf' }),
   person('person-visitor-3', 'office-worker', [26.2, 15.4], { variant: 'idle', rotation: [0, Math.PI, 0] }),
 ] };
-export const makeDomainKitsStore = () => createSceneStore(domainKitsDefinition, { shadows: false, zoom: .85 });
+export const makeDomainKitsStore = () => createSceneStore(domainKitsDefinition, { ...daylight, zoom: .8 });
 export interface DomainKitsSession { store: SceneStore; dispose(): void; }
 export interface DomainKitsOptions { valveClosed: boolean; midnight: boolean; }
 /** The valve position is a host-switched variant here, not live process feedback. */

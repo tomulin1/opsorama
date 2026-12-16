@@ -1,12 +1,13 @@
+import { daylight } from './appearance';
 import * as THREE from 'three';
 import { createSceneStore, type AssetNode, type SceneDefinition, type SceneSettings, type SceneStore, type Vec3 } from '@opsorama/core';
 import type { RendererPlugin, SceneFrame, ScenePointerEvent, SceneRenderer } from '@opsorama/three';
 
 /** A small yard for the engine hooks example: positions are illustrative, no records are inferred. */
 export const engineHooksDefinition: SceneDefinition = { schemaVersion: 1, nodes: [
-  { id: 'yard', kind: 'ground', position: [0, 0, 0], size: [28, 16], color: '#e4ebf2' },
-  { id: 'charging-zone', kind: 'zone', position: [-9, 0, -3.5], size: [8, 6], label: 'CHARGING', color: '#deebfb' },
-  { id: 'storage-zone', kind: 'zone', position: [7, 0, -3.5], size: [12, 6], label: 'STORAGE', color: '#dfefe6' },
+  { id: 'yard', kind: 'ground', position: [0, 0, 0], size: [28, 16], color: '#abb1b4' },
+  { id: 'charging-zone', kind: 'zone', position: [-9, -.095, -3.5], size: [8, 6], label: 'CHARGING', color: '#92abbc' },
+  { id: 'storage-zone', kind: 'zone', position: [7, -.095, -3.5], size: [12, 6], label: 'STORAGE', color: '#9eb6a6' },
   { id: 'charger', kind: 'asset', asset: 'ev-charger', position: [-11, 0, -5.5], label: 'Charger', selectable: true },
   { id: 'rack', kind: 'asset', asset: 'pallet-rack', position: [7, 0, -5], label: 'Pallet rack', selectable: true },
   { id: 'robot', kind: 'asset', asset: 'mobile-robot', position: [-8, 0, -3], label: 'Mobile robot', selectable: true },
@@ -19,8 +20,8 @@ export const FIXED_STEP = 1 / 60;
 /** Half the ground size minus a margin, so the robot stays on the yard. */
 const REACH: readonly [number, number] = [13, 7.4];
 
-/** The store of one mount. Shadows off keeps the example light; motion stays on so the robot drives. */
-export const makeEngineHooksStore = (settings: Partial<SceneSettings> = {}): SceneStore => createSceneStore(engineHooksDefinition, { shadows: false, ...settings });
+/** The store of one mount. Motion stays on so the robot drives. */
+export const makeEngineHooksStore = (settings: Partial<SceneSettings> = {}): SceneStore => createSceneStore(engineHooksDefinition, { ...daylight, ...settings });
 
 /** Where the robot was last sent, shared by the click handler and the destination ring plugin of one mount. */
 export interface RobotDispatch { destination: Vec3 | null; trips: number }

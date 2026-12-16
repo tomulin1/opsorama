@@ -8,13 +8,13 @@ const CHECKPOINTS = [0, 120, 600, 1200, 3000];
  * Digests of the records and scene nodes at each checkpoint of a seed-7 shift. They were recorded from the scheduler before
  * it became the automatic director, again when the shop changed to six departments of goods, again when every pick
  * face became a carton flow rack, again when the area signs left the scene,
- * again when S1 and S2 moved up beside F4, and again when the courier's cargo bike got its rider. They change only when the simulation is meant to
- * behave differently; record new ones then.
+ * again when S1 and S2 moved up beside F4, when the courier's cargo bike got its rider, and when the floors,
+ * rack finishes and yard markings changed. Verify the records and node changes before recording new digests.
  */
 const RECORDED: Readonly<Record<EcommerceScenario, readonly string[]>> = {
-  peak: ['af1484aa44b448ed', '70abf14984e7e63f', '91dda90fc6bf9515', '0eed0f41bcc2c0bd', '6cd4c2bf352c87a1'],
-  steady: ['b89a1cc257fb3a95', 'e0e076803a8e4c9e', 'd2656c8daaa81337', '3d1b2831245bb90d', '34ce4c7b6552562f'],
-  night: ['d9bc6172bcb2aa12', '13bc23b874ebec7a', 'b9d88580306af582', '5aa2725296beb31b', '96654e103ba47f9d'],
+  peak: ['e88078f2bc00e8a5', 'b0c71635d86dbf55', 'ec5a82c874083009', '8977f25af36cedff', '74ce4e6fd94776c8'],
+  steady: ['4e24ab0d538abe05', '576ab769119679c8', 'bba4e27cdf0b4acc', '5f844c2b13fefb96', '51b155e9022af2bb'],
+  night: ['82af498a5a7007ac', 'ec3c56f0e22548fd', 'f7dd93355abbad7f', 'e69b3551a8f4736e', '0f03c7222932d134'],
 };
 function digests(simulation: EcommerceSimulation): string[] {
   return CHECKPOINTS.map(at => {
