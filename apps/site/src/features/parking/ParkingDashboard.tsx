@@ -13,7 +13,7 @@ import { HudMetrics, HudNodePreview, HudZoom, MetricSizeControl, useHudMetricSiz
 import { SCENARIOS, parkingMetrics, parkingNodes, createParkingStore, type ParkingScenario } from './model';
 import { BayInspector, EmptyInspector, GateInspector, IssueList, ParkingLibrary, PayStationInspector, ReservationList, SignInspector, ZoneBoard, parkingHudMetrics } from './components';
 import '@opsorama/ui/styles.css';
-import { catalogAssets } from '@opsorama/objects';
+import { exampleAssets } from '../../../examples/appearance';
 
 const SCENARIO_LABELS: Readonly<Record<ParkingScenario, string>> = { morning: 'Morning arrivals', midday: 'Busy midday', evening: 'Evening' };
 const SCENARIO_NOTES: Readonly<Record<ParkingScenario, string>> = {
@@ -69,7 +69,7 @@ function ParkingViewport() {
 
   return <section className="pk-viewport hud-viewport" aria-label="Car park" data-expanded={expanded} data-metric-size={metricSize} data-panels-visible={panelsVisible} data-left-panel={leftPanel ?? 'none'} data-side-panel={sidePanel ?? 'none'}>
     {/* The scene stays mounted, so toggling or expanding panels never remounts the canvas. */}
-    <div className="hud-scene-surface"><SceneCanvas assets={catalogAssets} className="hud-canvas" wheelZoom onReady={onReady} /></div>
+    <div className="hud-scene-surface"><SceneCanvas assets={exampleAssets} className="hud-canvas" wheelZoom onReady={onReady} /></div>
 
     {panelsVisible && <div className="hud-top">
       <DataPanel className="hud-navigation" label="Car park navigation" density="compact" slots={{ header: <div className="hud-navigation-heading"><span className="hud-symbol dp-tone" data-tone="info"><SquareParking size={24} /></span><div className="hud-navigation-title"><span className="hud-eyebrow">DOMAIN 30 / CAR PARK</span><h1>Occupancy &amp; bookings</h1></div><button type="button" className="hud-icon-button" aria-label={expanded ? 'Exit expanded view' : 'Expand viewport'} onClick={() => setExpanded(value => !value)}>{expanded ? <Minimize2 size={17} /> : <Maximize2 size={17} />}</button></div> }}>

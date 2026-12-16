@@ -1,4 +1,5 @@
 import { createSceneStore, type AssetNode, type NodeRoute, type SceneNode, type SceneStore, type Vec3, type VisualState } from '@opsorama/core';
+import { applySnapshotLighting, snapshotLighting } from '../snapshot-lighting';
 import { PARKING_BAY, personHairColor, type CarVariant, type ParkingBayVariant } from '@opsorama/objects';
 
 /** Zones of the car park; the host's parking system owns the real zone and tariff definitions. */
@@ -277,7 +278,7 @@ const plateLabel = (text: string) => ({ surfaceLabel: { kind: 'text' as const, t
 
 /** Ground, surfaces, carports, lights and planting that do not depend on the snapshot. */
 export const parkingBase: readonly SceneNode[] = [
-  { id: 'ground', kind: 'ground', size: [58, 64], position: [0, 0, 6], color: '#dfe8dd' },
+  { id: 'ground', kind: 'ground', size: [58, 64], position: [0, 0, 6], color: '#c8d2c3' },
   decor('lot', 'terrain', v(-2.5, .6), { variant: 'asphalt', footprint: [38, 33.2] }),
   // The access: a two-lane street of 6 m road tiles along the south edge, a T-junction at the driveway and a two-lane
   // driveway (entry east, exit west of the dashed centre line) through the barriers into the car park.
@@ -358,7 +359,10 @@ export function parkingNodes(snapshot: ParkingSnapshot): SceneNode[] {
 }
 
 export function createParkingStore(scenario: ParkingScenario = 'midday'): SceneStore {
-  return createSceneStore({ schemaVersion: 1, nodes: parkingNodes(SCENARIOS[scenario]) }, { zoom: 1.15 });
+  return createSceneStore({ schemaVersion: 1, nodes: parkingNodes(SCENARIOS[scenario]) }, { zoom: 1.15, lighting: snapshotLighting(SCENARIOS[scenario].time), quality: 'balanced', ambientOcclusion: true, sky: true });
 }
-/** Replace with a confirmed host snapshot. Nothing in the UI changes bookings, locks or payments optimistically. */
-export function applyParkingSnapshot(store: SceneStore, snapshot: ParkingSnapshot): void { store.replace(parkingNodes(snapshot)); }
+/** Replace with a confirmed host snapshot; the lighting follows its clock. Nothing in the UI changes bookings, locks or payments optimistically. */
+export function applyParkingSnapshot(store: SceneStore, snapshot: ParkingSnapshot): void {
+  store.replace(parkingNodes(snapshot));
+  applySnapshotLighting(store, snapshot.time);
+}

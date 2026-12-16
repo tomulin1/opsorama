@@ -27,6 +27,10 @@ The scene is an illustrative plan, not a measured site. Four rows of 2.5 × 5 m 
 - **Guidance sign** (`parking-sign` surface label): free bays per zone, computed from the same snapshot; held, closed and occupied bays are not free.
 - A car circles the aisles while six or fewer bays are free, three cars drive along the street, and two people walk to the pay stations; all are illustrative.
 
+## Appearance
+
+The scene uses the examples' shared graphics: `exampleAssets` (industrial finishes: asphalt grain, painted car bodies shaded from the sills up and sky-tinted glazing), ambient occlusion, a sky and the `balanced` quality profile. The lighting follows the snapshot clock (`snapshotLighting`): overcast in the morning, daylight at midday and dusk in the evening. The Graphics control beside the zoom changes quality and effects live.
+
 ## Data
 
 `apps/site/src/features/parking/model.ts` defines the host records:
