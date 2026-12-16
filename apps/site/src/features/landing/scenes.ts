@@ -9,6 +9,7 @@ import { pushSource, type PushSource } from '@opsorama/core/data';
 import type { AssetRegistry, RendererPlugin, SceneRenderer } from '@opsorama/three';
 import { exampleAssets } from '../../../examples/appearance';
 import { runFeed, type LoopFeed } from '../ecommerce/feed-sources';
+import { followSnapshotLighting } from '../snapshot-lighting';
 import { ecommerceHudMetrics } from '../ecommerce/components';
 import type { EcommerceSnapshot } from '../ecommerce/model';
 import { DEFAULT_ZOOM as SHOP_ZOOM, ecommerceAssets, ecommerceControllers, ecommercePlugins } from '../ecommerce/scene';
@@ -101,7 +102,8 @@ function shopScene(): LandingScene {
   const simulation = createEcommerceSimulation('peak'), store = createEcommerceStore('peak', simulation);
   const records = liveRecords<EcommerceSnapshot>(simulation.snapshot());
   const metrics: SceneMetrics = { label: 'Operations metrics', subscribe: records.subscribe, version: records.version, read: actions => withActions(ecommerceHudMetrics(records.get(), noActions(['orders', 'cutoff', 'stock', 'shoppers'])), actions) };
-  return { store, zoom: SHOP_ZOOM, assets: ecommerceAssets, controllers: ecommerceControllers, plugins: ecommercePlugins, metrics, side: shopSide(records.get), run: renderer => feedStore(renderer, store, simulation, records.source), dispose: () => { records.dispose(); store.dispose(); simulation.dispose(); } };
+  const stopLighting = followSnapshotLighting(store, records.source);
+  return { store, zoom: SHOP_ZOOM, assets: ecommerceAssets, controllers: ecommerceControllers, plugins: ecommercePlugins, metrics, side: shopSide(records.get), run: renderer => feedStore(renderer, store, simulation, records.source), dispose: () => { stopLighting(); records.dispose(); store.dispose(); simulation.dispose(); } };
 }
 
 /** The rack bay A05-07-L, whose inspector the distribution centre opens with. */

@@ -4,7 +4,7 @@ import { createLandingScene, LANDING_SCENE_IMAGES } from '../apps/site/src/featu
 import { locationCode } from '../apps/site/src/features/warehouse/model';
 import { datacenterPlugins } from '../apps/site/examples/datacenter-facility';
 import { exampleAssets } from '../apps/site/examples/appearance';
-import { officeGraphics, officePlugins } from '../apps/site/src/features/office/scene';
+import { officePlugins } from '../apps/site/src/features/office/scene';
 import { DEFAULT_ZOOM as WAREHOUSE_ZOOM, warehousePlugins } from '../apps/site/src/features/warehouse/scene';
 
 describe('home page scenes', () => {
@@ -51,7 +51,7 @@ describe('home page scenes', () => {
   it.each([
     ['warehouse', warehousePlugins, 'daylight'],
     ['datacenter', datacenterPlugins, 'overcast'],
-    ['office', officePlugins, officeGraphics.lighting],
+    ['office', officePlugins, 'daylight'],
   ] as const)('uses the %s example lighting and mounted effects on the home page', (id, plugins, lighting) => {
     const scene = createLandingScene(id);
     expect(scene.assets).toBe(exampleAssets);

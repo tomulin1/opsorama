@@ -9,7 +9,7 @@ import type { SceneStore } from '@opsorama/core';
 import type { SceneRenderer } from '@opsorama/three';
 import { SiteHeader } from '@/components/toolkit/SiteHeader';
 import { HudMetrics, HudNodePreview, HudZoom, MetricSizeControl, useHudMetricSize } from '../example-hud';
-import { RESTAURANT_LIGHTING, SCENARIOS, STATIONS, TABLE_LAYOUT, restaurantPlugins, restaurantNodes, createRestaurantStore, stationTickets, type RestaurantScenario, type StationId } from './model';
+import { SCENARIOS, STATIONS, TABLE_LAYOUT, restaurantPlugins, restaurantNodes, createRestaurantStore, stationTickets, type RestaurantScenario, type StationId } from './model';
 import { runServiceLoop } from './service-loop';
 import { CoolerInspector, EmptyInspector, RestaurantLibrary, restaurantHudMetrics, StationInspector, StationStrip, TableChips, TableInspector, TableLegend, TicketTable } from './components';
 import '@opsorama/ui/styles.css';
@@ -69,7 +69,6 @@ function RestaurantViewport() {
     const next = SCENARIOS[value], keep = new Set(restaurantNodes(next).map(node => node.id));
     store.apply({ remove: store.getSnapshot().nodes.filter(node => node.id.startsWith('plate:') && !keep.has(node.id)).map(node => node.id) });
     show(next);
-    store.configure({ lighting: RESTAURANT_LIGHTING[value] });
     setScenario(value);
   };
   const toggleLeft = (panel: LeftPanel) => { setPanelsVisible(true); setLeftPanel(value => value === panel ? null : panel); if (window.matchMedia(NARROW_QUERY).matches) setSidePanel(null); };

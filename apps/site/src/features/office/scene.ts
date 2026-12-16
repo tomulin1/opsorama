@@ -7,8 +7,9 @@ import {
 } from './model';
 import { contactShadows, roomEnvironment } from '@opsorama/three';
 import { closeWallJoints } from '../example-walls';
+import { applySnapshotLighting, snapshotLighting } from '../snapshot-lighting';
 
-export const officeGraphics = { lighting: 'daylight', ambientOcclusion: true } as const satisfies SceneSettingsPatch;
+export const officeGraphics = (snapshot: OfficeSnapshot): SceneSettingsPatch => ({ lighting: snapshotLighting(snapshot.time), ambientOcclusion: true });
 export const officePlugins = [roomEnvironment(.22), contactShadows({
   floorY: 0,
   footprints: {
@@ -211,10 +212,13 @@ const nextLabel = (snapshot: OfficeSnapshot, id: RoomId) => { const next = nextB
 
 export const DEFAULT_ZOOM = 1.25;
 export function createOfficeStore(scenario: OfficeScenario = 'planning'): SceneStore {
-  return createSceneStore({ schemaVersion: 1, nodes: officeNodes(SCENARIOS[scenario]) }, { ...officeGraphics, zoom: DEFAULT_ZOOM });
+  return createSceneStore({ schemaVersion: 1, nodes: officeNodes(SCENARIOS[scenario]) }, { ...officeGraphics(SCENARIOS[scenario]), zoom: DEFAULT_ZOOM });
 }
 /** Replace with a confirmed host snapshot. Nothing in the UI changes people, tickets or bookings optimistically. */
-export function applyOfficeSnapshot(store: SceneStore, snapshot: OfficeSnapshot): void { store.replace(officeNodes(snapshot)); }
+export function applyOfficeSnapshot(store: SceneStore, snapshot: OfficeSnapshot): void {
+  store.replace(officeNodes(snapshot));
+  applySnapshotLighting(store, snapshot.time);
+}
 
 /** Scene node for a person: the figure while they are in the office, otherwise their desk pod. */
 export function personSceneNode(snapshot: OfficeSnapshot, id: string): string {

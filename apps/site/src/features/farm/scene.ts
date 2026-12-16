@@ -1,4 +1,5 @@
 import { createSceneStore, type AssetNode, type NodeRoute, type SceneNode, type SceneStore, type Vec3, type VisualState } from '@opsorama/core';
+import { applySnapshotLighting, snapshotLighting } from '../snapshot-lighting';
 import { FIELDS, PENS, SCENARIOS, SPECIES, STAGE_LABELS, fieldRecord, flagsOf, penRecord, penState, troughState, type FarmScenario, type FarmSnapshot, type FlagSeverity, type Pen, type PenId } from './model';
 
 const p = (x: number, z: number, y = 0): Vec3 => [x, y, z];
@@ -117,7 +118,10 @@ export function farmNodes(snapshot: FarmSnapshot): SceneNode[] {
 
 export const DEFAULT_ZOOM = 1.2;
 export function createFarmStore(scenario: FarmScenario = 'heat'): SceneStore {
-  return createSceneStore({ schemaVersion: 1, nodes: farmNodes(SCENARIOS[scenario]) }, { zoom: DEFAULT_ZOOM, lighting: 'daylight', quality: 'balanced', ambientOcclusion: true, sky: true });
+  return createSceneStore({ schemaVersion: 1, nodes: farmNodes(SCENARIOS[scenario]) }, { zoom: DEFAULT_ZOOM, lighting: snapshotLighting(SCENARIOS[scenario].time), quality: 'balanced', ambientOcclusion: true, sky: true });
 }
 /** Replace with a confirmed host snapshot. Nothing in the UI changes herd, level or task records optimistically. */
-export function applyFarmSnapshot(store: SceneStore, snapshot: FarmSnapshot): void { store.replace(farmNodes(snapshot)); }
+export function applyFarmSnapshot(store: SceneStore, snapshot: FarmSnapshot): void {
+  store.replace(farmNodes(snapshot));
+  applySnapshotLighting(store, snapshot.time);
+}

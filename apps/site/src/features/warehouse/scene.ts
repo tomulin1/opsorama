@@ -7,6 +7,7 @@ import {
 } from './model';
 import { contactShadows, roomEnvironment } from '@opsorama/three';
 import { closeWallJoints } from '../example-walls';
+import { applySnapshotLighting, snapshotLighting } from '../snapshot-lighting';
 
 /**
  * Ground plan in metres: x runs west → east, z runs from the back wall (−34) to the dock front (+12) and on to
@@ -384,7 +385,10 @@ export function warehouseNodes(snapshot: WarehouseSnapshot): SceneNode[] {
 
 export const DEFAULT_ZOOM = 1;
 export function createWarehouseStore(scenario: WarehouseScenario = 'dispatch'): SceneStore {
-  return createSceneStore({ schemaVersion: 1, nodes: warehouseNodes(SCENARIOS[scenario]) }, { zoom: DEFAULT_ZOOM, lighting: 'daylight', quality: 'balanced', ambientOcclusion: true });
+  return createSceneStore({ schemaVersion: 1, nodes: warehouseNodes(SCENARIOS[scenario]) }, { zoom: DEFAULT_ZOOM, lighting: snapshotLighting(SCENARIOS[scenario].time), quality: 'balanced', ambientOcclusion: true });
 }
 /** Replace the scene with a confirmed host snapshot. The dashboard sends no commands. */
-export function applyWarehouseSnapshot(store: SceneStore, snapshot: WarehouseSnapshot): void { store.replace(warehouseNodes(snapshot)); }
+export function applyWarehouseSnapshot(store: SceneStore, snapshot: WarehouseSnapshot): void {
+  store.replace(warehouseNodes(snapshot));
+  applySnapshotLighting(store, snapshot.time);
+}

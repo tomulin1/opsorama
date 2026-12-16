@@ -1,6 +1,7 @@
 import { createSceneStore, type AssetNode, type SceneNode, type SceneStore, type Vec3, type VisualState } from '@opsorama/core';
 import { LAP_POOL, lapPoolLaneZ, personHairColor } from '@opsorama/objects';
 import { contactShadows, roomEnvironment } from '@opsorama/three';
+import { applySnapshotLighting, snapshotLighting } from '../snapshot-lighting';
 
 export const aquaticsPlugins = [roomEnvironment(.27), contactShadows({
   floorY: 0,
@@ -208,7 +209,10 @@ export function aquaticsNodes(snapshot: AquaticsSnapshot): SceneNode[] {
 }
 
 export function createAquaticsStore(scenario: AquaticsScenario = 'afternoon'): SceneStore {
-  return createSceneStore({ schemaVersion: 1, nodes: aquaticsNodes(SCENARIOS[scenario]) }, { zoom: 1.15, lighting: 'daylight', ambientOcclusion: true });
+  return createSceneStore({ schemaVersion: 1, nodes: aquaticsNodes(SCENARIOS[scenario]) }, { zoom: 1.15, lighting: snapshotLighting(SCENARIOS[scenario].time), ambientOcclusion: true });
 }
 /** Replace with a confirmed host snapshot. Nothing in the UI changes bookings or rotas optimistically. */
-export function applyAquaticsSnapshot(store: SceneStore, snapshot: AquaticsSnapshot): void { store.replace(aquaticsNodes(snapshot)); }
+export function applyAquaticsSnapshot(store: SceneStore, snapshot: AquaticsSnapshot): void {
+  store.replace(aquaticsNodes(snapshot));
+  applySnapshotLighting(store, snapshot.time);
+}

@@ -48,7 +48,7 @@ function createLog() {
 
 export function createAgentBuild(): { store: SceneStore; zoom: number; assets: typeof exampleAssets; plugins: typeof officePlugins; log: AgentLog; run(): () => void; dispose(): void } {
   const nodes = officeNodes(SCENARIOS.planning), [ground, ...rest] = nodes;
-  const store = createSceneStore({ schemaVersion: 1, nodes: [ground] }, { ...officeGraphics, zoom: BUILD_ZOOM });
+  const store = createSceneStore({ schemaVersion: 1, nodes: [ground] }, { ...officeGraphics(SCENARIOS.planning), zoom: BUILD_ZOOM });
   const { log, push, clear } = createLog();
   const check = () => {
     const problems = validateScene({ schemaVersion: 1, nodes: store.getSnapshot().nodes }, { validateAsset: assetValidator(exampleAssets) });

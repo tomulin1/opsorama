@@ -1,5 +1,6 @@
 'use client';
 import { exampleSelectionNodeId } from '../example-selection';
+import { followSnapshotLighting } from '../snapshot-lighting';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Activity, Boxes, ClipboardList, Crosshair, Eye, EyeOff, Info, LayoutGrid, Maximize2, Minimize2, Moon, Palette, Pause, Play, Truck, X, Store } from 'lucide-react';
 import { DashboardProvider, SceneCanvas, useScene, useSceneFrame, useSceneStore } from '@opsorama/react';
@@ -134,8 +135,9 @@ export function EcommerceDashboard() {
     const simulation = { current: createEcommerceSimulation('peak') }, store = createEcommerceStore('peak', simulation.current), sources = createFeedSources(simulation.current);
     // The feed already throttles its scene publishes, so the binding writes each one.
     const unbind = bindScene(sources.scene, store, nodes => nodes, { throttle: 0 });
+    const stopLighting = followSnapshotLighting(store, sources.records);
     setSession({ store, simulation, sources });
-    return () => { unbind(); sources.scene.dispose(); sources.records.dispose(); simulation.current.dispose(); store.dispose(); };
+    return () => { stopLighting(); unbind(); sources.scene.dispose(); sources.records.dispose(); simulation.current.dispose(); store.dispose(); };
   }, []);
   return <main className="hud-page ecommerce-page"><SiteHeader />{session ? <DashboardProvider store={session.store}><EcommerceViewport simulation={session.simulation} sources={session.sources} /></DashboardProvider> : <p className="ec-preparing">Preparing shop and warehouse dashboard…</p>}</main>;
 }
