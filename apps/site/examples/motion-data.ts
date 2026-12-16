@@ -1,6 +1,7 @@
 import { behaviorNode, commandSteps, createBehaviorRunner, itemNode, createNavGraph, navGraphOverlay, resolveSceneSlots, slotNavPoints, toNodeRoute, type AgentCommand, type AgentState, type AssetNode, type CarryRule, type ControllerFactory, type ControllerRegistry, type BehaviorStep, type RouteViolation, type SceneNode, type SceneOverlay, type Vec3 } from '@opsorama/core';
 import { assetHandling, assetInteractionSlots, assetMotionProfiles, handlingProfiles } from '@opsorama/objects';
 import { createHandlingState, handlingItemPolicy } from '@opsorama/objects/handling';
+import { concreteFloor } from './appearance';
 
 /** Walkway tiles are 9.5 cm tall; agents and graph points stand on top of them. */
 const Y = .1;
@@ -54,6 +55,7 @@ if (!vehiclePlan.ok) throw new Error('The example vehicle loop must be permitted
 /** Static scene: floor tiles for each lane and fixtures. The looping pallet jack is `palletJackNode`. */
 export const motionSceneNodes: readonly SceneNode[] = [
   { id: 'floor', kind: 'ground', size: [18, 13] },
+  concreteFloor('hall-floor', [18, 13]),
   tile('walkway', [0, -1.6], [12.9, .9], WALK), tile('spur-pick-0', [-5.75, -2.9], [.9, 1.7], WALK), tile('spur-pick-1', [-4.25, -2.9], [.9, 1.7], WALK),
   tile('spur-pack', [.5, -2.75], [.9, 1.4], WALK), tile('queue-area', [2, -2.85], [2.1, .9], WALK), tile('spur-queue', [2.6, -2.225], [.9, .35], WALK),
   tile('spur-office', [5.5, -2.6], [.9, 1.1], WALK), tile('spur-lounge', [2.2, -.6], [.9, 1.1], WALK), tile('lounge-area', [2.85, .4], [3, .9], WALK),

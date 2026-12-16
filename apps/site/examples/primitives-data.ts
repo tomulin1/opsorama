@@ -1,3 +1,4 @@
+import { studio } from './appearance';
 import { createSceneStore, type GroundNode, type GroupNode, type ImageNode, type LineNode, type SceneDefinition, type SceneNode, type SceneSettings, type SceneStore, type Selection, type ShapeNode, type TextNode, type Vec3 } from '@opsorama/core';
 import type { AssetRegistry, SceneRenderer } from '@opsorama/three';
 
@@ -114,11 +115,11 @@ export const shuttleParts: readonly ShapeNode[] = [
 ];
 
 /** The floor under the chart and the shuttle's loop. */
-export const floor: GroundNode = { id: 'floor', kind: 'ground', size: [24, 16], color: '#e6edf5' };
+export const floor: GroundNode = { id: 'floor', kind: 'ground', size: [24, 16], color: '#b8c2ca' };
 /** The scene of data set `values`, with or without the value labels. */
 export const primitivesDefinition = (values: ChartValues = chartValues(0), labels = true): SceneDefinition => ({ schemaVersion: 1, nodes: [floor, ...chartNodes(values, labels), brandImage, shuttleGroup, ...shuttleParts] });
 /** The store of one mount. The adapters register the nodes themselves; plain JavaScript passes the whole definition. */
-export const makePrimitivesStore = (definition: SceneDefinition, settings: Partial<SceneSettings> = {}): SceneStore => createSceneStore(definition, settings);
+export const makePrimitivesStore = (definition: SceneDefinition, settings: Partial<SceneSettings> = {}): SceneStore => createSceneStore(definition, { ...studio, ...settings });
 
 /** One line per series with its total, for the page's readout. */
 export const valuesSummary = (values: ChartValues) => SERIES.map((series, row) => `${series.label} ${values[row].reduce((sum, value) => sum + value, 0)}`).join(' · ');

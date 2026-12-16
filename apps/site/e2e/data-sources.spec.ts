@@ -3,10 +3,9 @@ import { expect, test } from './fixtures';
 test('data sources feed the scene and panels through every adapter, and an outage turns the docks offline and back', async ({ page }) => {
   test.setTimeout(90_000);
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
-  await page.goto('/examples/data-sources');
   const panels = page.locator('.data-sources-panels');
   for (const framework of ['React', 'Vue', 'JavaScript']) {
-    await page.getByRole('button', { name: framework, exact: true }).click();
+    await page.goto(`/examples/data-sources?adapter=${framework.toLowerCase()}`);
     await expect(page.locator('canvas')).toHaveCount(1);
     await expect(panels.locator('[data-freshness="fresh"]')).toHaveCount(2, { timeout: 10_000 });
     await expect(panels).toContainText('D1:');

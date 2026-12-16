@@ -126,6 +126,47 @@
 .hud-viewport-controls { position: absolute; z-index: 30; bottom: 16px; left: 20px; right: 20px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
 .hud-viewport-controls > .dp-panel { pointer-events: auto; --panel-padding: 8px; }
 .hud-viewport-controls > .hud-zoom { pointer-events: auto; }
+.hud-graphics { position: relative; border-left: 1px solid var(--hud-line); padding-left: 5px; }
+.hud-graphics > button {
+  display: flex; align-items: center; gap: 6px; justify-content: center; padding: 0 8px; min-height: 30px;
+  color: var(--panel-text); border-radius: 7px; font-size: 11px; font-weight: 650;
+}
+.hud-graphics > button:is(:hover, [aria-expanded="true"]) { color: var(--hud-accent-strong); background: var(--hud-accent-soft); }
+.hud-graphics-menu {
+  position: absolute; right: -8px; bottom: calc(100% + 17px); width: min(254px, calc(100vw - 32px));
+  max-height: min(300px, 52dvh); overflow: auto; box-sizing: border-box;
+  background: var(--graphics-surface, white); border: 1px solid var(--panel-border); border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow); color: var(--panel-text); padding: 8px 14px; font-size: 13px;
+}
+.hud-graphics-menu label { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 38px; cursor: pointer; }
+.hud-graphics-menu label:first-child { padding-bottom: 6px; margin-bottom: 4px; border-bottom: 1px solid var(--hud-line); font-weight: 650; }
+.hud-graphics-menu select { background: var(--hud-tint); color: inherit; border: 1px solid var(--panel-border); border-radius: 6px; padding: 5px; font: inherit; }
+.hud-graphics-menu input { margin: 0; width: 16px; height: 16px; accent-color: var(--hud-accent); cursor: inherit; }
+.hud-graphics-menu label:has(input:disabled), .hud-graphics-menu p { color: var(--panel-muted); cursor: default; }
+.hud-graphics-menu p { margin: 4px 0; font-size: 11px; line-height: 1.45; }
+.example-graphics {
+  --panel-text: var(--opsorama-text-strong); --panel-muted: var(--opsorama-text);
+  --panel-border: var(--opsorama-border); --panel-radius: 10px; --panel-shadow: 0 6px 24px #14203822;
+  --hud-line: var(--opsorama-border); --hud-accent: var(--opsorama-primary); --hud-accent-strong: var(--opsorama-link);
+  --hud-accent-soft: var(--opsorama-surface-soft); --hud-tint: var(--opsorama-surface-soft);
+  --graphics-surface: var(--opsorama-surface-raised);
+}
+.example-graphics .hud-graphics { padding: 0; border: 0; }
+.example-graphics .hud-graphics-menu {
+  z-index: 20; left: 0; right: auto; top: calc(100% + 6px); bottom: auto;
+  width: min(240px, calc(100vw - 80px)); text-align: left;
+}
+.adapter-example-tabs:has(.example-graphics) { flex-wrap: wrap; }
+.example-graphics .hud-graphics-menu label { font-size: 12px; }
+@media (max-width: 520px) {
+  .hud-graphics > button span, .hud-zoom .zc-caption { display: none; }
+  .hud-zoom { --zoom-gap: 2px; --zoom-padding: 5px; }
+  .hud-graphics-menu { right: -4px; }
+}
+@media (pointer: coarse) {
+  .hud-graphics > button { min-width: 44px; min-height: 44px; }
+  .hud-graphics-menu label { min-height: 44px; }
+}
 .hud-viewport-toolbar { width: 100%; }
 .hud-viewport-toolbar .dp-body { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
 .hud-toolbar-group { display: flex; align-items: center; gap: 3px; }
@@ -196,6 +237,7 @@
    cards, rows and notes. A part of a light viewport, such as the home page's example panels, takes it with data-panel-theme="dark". */
 .hud-viewport:not([data-panel-theme="light"]), .hud-viewport [data-panel-theme="dark"] {
   color-scheme: dark;
+  --graphics-surface: #142038;
   --panel-surface: color-mix(in srgb, #142038 88%, transparent); --panel-text: #f1f5fb; --panel-muted: #a8b6cc;
   --panel-border: #ffffff24; --panel-success: #52d69b; --panel-warning: #f1b54a; --panel-critical: #ff7088;
   --panel-shadow: 0 10px 30px #08101f59;

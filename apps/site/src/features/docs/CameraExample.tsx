@@ -1,4 +1,5 @@
 'use client';
+import { useExampleGraphics } from './example-graphics';
 import { useEffect, useRef, useState } from 'react';
 import { CAMERA_EASINGS, CAMERA_FOV_RANGE, CAMERA_PROJECTIONS, DEFAULT_CAMERA_SETTINGS, DEFAULT_CAMERA_TRANSITION, type CameraEasing, type CameraFollowHeading, type CameraProjection, type CameraSettings, type CameraTransitionResult } from '@opsorama/core';
 import type { CameraPathPlayback, SceneRenderer } from '@opsorama/three';
@@ -15,6 +16,7 @@ const toDegrees = (radians: number) => Math.round(radians * 180 / Math.PI), toRa
  * each renders the readout over its scene from the camera view (`useCameraView` or `onCameraChange`).
  */
 export function CameraExample() {
+  const [graphics, setGraphicsStore] = useExampleGraphics();
   const [adapter, setAdapter] = useState<Adapter>('React'), [mounted, setMounted] = useState(true), [touch, setTouch] = useState(false), [loaded, setLoaded] = useState(false), [error, setError] = useState<string | null>(null);
   const [camera, setCamera] = useState<CameraSettings>(DEFAULT_CAMERA_SETTINGS);
   const [seconds, setSeconds] = useState(1.2), [easing, setEasing] = useState<CameraEasing>(DEFAULT_CAMERA_TRANSITION.easing), [moves, setMoves] = useState<string[]>([]);
@@ -31,10 +33,11 @@ export function CameraExample() {
       const mount = adapter === 'React' ? (await import('../../../examples/cameras-react')).mountCamerasReact : adapter === 'Vue' ? (await import('../../../examples/cameras-vue')).mountCamerasVue : (await import('../../../examples/cameras-javascript')).mountCamerasJavaScript;
       if (!active || !container.current) return;
       view = mount(container.current, latest.current, ready, touch); session.current = view;
+      setGraphicsStore(view.store);
     })().catch(failure => { if (active) setError(failure instanceof Error ? failure.message : String(failure)); });
-    return () => { active = false; view?.dispose(); session.current = null; renderer.current = null; };
+    return () => { active = false; setGraphicsStore(null); view?.dispose(); session.current = null; renderer.current = null; };
     // Touch gestures are a mount-time option: switching them remounts the scene, like an adapter's touchGestures prop.
-  }, [adapter, mounted, touch]);
+  }, [setGraphicsStore, adapter, mounted, touch]);
   const signature = JSON.stringify(camera);
   useEffect(() => { session.current?.store.configure({ camera: JSON.parse(signature) as CameraSettings }); }, [signature]);
   const change = (patch: Partial<CameraSettings>) => setCamera(current => ({ ...current, ...patch }));
@@ -53,7 +56,7 @@ export function CameraExample() {
     void playback.finished.then((result: CameraTransitionResult) => { setTour(current => current === playback ? null : current); log('Tour')(result); });
   };
   return <section className="adapter-example camera-example" aria-label="Camera example">
-    <div className="adapter-example-tabs">{(['React', 'Vue', 'JavaScript'] as const).map(name => <button key={name} aria-pressed={adapter === name} className={adapter === name ? 'active' : ''} onClick={() => { setAdapter(name); setMounted(true); }}>{name}</button>)}<button className="adapter-remount" onClick={() => setMounted(value => !value)}>{mounted ? 'Unmount scene' : 'Mount scene'}</button></div>
+    <div className="adapter-example-tabs">{graphics}{(['React', 'Vue', 'JavaScript'] as const).map(name => <button key={name} aria-pressed={adapter === name} className={adapter === name ? 'active' : ''} onClick={() => { setAdapter(name); setMounted(true); }}>{name}</button>)}<button className="adapter-remount" onClick={() => setMounted(value => !value)}>{mounted ? 'Unmount scene' : 'Mount scene'}</button></div>
     <div className="adapter-example-surface" data-adapter={adapter}>{mounted ? <div key={adapter} ref={container} className="camera-example-canvas" /> : <div className="adapter-example-unmounted">Scene unmounted</div>}</div>
     <div className="indicator-controls">
       <label>Projection<select aria-label="Camera projection" value={camera.projection} onChange={event => change({ projection: event.target.value as CameraProjection })}>{CAMERA_PROJECTIONS.map(option => <option key={option}>{option}</option>)}</select></label>

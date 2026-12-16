@@ -5,8 +5,7 @@ test.describe('move mode', () => {
     test(`${adapter}: a target in the HTML list moves a unit`, async ({ page }) => {
       const errors: string[] = [];
       page.on('pageerror', error => errors.push(error.message));
-      await page.goto('/examples/move-mode');
-      await page.getByRole('button', { name: adapter, exact: true }).click();
+      await page.goto(`/examples/move-mode?adapter=${adapter.toLowerCase()}`);
       await expect(page.locator('.datacenter-canvas canvas')).toBeVisible();
       await page.getByRole('button', { name: 'Tote 1', exact: true }).click();
       await expect(page.getByRole('status')).toContainText('Moving Tote 1');

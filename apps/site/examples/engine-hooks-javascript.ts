@@ -1,6 +1,6 @@
 import type { SceneSettings } from '@opsorama/core';
 import { createSceneRenderer } from '@opsorama/three';
-import { catalogAssets } from '@opsorama/objects';
+import { exampleAssets } from './appearance';
 import { CLICK_READOUT_CLASS, clickReadout, createRobotDispatch, destinationRingPlugin, FIXED_STEP, HOVER_READOUT_CLASS, hoverReadout, makeEngineHooksStore, sendRobot, STEP_READOUT_CLASS, stepReadout, type EngineHooksCallbacks, type EngineHooksSession } from './engine-hooks-data';
 
 /** Plain JavaScript: `onPointer` and `plugins` are renderer options; `renderer.onFrame` drives the fixed-step readout. */
@@ -10,7 +10,7 @@ export function mountEngineHooksJavaScript(container: HTMLElement, settings: Par
   const steps = readout(STEP_READOUT_CLASS, stepReadout(null)), click = readout(CLICK_READOUT_CLASS, clickReadout(null)), hover = readout(HOVER_READOUT_CLASS, hoverReadout(null));
   let hovered: string | null = null;
   const renderer = createSceneRenderer(container, store, {
-    assets: catalogAssets, wheelZoom: true, plugins: [destinationRingPlugin(dispatch, callbacks.lifecycle)],
+    assets: exampleAssets, wheelZoom: true, plugins: [destinationRingPlugin(dispatch, callbacks.lifecycle)],
     onPointer: event => {
       if (event.type === 'click') click.textContent = clickReadout(event, sendRobot(store, dispatch, event));
       else if (event.type === 'enter' || event.type === 'leave' && hovered === event.nodeId) { hovered = event.type === 'enter' ? event.nodeId : null; hover.textContent = hoverReadout(hovered); }

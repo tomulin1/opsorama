@@ -33,13 +33,14 @@ const IGNORED_MATERIAL_FIELDS = new Set(['uuid', 'id', 'name', 'version', 'color
  *
  * A mesh merges only when it is a plain visible `Mesh` leaf (no children such as anchors or labels)
  * under visible parents, outside `keepPartsSeparate` subtrees, with one opaque standard, physical,
- * Lambert, Phong or basic material without textures, vertex colors, clipping or custom shader hooks,
+ * Lambert, Phong or basic material without textures, clipping or custom shader hooks,
  * and a geometry with positions and normals and no morph targets or draw range. Everything else,
  * including `InstancedMesh`, lines, transparent parts and surface labels, stays as built.
  *
  * Grouping: meshes merge when their materials match in every rendering field except the base color,
  * and when their shadow flags (`castShadow`, `receiveShadow`, the policy's recorded outdoor flags),
- * render order and layers match. The color moves into a per-vertex color attribute with a white
+ * render order and layers match. RGB vertex tints multiply the base color. RGBA stays separate.
+ * The color moves into a per-vertex color attribute with a white
  * material color, which renders identically. Each merged mesh owns a clone of its group's first
  * material and a new geometry in frame-local metres; uv coordinates are dropped because no merged
  * material uses a texture. A group of one mesh stays as built.
@@ -116,9 +117,9 @@ export function isPlainOpaqueMesh(node: Object3D, textures = false): node is Mes
 
 function isMergeable(node: Object3D): node is Mesh {
   // Shared parts (shareAssetResource) stay as built: merging would copy them per model, and instancing draws them instead.
-  if (!isPlainOpaqueMesh(node) || (node.material as Material).vertexColors || isSharedAssetResource(node.geometry) || isSharedAssetResource(node.material as Material)) return false;
-  const normal = node.geometry.getAttribute('normal');
-  return Boolean(normal) && normal.itemSize === 3;
+  if (!isPlainOpaqueMesh(node) || isSharedAssetResource(node.geometry) || isSharedAssetResource(node.material as Material)) return false;
+  const { normal, color, position } = node.geometry.attributes;
+  return normal?.itemSize === 3 && (!(node.material as Material).vertexColors || (color?.itemSize === 3 && color.count === position.count));
 }
 
 /** Every rendering field of a material except its base color, as a stable string. */
@@ -158,15 +159,17 @@ function mergeGeometry(meshes: readonly Mesh[], toFrame: Matrix4): BufferGeometr
   for (const mesh of meshes) { const count = mesh.geometry.getAttribute('position').count; vertices += count; indices += mesh.geometry.index?.count ?? count; }
   const positions = new Float32Array(vertices * 3), normals = new Float32Array(vertices * 3), colors = new Float32Array(vertices * 3);
   const index = vertices > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
-  const matrix = new Matrix4(), normalMatrix = new Matrix3(), point = new Vector3();
+  const matrix = new Matrix4(), normalMatrix = new Matrix3(), point = new Vector3(), tinted = new Color();
   let vertexOffset = 0, indexOffset = 0;
   for (const mesh of meshes) {
-    const geometry = mesh.geometry, position = geometry.getAttribute('position'), normal = geometry.getAttribute('normal'), color = (mesh.material as MeshStandardMaterial).color;
+    const geometry = mesh.geometry, { position, normal, color: tint } = geometry.attributes;
+    const { color, vertexColors } = mesh.material as MeshStandardMaterial;
     matrix.multiplyMatrices(toFrame, mesh.matrixWorld); normalMatrix.getNormalMatrix(matrix);
     for (let i = 0; i < position.count; i++) {
       point.fromBufferAttribute(position, i).applyMatrix4(matrix); point.toArray(positions, (vertexOffset + i) * 3);
       point.fromBufferAttribute(normal, i).applyMatrix3(normalMatrix).normalize(); point.toArray(normals, (vertexOffset + i) * 3);
-      color.toArray(colors, (vertexOffset + i) * 3);
+      const shade = vertexColors ? tinted.fromBufferAttribute(tint, i).multiply(color) : color;
+      shade.toArray(colors, (vertexOffset + i) * 3);
     }
     // A mirroring transform flips the triangle winding; reverse it so front faces stay front faces.
     const mirrored = matrix.determinant() < 0, source = geometry.index, count = source?.count ?? position.count;

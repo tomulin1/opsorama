@@ -10,14 +10,14 @@ All ten models below are part of `catalogAssets` in `@opsorama/objects` and use 
 | --- | --- | --- | --- |
 | `rack-server` | 0.483 × 0.04445 or 0.0889 × about 0.69 | Front panel color; `1u` or default `2u` | `mount` at base plane; `front`, `rear` |
 | `network-switch` | 0.483 × 0.04445 × about 0.312 | Front panel color; integer count 0–24, default 12 | `mount`, `port-0…port-23`, `uplink` |
-| `cooling-unit` | 0.6 × 2 × about 1.06 | Housing color; optional fan motion | `intake` (+z), `exhaust` (−z) |
+| `cooling-unit` | 0.6 × 2 × 1.073 | Housing color, optional fan motion | `front-intake` (default) draws at +z. `rear-intake` draws at −z and supplies +z. Both expose `intake` and `exhaust`. |
 | `ups-unit` | 0.7 × 1.65 × about 0.82 | Housing/control panel color; integer count 0–6, default 4 | `module-0…module-5`, `power-in`, `power-out` |
 | `equipment-cabinet` | 0.86 × about 2.16 × 0.93 | Frame color; 0–12 generic mounted units | `front`, `rear`, `top` |
 | `generator-set` | 6 × about 3.4 × 2.5 | Enclosure color; no model health mark | `power-out`, `service`, `exhaust` |
 | `air-cooled-chiller` | 8 × about 2.43 × 2.8 | Housing color; six fixed decorative fans | `supply`, `return`, `service` |
 | `electrical-switchgear` | 3.6 × 2.35 × about 1.12 | Housing color; three fixed door bays | `power-in`, `power-out`, `service` |
 | `battery-bank` | 1.2 × 2.02 × about 1 | Housing color; six fixed decorative panels | `dc-out`, `service` |
-| `aisle-containment` | Portal 1.98 × 2.67 × 0.16; roof 2.4 × 0.1 × 1.98 | Frame color; static portal/roof variants | Portal `entry`, `roof`; module `start`, `end` |
+| `aisle-containment` | Portal 1.98 × 2.67 × 0.16, roof 2.4 × 0.1 × 1.98, or custom enclosure | Frame color, glazing, bay dimensions | Portal `entry` and `roof`, module `start` and `end`, enclosure `start`, `end` and `roof` |
 
 Sizes describe original simplified silhouettes, not engineering specifications. All use Y-up, a base-center pivot and front +z; containment roof length runs along x. Named anchors are local empty `Object3D` children; `SceneRenderer.getAnchor(id, name)` returns their world pose. Bounds derive from geometry; new facility assets also expose local `userData.facilityBounds`. Selection targets the entire asset, including decorative parts; `selectable` enables picking/highlighting. Exact readings and host commands belong in HTML. New plant/battery/switchgear models are static, have no count controls, and do not infer capacity, runtime, fuel, chemistry, airflow, circuit state or redundancy. The containment portal is a static closed-door silhouette; it has no access-control, door-motion or fire-system behavior.
 
@@ -33,7 +33,29 @@ The switch fills twelve bottom ports then twelve top ports. The UPS fills instal
 
 Server drive bays and cooling fans are fixed decoration without count controls. Cooling rotation follows the renderer's shared clock: motion-off, pause, `localMotion: false` and reduced motion prevent updates; scene speed changes the clock. Cooling with localMotion: false registers no animator. Static fans retain their visible shape. Rack servers and equipment cabinets also offer staggered decorative activity-LED blinking, using the same visual clock and motion/pause/speed/reduced-motion gates. `localMotion: false` leaves a steady static appearance, independent of State. Activity LEDs have no traffic, I/O or health meaning; small health LEDs have been removed. The example control is named Equipment motion. Switches and UPS units have no local animation. Capacity, health policies and links stay in host data; node state remains host alert metadata and does not change equipment geometry.
 
-The 106 × 90 m site contains a 68 × 48 m building. Four 20 × 18 m IT halls total 1,440 m² of room footprints. Each has four facing rows of eight racks, 1.8 m cold aisles, a 1.2 m central warm aisle, containment portals/roof modules and reserved growth floor. The support belts separate electrical/UPS/carrier spaces A/B, batteries, a NOC and staging; the yard contains three generic generators and three chillers. A closed ring road, a perimeter fence with an entrance gate, a service apron, an entrance path and staff parking surround the building on its axis. [The schedule](datacenter-facility.md#chosen-dimensions-and-room-schedule) records all positions and their assumptions. These are original design choices, not measured operator geography or certified engineering clearances.
+The 106 × 90 m site contains a 68 × 48 m building. Four 20 × 18 m IT halls total 1,440 m² of room footprints. Each hall has two enclosed 1.8 m cold aisles, a central warm aisle at least 1.2 m wide and reserved growth floor. Each row has four racks on either side of an in-row cooler. The support spaces contain electrical equipment, UPS units, batteries, a NOC and staging. The yard contains three generators and three chillers. [The schedule](datacenter-facility.md#chosen-dimensions-and-room-schedule) records the illustrative dimensions and assumptions.
+
+Choose **Cold aisle** to frame the near enclosure in the current hall or Hall 01 from the overview. **Airflow** overlays illustrative blue supply and orange return arrows above the rows. Air moves from the cooler front into the cold aisle, through the rack fronts and out the back. The cooler draws from the warm side. The arrows convey direction only. They are independent of sensor readings and remain static with motion off.
+
+### Fit an enclosure to two matching rows
+
+`aisleLayout` returns the run length, roof underside and equipment centres. The enclosure includes two pairs of closed sliding doors, tracks, roof panels, toe seals and infill above each bay. Mount equipment as separate nodes so the host keeps individual identifiers, data and selection. Local x follows the row and z crosses the passage. The origin is at floor level in the centre of the passage. The end anchors mark the equipment run, excluding the door assemblies.
+
+```ts
+import { aisleLayout, type AisleOptions } from '@opsorama/objects';
+import type { AssetNode } from '@opsorama/core';
+
+const rack = { width: .86, height: 2.164 };
+const half = Array(4).fill(rack);
+const aisle: AisleOptions = { width: 1.8, bays: [...half, { width: .6, height: 2 }, ...half] };
+const plan = aisleLayout(aisle);
+const enclosure: AssetNode = {
+  id: 'cold', kind: 'asset', asset: 'aisle-containment', variant: 'enclosure', options: { aisle },
+};
+// plan.length = 7.48, plan.roofY = 2.264, plan.bays[4].x = 0 (within floating-point tolerance).
+```
+
+The allowed clear width is 1.2–2.4 m. Each of the 1–40 bays has width 0.2–1.2 m and height 1.6–2.8 m. Omitting `options.aisle` on an enclosure gives four 0.86 × 2.164 m bays and a 1.8 m passage. These are visualization limits. The standalone `portal` and `roof` variants keep their fixed dimensions.
 
 The original eight rack records retain their IDs, readings, counts and incidents in Hall 01. Rack A01 retains eight generic counted units plus two identified servers and a switch above them. Additional rack readings are deterministic fictional records; counted internals share rack identity without invented drive/server serials. Eight carrier cabinets are separate decorative equipment fixtures, outside the 128 IT-rack record total. Readings are independent of visible hardware; scale never encodes quantities or load.
 

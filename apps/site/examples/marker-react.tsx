@@ -15,5 +15,5 @@ export function mountMarkerReact(container: HTMLElement, featured: MarkerNode, r
     {markerGallery.map(item => <Marker key={item.id} {...markerProps(item)} />)}
   </SceneCanvas></DashboardProvider>);
   update(featured);
-  return { update, dispose: () => { queueMicrotask(() => { root.unmount(); store.dispose(); }); } };
+  return { store, update, dispose: () => { queueMicrotask(() => { root.unmount(); store.dispose(); }); } };
 }

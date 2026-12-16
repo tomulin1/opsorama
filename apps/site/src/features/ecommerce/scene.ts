@@ -1,5 +1,6 @@
 import { createNavGraph, resolveInteractionSlots, type AssetNode, type ControllerFactory, type ControllerRegistry, type NavEdge, type NavPoint, type ResolvedSlot, type SceneNode, type Vec3 } from '@opsorama/core';
-import { PALLET, TRUCK, assetInteractionSlots, assetMotionProfiles, personHairColor } from '@opsorama/objects';
+import { PALLET, TRUCK, assetInteractionSlots, assetMotionProfiles, catalogAssets, personHairColor, withIndustrialFinishes } from '@opsorama/objects';
+import { contactShadows, roomEnvironment } from '@opsorama/three';
 import {
   AREAS, CAGE_CAPACITY, CARRIERS, COLLECT_CAPACITY, DEPARTMENTS, HOLD_CAPACITY, LOCATIONS, OUTLETS, PUT_WALL_CAPACITY, RETURNS_TOTE_CAPACITY,
   cageCounts, departmentFacings, departmentLow, heldAt, locationState, orderArea, orderOutlet, stagedAt, stagedFor,
@@ -7,8 +8,22 @@ import {
 } from './model';
 import { closeWallJoints } from '../example-walls';
 
-/** Top of the area zones: fixtures and people inside the building stand on it. */
+/** Finished floor level shared by the shop, warehouse and moving actors. */
 export const FLOOR_Y = .095;
+export const ecommerceAssets = withIndustrialFinishes(catalogAssets);
+/** Contact patches cover the supporting bases, leaving overhangs such as forklift tines clear. */
+export const ecommercePlugins = [roomEnvironment(.22), contactShadows({
+  floorY: FLOOR_Y,
+  footprints: {
+    worker: [.55, .44], visitor: [.55, .44], 'security-guard': [.55, .44], 'potted-plant': [.47, .47],
+    'store-shelving': [2, .55], 'checkout-counter': [1.65, .82], 'click-collect-counter': [2, .8],
+    'shopping-cart': [.55, .9], 'picking-cart': [.8, 1.1], 'roll-cage': [.8, .8], 'hold-cage': [1.6, 1],
+    'pallet-rack': [2.83, 1.25], 'carton-flow-rack': [1.9, 1.2], shelf: [1.9, .8], 'put-wall': [2, .68],
+    pallet: [1.15, .8], 'pallet-stack': [1.15, .8], forklift: [1.12, 1.85], 'reach-truck': [1.1, 1.7],
+    'pallet-jack': [.6, 1.35], conveyor: [.86, 3.9], station: [1.9, .9], 'safety-barrier': [.24, .24],
+    'stretch-wrapper': [1.7, 1.7], 'mobile-robot': [.7, .7], 'information-board': [.7, .4],
+  },
+})];
 /** Sidewalk surface level outside the shop. */
 const WALK_Y = .12;
 const p = (x: number, z: number, y = FLOOR_Y): Vec3 => [x, y, z];
@@ -139,6 +154,12 @@ export const ROAD_Z = 10.2;
 /** The truck yard between the dock edge and the east edge of the site. */
 const YARD_WIDTH = SITE_EAST_X - DOCK_EDGE_X, YARD_CENTER_X = DOCK_EDGE_X + YARD_WIDTH / 2;
 const WEST_STRIP_EAST_X = -18.2;
+const ASPHALT = '#454b55';
+/** Painted guides on either side of the truck lanes. Their centres follow the dock positions. */
+const dockGuides = Object.entries(DOCK_Z).flatMap(([dock, z]) => [-1.62, 1.62].map((offset, i): SceneNode => ({
+  id: `guide:${dock}:${i}`, kind: 'shape', shape: { type: 'box', size: [YARD_WIDTH - .8, .004, .12] },
+  position: [YARD_CENTER_X, APRON_Y, z + offset], color: '#dfab46', selectable: false,
+})));
 /** Ground, surfaces, walls and decoration that do not depend on the snapshot. */
 export const ecommerceBase: readonly SceneNode[] = closeWallJoints([
   // The ground leaves a gap for the sunken apron. The first piece holds the point the overview camera targets;
@@ -148,11 +169,12 @@ export const ecommerceBase: readonly SceneNode[] = closeWallJoints([
   { id: 'ground-south', kind: 'ground', size: [YARD_WIDTH, 7.5], position: [YARD_CENTER_X, 0, 9.75], color: '#d7e2d2' },
   { id: 'ground-north', kind: 'ground', size: [YARD_WIDTH, 7.4], position: [YARD_CENTER_X, 0, -18.7], color: '#d7e2d2' },
   { id: 'ground-back', kind: 'ground', size: [SITE_EAST_X - SITE_WEST_X, .1], position: [(SITE_WEST_X + SITE_EAST_X) / 2, 0, -22.45], color: '#d7e2d2' },
-  fixture('dock-edge', 'terrain', [22.6, 0, -4.5], { variant: 'asphalt', footprint: [1.2, 21] }),
-  fixture('yard', 'terrain', [YARD_CENTER_X, APRON_Y + .01, -4.5], { variant: 'asphalt', footprint: [YARD_WIDTH, 21] }),
+  fixture('dock-edge', 'terrain', [22.6, 0, -4.5], { variant: 'asphalt', color: ASPHALT, footprint: [1.2, 21] }),
+  fixture('yard', 'terrain', [YARD_CENTER_X, APRON_Y + .01, -4.5], { variant: 'asphalt', color: ASPHALT, footprint: [YARD_WIDTH, 21] }),
+  ...dockGuides,
   fixture('sidewalk', 'sidewalk', [-3.5, 0, 6.2], { footprint: [51, 2] }),
   // The road ends at the edges of the site.
-  ...Array.from({ length: ROAD_TILES }, (_, i) => fixture(`road-${i}`, 'road', [ROAD_WEST_X + i * 6, 0, ROAD_Z], { variant: i === 2 ? 'crosswalk' : 'straight' })),
+  ...Array.from({ length: ROAD_TILES }, (_, i) => fixture(`road-${i}`, 'road', [ROAD_WEST_X + i * 6, 0, ROAD_Z], { variant: i === 2 ? 'crosswalk' : 'straight', color: ASPHALT })),
   apronWall('apron-wall-dock', DOCK_EDGE_X - .08, -4.5, 21, HALF),
   apronWall('apron-wall-north', YARD_CENTER_X, -14.92, YARD_WIDTH, 0),
   apronWall('apron-wall-south', YARD_CENTER_X, 5.92, YARD_WIDTH, 0),
@@ -358,11 +380,13 @@ const split = (total: number, parts: number) => Array.from({ length: parts }, (_
 export function ecommerceNodes(snapshot: EcommerceSnapshot, live: LiveLayer): SceneNode[] {
   const nodes: SceneNode[] = [...ecommerceBase, ...live.movers];
 
-  // Each process area is a zone on the floor; the scene shows no area signs, and the HTML panels name the areas. A click on the
-  // floor selects nothing: the Areas panel selects an area and shows its detail.
+  // Keep the area identity for keyboard selection and order framing. The floor itself takes no clicks.
   for (const value of AREAS) {
     const [x0, x1, z0, z1] = value.rect;
-    nodes.push({ id: `area:${value.id}`, entityId: value.id, kind: 'zone', size: [x1 - x0, z1 - z0], position: [(x0 + x1) / 2, 0, (z0 + z1) / 2], color: value.color, selectable: false, interior: true });
+    nodes.push(fixture(`area:${value.id}`, 'floor', p((x0 + x1) / 2, (z0 + z1) / 2), {
+      entityId: value.id, variant: value.site === 'Shop' ? 'tiles' : 'concrete',
+      footprint: [x1 - x0, z1 - z0], color: value.color, interior: true,
+    }));
   }
 
   // Shop floor: gondolas show stocked facings; shoppers are live agents.
@@ -395,7 +419,7 @@ export function ecommerceNodes(snapshot: EcommerceSnapshot, live: LiveLayer): Sc
   // Reserve storage and forward picking.
   for (const value of LOCATIONS) {
     const state = locationState(snapshot, value.id), count = snapshot.occupancy[value.id];
-    if (value.kind === 'rack') nodes.push(selectable(`rack:${value.id}`, value.id, 'pallet-rack', RACK_PLACES[value.id].position, `${value.id} · ${count}/${value.capacity} pallets`, { count: 0, state: state === 'normal' ? undefined : state }));
+    if (value.kind === 'rack') nodes.push(selectable(`rack:${value.id}`, value.id, 'pallet-rack', RACK_PLACES[value.id].position, `${value.id} · ${count}/${value.capacity} pallets`, { count: 0, materials: { accent: '#245390', warning: '#d78521' }, state: state === 'normal' ? undefined : state }));
   }
   for (const node of pickFaceNodes) {
     const id = node.entityId as LocationId, value = LOCATIONS.find(item => item.id === id)!, count = snapshot.occupancy[id], state = locationState(snapshot, id);

@@ -1,3 +1,4 @@
+import { concreteFloor, studio } from './appearance';
 import { createSceneStore, type AssetNode, type SceneDefinition, type SceneStore } from '@opsorama/core';
 import type { SceneRenderer } from '@opsorama/three';
 import { assetHandling, handlingProfiles } from '@opsorama/objects';
@@ -18,7 +19,9 @@ const containers: readonly AssetNode[] = [
   { ...unit('jack', 'pallet-jack', 'Pallet jack'), position: [6, 0, 2] },
   { ...unit('picker', 'worker', 'Picker'), variant: 'holding', position: [0, 0, -1.5] },
 ];
-export const moveModeDefinition: SceneDefinition = { schemaVersion: 1, nodes: [{ id: 'floor', kind: 'ground', size: [18, 12] }, ...containers, ...units] };
+export const moveModeDefinition: SceneDefinition = { schemaVersion: 1, nodes: [
+  { id: 'floor', kind: 'ground', size: [18, 12] }, concreteFloor('hall-floor', [18, 12], true), ...containers, ...units,
+] };
 export const moveModeUnits = units.map(node => ({ id: node.id, label: node.label ?? node.id }));
 const labelOf = (id: string) => moveModeDefinition.nodes.find(node => node.id === id)?.label ?? id;
 
@@ -54,10 +57,10 @@ const start: readonly HandlingMove[] = [
  * of a domain dashboard; move mode is optional interactivity.
  */
 export function createMoveModeSession(): MoveModeSession {
-  const store = createSceneStore(moveModeDefinition, { shadows: false, motion: true, zoom: 1.4 });
+  const store = createSceneStore(moveModeDefinition, { ...studio, motion: true, zoom: 1.4 });
   const handling = createHandlingState({
     handling: assetHandling, profiles: handlingProfiles,
-    instances: moveModeDefinition.nodes.flatMap(node => node.kind === 'asset' ? [{ id: node.id, asset: node.asset }] : []),
+    instances: [...containers, ...units].map(node => ({ id: node.id, asset: node.asset })),
   });
   handling.move(start);
   const applyPatches = (transfer: boolean) => {

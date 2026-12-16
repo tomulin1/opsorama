@@ -116,7 +116,8 @@ describe('datacenter object kit', () => {
     const store = makeDatacenterStore(); store.select('switch'); updateDatacenter(store, 24, 6, false);
     expect(store.getSnapshot().selection?.entityId).toBe('SWITCH-A'); expect(store.getSnapshot().settings.motion).toBe(false);
     const nodes = store.getSnapshot().nodes;
-    expect(nodes.find(node => node.id === 'switch')).toMatchObject({ count: 24, parentId: 'hall-01', position: [-6, 1.94, -3.545] });
+    const [rackX, , rackZ] = nodes.find(node => node.id === 'rack')!.position!;
+    expect(nodes.find(node => node.id === 'switch')).toMatchObject({ count: 24, parentId: 'hall-01', position: [rackX, 1.94, rackZ + .25] });
     expect(nodes.find(node => node.id === 'ups')).toMatchObject({ count: 6, entityId: 'UPS-A' });
     for (const node of datacenterDefinition.nodes.filter(node => node.kind === 'asset')) {
       if (node.kind !== 'asset') continue;

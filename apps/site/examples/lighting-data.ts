@@ -5,15 +5,16 @@ import { environmentKit } from '@opsorama/objects/environment';
 import { furnitureKit } from '@opsorama/objects/furniture';
 import { indicatorsKit } from '@opsorama/objects/indicators';
 import { vehiclesKit } from '@opsorama/objects/vehicles';
+import { withIndustrialFinishes } from '@opsorama/objects';
 
 /*
  * The lighting example: one delivery yard under each lighting preset, with an optional sky gradient, distance fog and a
  * quality profile. Lighting never rebuilds models; only the lights, the exposure, the background and the fog change.
  */
 
-export const lightingAssets: AssetRegistry = createAssetRegistry(buildingsKit, environmentKit, furnitureKit, indicatorsKit, vehiclesKit);
+export const lightingAssets: AssetRegistry = withIndustrialFinishes(createAssetRegistry(buildingsKit, environmentKit, furnitureKit, indicatorsKit, vehiclesKit));
 
-export const floor: GroundNode = { id: 'yard', kind: 'ground', size: [26, 18] };
+export const floor: GroundNode = { id: 'yard', kind: 'ground', size: [26, 18], color: '#b5ada4' };
 export const yardNodes: readonly AssetNode[] = [
   { id: 'store', kind: 'asset', asset: 'storefront', position: [-6, 0, -5], label: 'Store' },
   { id: 'rack-1', kind: 'asset', asset: 'pallet-rack', position: [3, 0, -5] },
@@ -31,11 +32,11 @@ export const lightingDefinition: SceneDefinition = { schemaVersion: 1, nodes: [f
 export const sceneNodes = (): SceneNode[] => lightingDefinition.nodes.slice();
 
 /** What the example page changes; every field maps to a scene setting. */
-export interface LightingData { lighting: LightingPreset; theme: SceneSettings['theme']; sky: boolean; fog: boolean; quality: QualityLevel; perspective: boolean }
-export const DEFAULT_LIGHTING_DATA: LightingData = { lighting: 'studio', theme: 'light', sky: false, fog: false, quality: 'high', perspective: false };
+export interface LightingData { lighting: LightingPreset; theme: SceneSettings['theme']; sky: boolean; fog: boolean; ambientOcclusion: boolean; roomReflections: boolean; quality: QualityLevel; perspective: boolean }
+export const DEFAULT_LIGHTING_DATA: LightingData = { lighting: 'studio', theme: 'light', sky: false, fog: false, ambientOcclusion: true, roomReflections: true, quality: 'high', perspective: false };
 /** The settings of the page state: a perspective camera shows the sky and the fog best. */
 export const lightingSettings = (data: LightingData): SceneSettingsPatch => ({
-  lighting: data.lighting, theme: data.theme, sky: data.sky, fog: data.fog, quality: data.quality,
+  lighting: data.lighting, theme: data.theme, sky: data.sky, fog: data.fog, ambientOcclusion: data.ambientOcclusion, roomReflections: data.roomReflections, quality: data.quality,
   camera: data.perspective ? { projection: 'perspective', fov: 40 } : { projection: 'orthographic' },
 });
 /** A store with the page's settings; the component adapters start it empty and add the nodes as components. */
@@ -48,20 +49,21 @@ export interface LightingCallbacks { ready(renderer: SceneRenderer): void; selec
 /** The usage snippet of each adapter: the settings are the same everywhere, on the store. */
 export function lightingSnippet(framework: 'react' | 'vue' | 'javascript'): string {
   const configure = `// Lighting, sky, fog and quality are scene settings: they change lights, background and resolution, never the models.
-store.configure({ lighting: 'dusk', sky: true, fog: true, quality: 'balanced' });`;
+store.configure({ lighting: 'dusk', sky: true, fog: true, ambientOcclusion: true, quality: 'balanced' });`;
   if (framework === 'javascript') return `const store = createSceneStore(definition, { lighting: 'daylight', sky: true });
-const renderer = createSceneRenderer(container, store, { assets });
+const renderer = createSceneRenderer(container, store, { assets, plugins: [roomEnvironment(.18)] });
 ${configure}`;
-  if (framework === 'react') return `const store = createSceneStore(definition, { lighting: 'daylight', sky: true });
+  if (framework === 'react') return `const plugins = [roomEnvironment(.18)];
+const store = createSceneStore(definition, { lighting: 'daylight', sky: true });
 
 <DashboardProvider store={store}>
-  <SceneCanvas assets={assets} />
+  <SceneCanvas assets={assets} plugins={plugins} />
 </DashboardProvider>
 
 ${configure}`;
   return `const store = createSceneStore(definition, { lighting: 'daylight', sky: true });
 
-h(DashboardProvider, { store }, () => [h(SceneCanvas, { assets })])
+h(DashboardProvider, { store }, () => [h(SceneCanvas, { assets, plugins: [roomEnvironment(.18)] })])
 
 ${configure}`;
 }

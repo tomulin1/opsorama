@@ -1,8 +1,8 @@
 import { createSceneStore, validateScene, type SceneNode, type SceneStore } from '@opsorama/core';
 import { assetValidator } from '@opsorama/three';
-import { catalogAssets } from '@opsorama/objects';
+import { exampleAssets } from '../../../examples/appearance';
 import { SCENARIOS } from '../office/model';
-import { officeNodes } from '../office/scene';
+import { officeGraphics, officeNodes, officePlugins } from '../office/scene';
 
 /**
  * An illustration of a coding agent building a scene: the office example's own nodes are added to the store one at a time,
@@ -46,12 +46,12 @@ function createLog() {
   };
 }
 
-export function createAgentBuild(): { store: SceneStore; zoom: number; log: AgentLog; run(): () => void; dispose(): void } {
+export function createAgentBuild(): { store: SceneStore; zoom: number; assets: typeof exampleAssets; plugins: typeof officePlugins; log: AgentLog; run(): () => void; dispose(): void } {
   const nodes = officeNodes(SCENARIOS.planning), [ground, ...rest] = nodes;
-  const store = createSceneStore({ schemaVersion: 1, nodes: [ground] }, { zoom: BUILD_ZOOM });
+  const store = createSceneStore({ schemaVersion: 1, nodes: [ground] }, { ...officeGraphics(SCENARIOS.planning), zoom: BUILD_ZOOM });
   const { log, push, clear } = createLog();
   const check = () => {
-    const problems = validateScene({ schemaVersion: 1, nodes: store.getSnapshot().nodes }, { validateAsset: assetValidator(catalogAssets) });
+    const problems = validateScene({ schemaVersion: 1, nodes: store.getSnapshot().nodes }, { validateAsset: assetValidator(exampleAssets) });
     const errors = problems.filter(problem => problem.severity === 'error').length;
     push('result', errors ? `${errors} problem${errors === 1 ? '' : 's'} to fix` : `✓ ${store.getSnapshot().nodes.length} nodes, no problems`);
   };
@@ -66,7 +66,7 @@ export function createAgentBuild(): { store: SceneStore; zoom: number; log: Agen
 
   const reset = () => { store.replace([ground]); clear(); push('add', `+ ground  ${ground.id}`); };
   return {
-    store, zoom: BUILD_ZOOM, log,
+    store, zoom: BUILD_ZOOM, assets: exampleAssets, plugins: officePlugins, log,
     run() {
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         store.replace(nodes); clear(); push('prompt', PROMPT); push('result', `Added ${nodes.length} nodes from the catalog`); check();

@@ -1,6 +1,14 @@
 .datacenter-page { background: #edf2fa; }
 .dc-viewport { --hud-accent: #287f98; --hud-accent-strong: #2a6a85; --hud-accent-soft: #e6f0f5; --hud-focus: #5a9ab7; --hud-scene: #edf2fa; }
 .dc-racks { --hud-panel-width: 720px; }
+.dc-flow-legend {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px;
+  background: var(--panel-surface); border: 1px solid var(--panel-border); border-radius: 10px;
+  padding: 9px 12px; color: var(--panel-text); box-shadow: var(--panel-shadow); font-size: 11px;
+}
+.dc-flow-legend span { display: inline-flex; gap: 5px; align-items: center; }
+.dc-flow-legend span::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: #0086ef; }
+.dc-flow-legend span:last-child::before { background: #f36b14; }
 .datacenter-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* Adapter examples (logistics, surfaces, site and energy) keep the canvas in the page flow; only the datacenter viewport fills its panel. */
 .adapter-example-surface:not(.hud-scene-surface) > .datacenter-canvas { position: relative; inset: auto; height: auto; }

@@ -98,7 +98,9 @@ describe('Cut-off commands: actor, source, target', () => {
     expect((byId.get('pallet:1038') as AssetNode).color).toBe(GOODS_COLORS.toys);
     expect((byId.get('pallet:1024') as AssetNode).color).toBe(GOODS_COLORS.sport);
     // Any pallet may stand in any rack, so the racks keep their own colors.
-    expect((byId.get('rack:R12') as AssetNode).materials?.accent).toBeUndefined();
+    const racksBefore = shift.nodes().filter((node): node is AssetNode => node.kind === 'asset' && node.asset === 'pallet-rack');
+    expect(racksBefore).toHaveLength(14);
+    for (const rack of racksBefore) expect(byId.get(rack.id)).toEqual(rack);
     expect(nodes.filter(node => node.id.startsWith('area:')).every(node => node.selectable === false)).toBe(true);
     expect(nodes.some(node => node.id.startsWith('pin:'))).toBe(false);
     const racks = Object.entries(snapshot.occupancy).filter(([id]) => id.startsWith('R')).reduce((sum, [, count]) => sum + count, 0);

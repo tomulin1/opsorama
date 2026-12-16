@@ -2,7 +2,10 @@ import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createLandingScene, LANDING_SCENE_IMAGES } from '../apps/site/src/features/landing/scenes';
 import { locationCode } from '../apps/site/src/features/warehouse/model';
-import { DEFAULT_ZOOM as WAREHOUSE_ZOOM } from '../apps/site/src/features/warehouse/scene';
+import { datacenterPlugins } from '../apps/site/examples/datacenter-facility';
+import { exampleAssets } from '../apps/site/examples/appearance';
+import { officePlugins } from '../apps/site/src/features/office/scene';
+import { DEFAULT_ZOOM as WAREHOUSE_ZOOM, warehousePlugins } from '../apps/site/src/features/warehouse/scene';
 import { actorActions } from '../apps/site/src/features/cutoff/ring';
 
 describe('home page scenes', () => {
@@ -49,6 +52,18 @@ describe('home page scenes', () => {
     const scene = createLandingScene('warehouse');
     expect(scene.zoom).toBeCloseTo(WAREHOUSE_ZOOM + .4);
     expect(scene.store.getSnapshot().settings.zoom).toBeCloseTo(WAREHOUSE_ZOOM + .4);
+    scene.dispose();
+  });
+
+  it.each([
+    ['warehouse', warehousePlugins, 'daylight'],
+    ['datacenter', datacenterPlugins, 'overcast'],
+    ['office', officePlugins, 'daylight'],
+  ] as const)('uses the %s example lighting and mounted effects on the home page', (id, plugins, lighting) => {
+    const scene = createLandingScene(id);
+    expect(scene.assets).toBe(exampleAssets);
+    expect(scene.plugins).toBe(plugins);
+    expect(scene.store.getSnapshot().settings).toMatchObject({ lighting, ambientOcclusion: true });
     scene.dispose();
   });
 

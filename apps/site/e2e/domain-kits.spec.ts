@@ -18,9 +18,8 @@ test('new domain kit models have live previews and usage snippets', async ({ pag
 
 test('domain kit composition mounts, updates, selects and disposes through every native adapter', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
-  await page.goto('/examples/domain-kits');
   for (const adapter of ['React', 'Vue', 'JavaScript']) {
-    await page.getByRole('button', { name: adapter, exact: true }).click();
+    await page.goto(`/examples/domain-kits?adapter=${adapter.toLowerCase()}`);
     await expect(page.locator('canvas')).toHaveCount(1); await expect(page.getByRole('region', { name: 'Domain kits' }).getByRole('alert')).toHaveCount(0);
     await page.getByLabel('Valve closed', { exact: true }).check(); await page.getByLabel('Midnight palette', { exact: true }).check();
     await page.getByRole('button', { name: 'Aircraft', exact: true }).click(); await expect(page.getByRole('status')).toHaveText('Selected: Aircraft');

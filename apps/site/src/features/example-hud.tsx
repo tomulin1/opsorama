@@ -2,10 +2,11 @@
 import { useCallback, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import Image from 'next/image';
 import { ArrowDownToLine, ArrowUpFromLine, CalendarClock, CircleCheck, DoorOpen, Truck, Wrench } from 'lucide-react';
-import { NodePreview, useRendererFps, useScene, useSceneZoom } from '@opsorama/react';
+import { NodePreview, useRendererFps, useScene, useSceneStore, useSceneZoom } from '@opsorama/react';
+import { HudGraphics } from './hud-graphics';
 import { MetricCard, StatusBadge, ZoomControl, type MetricCardProps, type MetricSize, type Tone } from '@opsorama/react/ui';
 import type { VisualState } from '@opsorama/core';
-import { previewNodes, type SceneRenderer } from '@opsorama/three';
+import { previewNodes, type RendererPlugin, type SceneRenderer } from '@opsorama/three';
 import { catalogAssets } from '@opsorama/objects';
 import type { HudThumbnailModel } from './hud-thumbnails';
 
@@ -67,9 +68,11 @@ export function MetricSizeControl({ size, onChange }: { size: MetricSize; onChan
 }
 
 /** Owns the FPS sample so its once-per-second update re-renders only the zoom bar. Reads the scene store through the React adapter. */
-export function HudZoom({ rendererRef, defaultZoom }: { rendererRef: RefObject<SceneRenderer | null>; defaultZoom: number }) {
-  const zoom = useSceneZoom(), fps = useRendererFps(rendererRef, true);
-  return <ZoomControl {...zoom} className="hud-zoom" step={.2} reset onReset={() => zoom.onChange(defaultZoom)} fps={fps} labels={{ group: 'Camera zoom' }} />;
+export function HudZoom({ rendererRef, defaultZoom, plugins }: { rendererRef: RefObject<SceneRenderer | null>; defaultZoom: number; plugins?: readonly RendererPlugin[] }) {
+  const zoom = useSceneZoom(), fps = useRendererFps(rendererRef, true), store = useSceneStore();
+  return <ZoomControl {...zoom} className="hud-zoom" step={.2} reset onReset={() => zoom.onChange(defaultZoom)} fps={fps} labels={{ group: 'Camera zoom' }}>
+    <HudGraphics store={store} plugins={plugins} />
+  </ZoomControl>;
 }
 
 /**

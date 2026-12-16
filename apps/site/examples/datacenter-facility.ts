@@ -1,5 +1,9 @@
 import type { AssetNode, SceneNode } from '@opsorama/core';
+import { aisleLayout, type AisleOptions } from '@opsorama/objects';
+import { roomEnvironment } from '@opsorama/three';
 import type { DatacenterRecord } from './datacenter-data';
+
+export const datacenterPlugins = [roomEnvironment(.18)];
 
 export interface DatacenterRoom { id: string; name: string; kind: 'hall' | 'power' | 'network' | 'operations' | 'battery'; center: readonly [number, number]; size: readonly [number, number]; purpose: string; }
 export const datacenterRooms: readonly DatacenterRoom[] = [
@@ -17,8 +21,27 @@ export const datacenterRooms: readonly DatacenterRoom[] = [
   { id: 'battery-room-a', name: 'Battery room A', kind: 'battery', center: [30, 9], size: [12, 8], purpose: 'Dedicated battery cabinets · chemistry/runtime unspecified' },
   { id: 'battery-room-b', name: 'Battery room B', kind: 'battery', center: [30, 18], size: [12, 8], purpose: 'Physically separate battery zone · no redundancy certification' },
 ];
-export const HALL_ROW_Z = [-3.795, -1.065, 1.065, 3.795] as const;
-export function rackLocalPosition(slot: number): readonly [number, number, number] { return [-6 + slot % 8 * .95, .12, HALL_ROW_Z[Math.floor(slot / 8)]]; }
+// Cabinet fronts face each other. The central cooler draws from the warm side and supplies the enclosed aisle.
+const rackBay = { width: .86, height: 2.164 }, coolerBay = { width: .6, height: 2 };
+const halfRow = Array.from({ length: 4 }, () => rackBay);
+const aisle: AisleOptions = { width: 1.8, bays: [...halfRow, coolerBay, ...halfRow] };
+export const hallAisle = aisleLayout(aisle);
+export const ROW_X = -2.7;
+export const COOLER_INDEX = halfRow.length;
+const cooler = hallAisle.bays[COOLER_INDEX];
+// The front-most grille and rear louvers set the minimum clearances, even where the cooler is deeper than a rack.
+const hotWidth = 1.2, coolerDepth = .556 + .517;
+const offset = hotWidth / 2 + coolerDepth + hallAisle.width / 2;
+export const COLD_CENTRES = [-offset, offset] as const;
+export const ROWS = COLD_CENTRES.flatMap(z => [1, -1].map(facing => {
+  const frontZ = z - facing * hallAisle.width / 2;
+  return { facing, frontZ, rackZ: frontZ - facing * .45, coolerZ: frontZ - facing * .556, yaw: facing === 1 ? 0 : Math.PI };
+}));
+export const HALL_ROW_Z = ROWS.map(row => row.rackZ);
+export function rackLocalPosition(slot: number): readonly [number, number, number] {
+  const column = slot % 8, bay = hallAisle.bays[column < COOLER_INDEX ? column : column + 1];
+  return [ROW_X + bay.x, .12, HALL_ROW_Z[Math.floor(slot / 8)]];
+}
 /** Site plan on the building's axis, x = 2. The ring road's tile centres, 6 m apart; the entrance leaves the south side on the axis. */
 const SITE_X = 2, RING = Object.freeze({ west: -40, east: 44, north: -43, south: 35 });
 /** Fence line, on the 3 m panel grid. Panels leave a two-panel gap for the entrance. */
@@ -53,10 +76,10 @@ function perimeterFence(): AssetNode[] {
 function siteNodes(): SceneNode[] {
   const treeRow = steps(-38, 34, 12), lampRow = steps(-32, 28, 20);
   return [
-    { id: 'plant-yard', kind: 'asset', asset: 'floor', footprint: [64, 16], variant: 'concrete', position: [SITE_X, 0, PLANT_Z], label: 'OUTDOOR PLANT', color: '#bbc8ce' },
+    { id: 'plant-yard', kind: 'asset', asset: 'floor', footprint: [64, 16], variant: 'concrete', position: [SITE_X, 0, PLANT_Z], label: 'OUTDOOR PLANT', color: '#a6b0b3' },
     ...ringRoad(),
     siteFixture('site-entrance', 'terrain', SITE_X, 39.5, { variant: 'asphalt', footprint: [ROAD_TILE, 3] }),
-    siteFixture('service-apron', 'floor', -16.5, 28, { variant: 'concrete', footprint: [31, 8], color: '#c0cbd2' }),
+    siteFixture('service-apron', 'floor', -16.5, 28, { variant: 'concrete', footprint: [31, 8], color: '#adbbc0' }),
     siteFixture('entrance-path', 'terrain', SITE_X, 28, { variant: 'pavers', footprint: [6, 8] }),
     siteFixture('front-walk', 'sidewalk', 20.5, 25, { footprint: [31, 2] }),
     siteFixture('staff-parking', 'terrain', 21, 29.5, { variant: 'parking', footprint: [27.5, 5] }),
@@ -75,29 +98,30 @@ function siteNodes(): SceneNode[] {
 
 export function createFacilityNodes(records: readonly DatacenterRecord[]): SceneNode[] {
   const nodes: SceneNode[] = [
-    { id: 'floor', kind: 'ground', size: [106, 90], position: [SITE_X, 0, -4], color: '#a9bca7' },
-    { id: 'facility-shell', kind: 'asset', asset: 'building', position: [2, 0, 0], view: 'open', options: { building: { size: [68, 5.5, 48], colors: { wall: '#8fa4b4', floor: '#c7d3dd' } } } },
-    { id: 'main-spine', kind: 'zone', size: [4, 47], position: [2, .1, 0], color: '#b6d8d5' },
-    { id: 'cross-corridor', kind: 'zone', size: [44, 8], position: [2, .09, 0], color: '#b6d8d5' },
+    { id: 'floor', kind: 'ground', size: [106, 90], position: [SITE_X, 0, -4], color: '#9eae99' },
+    { id: 'facility-shell', kind: 'asset', asset: 'building', position: [2, 0, 0], view: 'open', options: { building: { size: [68, 5.5, 48], colors: { wall: '#778b97', floor: '#a9bac0', trim: '#526875' } } } },
+    { id: 'main-spine', kind: 'asset', asset: 'floor', variant: 'concrete', footprint: [4, 47], position: [2, .125, 0], color: '#a9c2bd', selectable: false },
+    { id: 'cross-corridor', kind: 'asset', asset: 'floor', variant: 'concrete', footprint: [44, 8], position: [2, .122, 0], color: '#a9c2bd', selectable: false },
     ...siteNodes(),
   ];
   for (const room of datacenterRooms) {
     const hall = room.kind === 'hall';
     nodes.push({ id: room.id, entityId: room.id.toUpperCase(), kind: 'asset', asset: 'building', position: [room.center[0], .12, room.center[1]], label: hall ? `${room.name} · 32 racks` : room.name, selectable: true, view: 'open',
-      options: { building: { size: [room.size[0], 4.2, room.size[1]], colors: { floor: hall ? '#d8e2e8' : room.kind === 'power' || room.kind === 'battery' ? '#d4d5e3' : room.kind === 'network' ? '#c8d9e2' : '#d6dfd5', wall: '#a7b7c6' } } } });
+      options: { building: { size: [room.size[0], 4.2, room.size[1]], colors: { floor: hall ? '#becbd0' : room.kind === 'power' || room.kind === 'battery' ? '#bcbac4' : room.kind === 'network' ? '#a7bec8' : '#bac9bc', wall: '#9aaab0', trim: '#657982' } } } });
     if (hall) {
-      for (const z of [-2.43, 2.43]) {
-        nodes.push({ id: `${room.id}-cold-${z}`, parentId: room.id, kind: 'zone', size: [9.6, 1.8], position: [-2.7, .04, z], color: '#69afc7' });
-        for (const x of [-7.5, 2.1]) nodes.push({ id: `${room.id}-portal-${x}-${z}`, parentId: room.id, kind: 'asset', asset: 'aisle-containment', position: [x, .12, z], rotation: [0, Math.PI / 2, 0] });
-        for (let i = 0; i < 4; i++) nodes.push({ id: `${room.id}-canopy-${i}-${z}`, parentId: room.id, kind: 'asset', asset: 'aisle-containment', variant: 'roof', position: [-6.3 + i * 2.4, 2.79, z] });
-      }
-      for (const z of [-4.86, 0, 4.86]) nodes.push({ id: `${room.id}-warm-${z}`, parentId: room.id, kind: 'zone', size: [9.6, 1.2], position: [-2.7, .035, z], color: '#d5b995' });
-      nodes.push({ id: `${room.id}-growth`, parentId: room.id, kind: 'zone', size: [4, 13], position: [6.2, .03, 0], color: '#dce3e7' });
+      // The room's floor is .12 m above its local origin. Raised-floor tiles and aisle markings sit flush at that height.
+      nodes.push({ id: `${room.id}-tiles`, parentId: room.id, kind: 'asset', asset: 'floor', variant: 'tiles', footprint: [room.size[0] - .32, room.size[1] - .32], position: [0, .121, 0], color: '#bbc8cd', selectable: false });
+      COLD_CENTRES.forEach((z, index) => {
+        nodes.push({ id: `${room.id}-cold-${index}`, parentId: room.id, kind: 'asset', asset: 'floor', variant: 'tiles', footprint: [hallAisle.length, hallAisle.width], position: [ROW_X, .126, z], color: '#75a9ba', selectable: false });
+        nodes.push({ id: `${room.id}-containment-${index}`, parentId: room.id, kind: 'asset', asset: 'aisle-containment', variant: 'enclosure', options: { aisle }, position: [ROW_X, .12, z], materials: { trim: '#718898', glass: '#a3d8e6' }, selectable: false });
+      });
+      [-2 * offset, 0, 2 * offset].forEach((z, index) => nodes.push({ id: `${room.id}-warm-${index}`, parentId: room.id, kind: 'asset', asset: 'floor', variant: 'tiles', footprint: [hallAisle.length, hotWidth], position: [ROW_X, .126, z], color: '#c4ac92', selectable: false }));
+      nodes.push({ id: `${room.id}-growth`, parentId: room.id, kind: 'asset', asset: 'floor', variant: 'tiles', footprint: [4, 13], position: [6.2, .126, 0], color: '#cbd2d3', selectable: false });
       nodes.push({ id: `${room.id}-growth-sign`, parentId: room.id, kind: 'asset', asset: 'order-ticket', position: [6.2, .12, 5], options: { surfaceLabel: { kind: 'text', text: 'RESERVED' } }, color: '#8ca3b5' });
       const hallRecords = records.filter(record => record.roomId === room.id);
       hallRecords.forEach((record, slot) => nodes.push({ id: record.id, parentId: room.id, entityId: record.id === 'rack' ? 'RACK-A01' : record.id.toUpperCase(), kind: 'asset', asset: 'equipment-cabinet', variant: 'overview', count: record.mountedUnits,
-        position: rackLocalPosition(slot), rotation: [0, Math.floor(slot / 8) % 2 ? Math.PI : 0, 0], label: record.name, labelMode: 'active', selectable: true }));
-      for (let row = 0; row < 4; row++) nodes.push({ id: room.id === 'hall-01' ? ['cooling', 'cooling-b', 'cooling-c', 'cooling-d'][row] : `${room.id}-cooling-${row}`, parentId: room.id, entityId: room.id === 'hall-01' ? `COOLING-${String.fromCharCode(65 + row)}` : `${room.id}-COOLING-${row}`, kind: 'asset', asset: 'cooling-unit', position: [-7.1, .12, HALL_ROW_Z[row]], rotation: [0, row % 2 ? Math.PI : 0, 0], label: room.id === 'hall-01' ? `Cooling ${String.fromCharCode(65 + row)}` : `${room.name} cooling ${row + 1}`, labelMode: 'active', selectable: true });
+        position: rackLocalPosition(slot), rotation: [0, ROWS[Math.floor(slot / 8)].yaw, 0], label: record.name, labelMode: 'active', selectable: true }));
+      for (let row = 0; row < 4; row++) nodes.push({ id: room.id === 'hall-01' ? ['cooling', 'cooling-b', 'cooling-c', 'cooling-d'][row] : `${room.id}-cooling-${row}`, parentId: room.id, entityId: room.id === 'hall-01' ? `COOLING-${String.fromCharCode(65 + row)}` : `${room.id}-COOLING-${row}`, kind: 'asset', asset: 'cooling-unit', variant: 'rear-intake', position: [ROW_X + cooler.x, .12, ROWS[row].coolerZ], rotation: [0, ROWS[row].yaw, 0], label: room.id === 'hall-01' ? `Cooling ${String.fromCharCode(65 + row)}` : `${room.name} cooling ${row + 1}`, labelMode: 'active', selectable: true });
     } else if (room.id.startsWith('electrical-')) {
       for (let i = 0; i < 2; i++) nodes.push({ id: `${room.id}-gear-${i}`, parentId: room.id, kind: 'asset', asset: 'electrical-switchgear', position: [-2.2 + i * 4.4, .12, -2], label: `${room.name} switchgear ${i + 1}`, labelMode: 'active', selectable: true });
     } else if (room.id.startsWith('ups-room-')) {

@@ -66,4 +66,4 @@ The package names remain local workspace identifiers. npm scope ownership, regis
 
 ## License and attribution
 
-The supplied original brand SVGs are covered by the project's [MIT License](../LICENSE), adopted November 4, 2026. The visual identity guidance above describes preferred presentation and does not add conditions to that license. An on-screen logo or project link is optional; the copyright and permission notice must be retained as the license specifies. Third-party material retains its own licenses and notices.
+The supplied original brand SVGs are covered by the project's [MIT License](../LICENSE), adopted November 4, 2026. The visual identity guidance above describes preferred presentation and does not add conditions to that license. An on-screen logo or project link is optional but appreciated; the README section [Crediting Opsorama](../README.md#crediting-opsorama) has copyable link snippets. The copyright and permission notice must be retained as the license specifies. Third-party material retains its own licenses and notices.

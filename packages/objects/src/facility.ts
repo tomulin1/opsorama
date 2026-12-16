@@ -3,8 +3,9 @@ import type { AssetNode } from '@opsorama/core';
 import { anchor, block, cylinder, merged, part, voltageSign } from './parts';
 import { resolveLabPalette } from './laboratory';
 import type { MaterialContext } from '@opsorama/three';
+import { aisleLayout } from './aisle-layout';
 
-export type AisleContainmentVariant = 'portal' | 'roof';
+export type AisleContainmentVariant = 'portal' | 'roof' | 'enclosure';
 function palette(node: AssetNode, context?: MaterialContext) { return resolveLabPalette({ ...node, color: undefined }, context); }
 function finish(group: THREE.Group) {
   group.updateMatrixWorld(true); group.userData.facilityBounds = new THREE.Box3().setFromObject(group);
@@ -89,13 +90,54 @@ export function createBatteryBank(node: AssetNode, context?: MaterialContext): T
   anchor(group, 'dc-out', [0, .25, -.46]); anchor(group, 'service', [0, 0, .6]);
   return finish(group);
 }
-/** Fixed 1.8 m clear portal or 2.4 m roof module; no door mechanism or airflow solver. */
+/** A closed pair of sliding leaves in a frame mounted outside the equipment run. */
+function aisleDoors(group: THREE.Group, end: number, width: number, top: number, frame: string, glass: string, trim: string) {
+  const door = new THREE.Group();
+  door.position.x = end;
+  door.rotation.y = Math.sign(end) * Math.PI / 2;
+  group.add(door);
+  const h = top - .1;
+  for (const side of [-1, 1]) {
+    const x = side * width / 4;
+    block(door, [.1, h, .11], [side * (width / 2 + .05), h / 2, .055], frame, 'containment-jamb');
+    block(door, [width / 2, h, .026], [x, h / 2, .055], glass, 'containment-door', { opacity: .21, roughness: .12 });
+    for (const dx of [-1, 1]) block(door, [.034, h, .044], [x + dx * (width / 4 - .017), h / 2, .055], frame, 'containment-door-edge');
+    block(door, [width / 2, .14, .05], [x, .07, .055], frame, 'containment-kick-plate');
+    block(door, [width / 2, .032, .032], [x, 1.43, .055], trim, 'containment-vision-strip');
+    block(door, [.025, .32, .055], [side * .085, 1.05, .096], trim, 'containment-handle', { bevel: .009 });
+  }
+  block(door, [width + .2, .1, .11], [0, h + .05, .055], frame, 'containment-header');
+  block(door, [2 * width, .072, .052], [0, h + .045, .135], trim, 'containment-track', { metalness: .3, roughness: .38 });
+}
+
+/** Separate portal or roof module, or an enclosure sized to the matching rows supplied by the host. */
 export function createAisleContainment(node: AssetNode, context?: MaterialContext): THREE.Object3D {
   const variant = node.variant ?? 'portal';
-  if (variant !== 'portal' && variant !== 'roof') throw new Error(`Unknown aisle containment variant: ${variant}.`);
+  if (variant !== 'portal' && variant !== 'roof' && variant !== 'enclosure') throw new Error(`Unknown aisle containment variant: ${variant}.`);
   const p = palette(node, context), group = new THREE.Group(); group.name = `aisle-containment-${variant}`;
   const frame = node.materials?.trim ?? node.color ?? p.trim;
-  if (variant === 'roof') {
+  if (variant === 'enclosure') {
+    const { width, length, roofY, bays } = aisleLayout(node.options?.aisle);
+    for (const side of [-1, 1]) {
+      aisleDoors(group, side * length / 2, width, roofY, frame, p.glass, p.structure);
+      const z = side * (width / 2 + .06);
+      block(group, [length + .22, .07, .12], [0, roofY + .035, z], frame, 'containment-rail');
+      // Continuous brush strip below the cabinet rails, including the space between the feet.
+      block(group, [length, .07, .022], [0, .035, side * (width / 2 + .012)], p.structure, 'containment-toe-seal');
+      for (const bay of bays) {
+        const height = roofY - bay.height;
+        block(group, [bay.width, height, .048], [bay.x, bay.height + height / 2, z + side * .024], frame, 'containment-infill');
+        block(group, [bay.width, .018, .12], [bay.x, bay.height + .005, z], p.structure, 'containment-gasket');
+      }
+    }
+    for (const bay of bays) {
+      block(group, [bay.width, .022, width], [bay.x, roofY + .034, 0], p.glass, 'containment-roof', { opacity: .23, roughness: .15 });
+      block(group, [.038, .064, width], [bay.x - bay.width / 2, roofY + .032, 0], frame, 'containment-crossbar');
+    }
+    block(group, [.038, .064, width], [length / 2, roofY + .032, 0], frame, 'containment-crossbar');
+    anchor(group, 'start', [-length / 2, 0, 0]); anchor(group, 'end', [length / 2, 0, 0]);
+    anchor(group, 'roof', [0, roofY, 0]);
+  } else if (variant === 'roof') {
     for (const z of [-.95, .95]) block(group, [2.4, .1, .08], [0, .05, z], frame, 'containment-frame');
     for (const x of [-1.16, 1.16]) block(group, [.08, .1, 1.9], [x, .05, 0], frame, 'containment-frame');
     block(group, [2.24, .025, 1.82], [0, .06, 0], p.glass, 'containment-roof', { opacity: .18 });

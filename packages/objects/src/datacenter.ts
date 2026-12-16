@@ -62,6 +62,7 @@ export function createNetworkSwitch(node: AssetNode, context?: MaterialContext):
 
 /** In-row cooling cabinet. Fan rotation is decorative; airflow and temperature remain host data. */
 export function createCoolingUnit(node: AssetNode, context?: MaterialContext): THREE.Object3D {
+  if (node.variant !== undefined && node.variant !== 'front-intake' && node.variant !== 'rear-intake') throw new Error('Choose front-intake or rear-intake for cooling-unit.');
   const p = resolveLabPalette({ ...node, color: undefined }, context), METAL = p.trim, TRIM = p.structure, DARK = p.screen;
   const cooling = new THREE.Group(); cooling.name = 'cooling-unit';
   const panel = node.materials?.surface ?? node.color ?? p.surface;
@@ -83,7 +84,10 @@ export function createCoolingUnit(node: AssetNode, context?: MaterialContext): T
   for (const x of [-.275, .275]) block(cooling, [.012, 1.78, .014], [x, 1.05, .512], METAL, 'cooling-door-seam');
   block(cooling, [.018, .14, .025], [.27, 1, .522], TRIM, 'cooling-door-handle');
   for (let i = 0; i < 8; i++) block(cooling, [.48, .045, .018], [0, .4 + i * .19, -.508], TRIM, 'cooling-rear-louver');
-  anchor(cooling, 'intake', [0, 1, .56]); anchor(cooling, 'exhaust', [0, 1, -.525]);
+  // Keep the original anchor convention for existing scenes. In a contained cold aisle the fans supply the front.
+  const rearIntake = node.variant === 'rear-intake';
+  anchor(cooling, 'intake', [0, 1, rearIntake ? -.525 : .56]);
+  anchor(cooling, 'exhaust', [0, 1, rearIntake ? .56 : -.525]);
   if (node.localMotion !== false) setAssetAnimator(cooling, ({ time }) => fans.forEach(fan => { fan.rotation.z = -time * 3; }), fans);
   return cooling;
 }

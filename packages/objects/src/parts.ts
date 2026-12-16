@@ -12,7 +12,7 @@ export function stateColor(state: VisualState | undefined, fallback: string, pal
 /** Neutral tones for decorative contents such as tote or cart items. */
 export const ITEM_TONES = ['#d8b487', '#95b7df', '#9fcdb8'] as const;
 
-/** `bevel` rounds box edges (radius in metres, clamped to the box); `metalness` stays modest because scenes have no environment map. */
+/** `bevel` rounds box edges (radius in metres, clamped to the box). Default finishes also work without an environment map. */
 export interface PartOptions { roughness?: number; metalness?: number; emissive?: string; opacity?: number; bevel?: number; flat?: boolean; }
 /** Adds one mesh with its own geometry and material, so disposal never affects another instance. */
 export function part(group: THREE.Object3D, geometry: THREE.BufferGeometry, color: string, name = '', options: PartOptions = {}): THREE.Mesh {

@@ -1,3 +1,4 @@
+import { concreteFloor, daylight } from './appearance';
 import { createSceneStore, type AssetNode, type SceneNode, type SceneStore, type Vec3 } from '@opsorama/core';
 import { bindScene, pollingSource, replaySource, type DataSource, type EntityPatch, type Recording } from '@opsorama/core/data';
 
@@ -95,6 +96,8 @@ export function createPalletRecording(): Recording {
 /** The yard floor and the dock doors, which do not depend on data. */
 export const staticNodes: readonly SceneNode[] = [
   { id: 'yard', kind: 'ground', size: [28, 18], position: [2, 0, 0], selectable: false },
+  concreteFloor('sorting-floor', [28, 14], false, 2, 2),
+  { id: 'arrival-lane', kind: 'asset', asset: 'terrain', variant: 'asphalt', color: '#545a65', position: [2, .01, -7], footprint: [28, 4], selectable: false },
   ...DOCK_IDS.map((id, index): AssetNode => ({ id: `door:${id}`, kind: 'asset', asset: 'loading-dock', position: [DOCK_X(index), 0, -5], selectable: false })),
 ];
 /** A van at each occupied dock, backed up to its door. */
@@ -123,7 +126,7 @@ export const createPalletReplay = (): DataSource<ReadonlyMap<string, Pallet>> =>
   compareRevision: (a, b) => Number(a) - Number(b),
 });
 /** The store with the static yard. */
-export const createDataSourcesStore = (): SceneStore => createSceneStore({ schemaVersion: 1, nodes: [...staticNodes] }, { zoom: 1.2 });
+export const createDataSourcesStore = (): SceneStore => createSceneStore({ schemaVersion: 1, nodes: [...staticNodes] }, { ...daylight, zoom: 1 });
 /** Binds both sources to the store; returns the unbind function. */
 export function bindDataSources(store: SceneStore, docks: DataSource<Dock[]>, pallets: DataSource<ReadonlyMap<string, Pallet>>): () => void {
   const unbind = [bindScene(docks, store, dockNodes), bindScene(pallets, store, palletNodes)];

@@ -1,10 +1,11 @@
+import { daylight } from './appearance';
 import { createSceneStore, DEFAULT_CAMERA_SETTINGS, type CameraPath, type CameraSettings, type CameraTransition, type CameraView, type SceneDefinition, type SceneStore } from '@opsorama/core';
 
 /** A small yard for the camera example: positions are illustrative, no records are inferred. */
 export const camerasDefinition: SceneDefinition = { schemaVersion: 1, nodes: [
-  { id: 'yard', kind: 'ground', position: [0, 0, 0], size: [32, 19], color: '#e4ebf2' },
-  { id: 'dock-zone', kind: 'zone', position: [-8, 0, -4], size: [12, 7], label: 'DOCK', color: '#deebfb' },
-  { id: 'storage-zone', kind: 'zone', position: [7, 0, -4], size: [14, 7], label: 'STORAGE', color: '#dfefe6' },
+  { id: 'yard', kind: 'ground', position: [0, 0, 0], size: [32, 19], color: '#abb1b4' },
+  { id: 'dock-zone', kind: 'zone', position: [-8, -.095, -4], size: [12, 7], label: 'DOCK', color: '#92abbc' },
+  { id: 'storage-zone', kind: 'zone', position: [7, -.095, -4], size: [14, 7], label: 'STORAGE', color: '#9eb6a6' },
   { id: 'dock', kind: 'asset', asset: 'loading-dock', variant: 'open', position: [-8, 0, -6], label: 'Loading dock', selectable: true },
   { id: 'truck', kind: 'asset', asset: 'truck', position: [-8, 0, 3.5], rotation: [0, Math.PI, 0], label: 'Truck', selectable: true },
   { id: 'container', kind: 'asset', asset: 'shipping-container', position: [8, 0, -4.5], label: 'Shipping container', selectable: true },
@@ -37,8 +38,8 @@ export const cameraStops: readonly { id: string; label: string }[] = [
 
 /** Everything a mount needs: the store the host configures and the disposal of the scene and store. */
 export interface CameraSession { store: SceneStore; dispose(): void; }
-/** The store of one mount. Motion stays on so transitions animate; shadows off keeps the example light. */
-export const makeCamerasStore = (camera: Partial<CameraSettings>) => createSceneStore(camerasDefinition, { shadows: false, camera });
+/** The store of one mount. Motion stays on so transitions animate. */
+export const makeCamerasStore = (camera: Partial<CameraSettings>) => createSceneStore(camerasDefinition, { ...daylight, camera });
 
 /** Degrees with one decimal, for readouts. */
 const degrees = (radians: number) => `${(radians * 180 / Math.PI).toFixed(1)}°`;

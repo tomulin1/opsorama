@@ -1,4 +1,5 @@
 import { createSceneStore, type AssetNode, type NodeRoute, type SceneNode, type SceneStore, type Vec3, type VisualState } from '@opsorama/core';
+import { applySnapshotLighting, snapshotLighting } from '../snapshot-lighting';
 import { FIELDS, PENS, SCENARIOS, SPECIES, STAGE_LABELS, fieldRecord, flagsOf, penRecord, penState, troughState, type FarmScenario, type FarmSnapshot, type FlagSeverity, type Pen, type PenId } from './model';
 
 const p = (x: number, z: number, y = 0): Vec3 => [x, y, z];
@@ -55,10 +56,12 @@ const TRACTOR_ROUTE = loop([p(-7, 15), p(8, 15), p(8, 18), p(-7, 18), p(-7, 21),
 
 /** Ground, yard surfaces, buildings and storage that do not depend on the snapshot. */
 export const farmBase: readonly SceneNode[] = [
-  { id: 'ground', kind: 'ground', size: [72, 52], position: [0, 0, 0], color: '#cfdcc0' },
-  ...PENS.map(pen => fixture(`grass:${pen.id}`, 'terrain', p((pen.rect[0] + pen.rect[1]) / 2, (pen.rect[2] + pen.rect[3]) / 2), { variant: pen.species === 'pig' || pen.species === 'chicken' ? 'gravel' : 'grass', footprint: [pen.rect[1] - pen.rect[0], pen.rect[3] - pen.rect[2]] })),
-  fixture('yard', 'terrain', p(0, -5), { variant: 'gravel', footprint: [24, 8] }),
-  fixture('lane', 'terrain', p(0, 10.5), { variant: 'gravel', footprint: [66, 3] }),
+  { id: 'ground', kind: 'ground', size: [72, 52], position: [0, 0, 0], color: '#a7b490' },
+  ...PENS.map(pen => fixture(`grass:${pen.id}`, 'terrain', p((pen.rect[0] + pen.rect[1]) / 2, (pen.rect[2] + pen.rect[3]) / 2), { ...(pen.species === 'pig' || pen.species === 'chicken'
+    ? { variant: 'gravel', color: '#a5977f' }
+    : { variant: 'grass', color: '#849b65' }), footprint: [pen.rect[1] - pen.rect[0], pen.rect[3] - pen.rect[2]] })),
+  fixture('yard', 'terrain', p(0, -5), { variant: 'gravel', color: '#b2a38d', footprint: [24, 8] }),
+  fixture('lane', 'terrain', p(0, 10.5), { variant: 'gravel', color: '#b7a792', footprint: [66, 3] }),
   // Hay store beside the barn and trees along the north boundary.
   // Two square bales with two more stacked on top (0.9 m high each).
   ...([[-12, 0], [-9.5, 0], [-12, .9], [-9.5, .9]] as const).map(([z, y], i) => fixture(`bale:square:${i}`, 'hay-bale', p(-16.6, z, y), { variant: 'square' })),
@@ -72,7 +75,7 @@ export function farmNodes(snapshot: FarmSnapshot): SceneNode[] {
   const nodes: SceneNode[] = [...farmBase];
 
   // Buildings and silos. Labels carry the record; the model encodes no stock.
-  nodes.push(selectable('barn', 'barn', 'barn', BARN_AT, `Barn · ${snapshot.barn.bales} bales`, { variant: snapshot.barn.open ? 'open' : 'closed' }));
+  nodes.push(selectable('barn', 'barn', 'barn', BARN_AT, `Barn · ${snapshot.barn.bales} bales`, { variant: snapshot.barn.open ? 'open' : 'closed', color: '#a15240', materials: { structure: '#4f5c5b', trim: '#e2d7bf' } }));
   for (const silo of snapshot.silos) nodes.push(selectable(`silo:${silo.id}`, silo.id, 'grain-silo', SILO_AT[silo.id], `Silo ${silo.id} · ${silo.grain} ${silo.fill} %`, { rotation: yaw(Math.PI) }));
   nodes.push(selectable('coop', 'coop', 'chicken-coop', COOP_AT, `Hen house · ${snapshot.coop.eggs} eggs`, { variant: snapshot.coop.open ? 'open' : 'closed' }));
 
@@ -97,7 +100,7 @@ export function farmNodes(snapshot: FarmSnapshot): SceneNode[] {
   // Fields: one sized node per field; the stage comes from the field record.
   for (const value of FIELDS) {
     const [x0, x1, z0, z1] = value.rect, record = fieldRecord(snapshot, value.id);
-    nodes.push(selectable(`field:${value.id}`, value.id, 'crop-field', p((x0 + x1) / 2, (z0 + z1) / 2), `${value.name} · ${STAGE_LABELS[record.stage]}`, { variant: record.stage, footprint: [x1 - x0, z1 - z0] }));
+    nodes.push(selectable(`field:${value.id}`, value.id, 'crop-field', p((x0 + x1) / 2, (z0 + z1) / 2), `${value.name} · ${STAGE_LABELS[record.stage]}`, { variant: record.stage, footprint: [x1 - x0, z1 - z0], materials: { surface: '#84674b', foliage: '#5d7940' } }));
   }
 
   // Tractor: parked in the yard, by the barn for service, or working its field route.
@@ -115,7 +118,10 @@ export function farmNodes(snapshot: FarmSnapshot): SceneNode[] {
 
 export const DEFAULT_ZOOM = 1.2;
 export function createFarmStore(scenario: FarmScenario = 'heat'): SceneStore {
-  return createSceneStore({ schemaVersion: 1, nodes: farmNodes(SCENARIOS[scenario]) }, { zoom: DEFAULT_ZOOM });
+  return createSceneStore({ schemaVersion: 1, nodes: farmNodes(SCENARIOS[scenario]) }, { zoom: DEFAULT_ZOOM, lighting: snapshotLighting(SCENARIOS[scenario].time), quality: 'balanced', ambientOcclusion: true, sky: true });
 }
 /** Replace with a confirmed host snapshot. Nothing in the UI changes herd, level or task records optimistically. */
-export function applyFarmSnapshot(store: SceneStore, snapshot: FarmSnapshot): void { store.replace(farmNodes(snapshot)); }
+export function applyFarmSnapshot(store: SceneStore, snapshot: FarmSnapshot): void {
+  store.replace(farmNodes(snapshot));
+  applySnapshotLighting(store, snapshot.time);
+}
