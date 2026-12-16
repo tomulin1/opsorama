@@ -9,6 +9,7 @@ import { useDataset, useSource } from '@opsorama/react/data';
 import { applyDatacenterState, datacenterRecords, datacenterRoomForNode, datacenterSnapshot, makeDatacenterStore, setDatacenterRoom, updateDatacenter, type DatacenterFacilityState, type DatacenterMode } from '../../../examples/datacenter-data';
 import { createDatacenterLive } from '../../../examples/datacenter-live';
 import { DatacenterViewport } from './DatacenterViewport';
+import { airflowPlugin } from './airflow';
 import { datacenterPlugins } from '../../../examples/datacenter-facility';
 import { exampleAssets } from '../../../examples/appearance';
 import { HudNodePreview } from '../example-hud';
@@ -23,6 +24,9 @@ const LIVE_PUBLISH_SECONDS = 1;
  * incident or recovered snapshot. Its value updates the racks' states and alert pins and the panels.
  */
 export function DatacenterDashboard() {
+  const [airflow, setAirflow] = useState(false), showFlow = useRef(false);
+  const [plugins] = useState(() => [...datacenterPlugins, airflowPlugin(() => showFlow.current)]);
+  useEffect(() => { showFlow.current = airflow; }, [airflow]);
   const [store, setStore] = useState<SceneStore | null>(null);
   const [ports, setPorts] = useState(12), [modules, setModules] = useState(4), [motion, setMotion] = useState(true);
   const [selected, setSelected] = useState<string | null>(null), [error, setError] = useState<string | null>(null);
@@ -88,6 +92,12 @@ export function DatacenterDashboard() {
     });
   }, [mode, ready, facility]);
   const resetView = () => { focusRoom('overview'); session.current?.select(null); };
+  const focusAisle = () => {
+    const hall = room.startsWith('hall-') ? room : 'hall-01';
+    focusRoom(hall);
+    // Fit the near aisle after the room switches to detailed equipment. Keep any selected record.
+    void renderer.current?.frame(`${hall}-containment-1`, { fit: true });
+  };
   // Picking in the scene only selects, as in the other examples; a list has no scene context, so it also goes to the room.
   const select = (id: string) => {
     const targetRoom = datacenterRoomForNode(id); if (targetRoom && targetRoom !== room) focusRoom(targetRoom);
@@ -98,9 +108,10 @@ export function DatacenterDashboard() {
   // An alert marker has no geometry; the inspector shows a copy of the equipment it is attached to.
   const previewId = state.incidents.find(incident => `alert-${incident.id}` === selected)?.nodeId ?? (selected?.startsWith('alert-') ? null : selected);
   const preview = store ? <DashboardProvider store={store}><HudNodePreview nodeId={previewId} /></DashboardProvider> : null;
-  const scene = store ? <DashboardProvider store={store}><SceneCanvas assets={exampleAssets} className="datacenter-canvas" plugins={datacenterPlugins} wheelZoom onReady={onReady} onError={onError} /></DashboardProvider> : null;
+  const scene = store ? <DashboardProvider store={store}><SceneCanvas assets={exampleAssets} className="datacenter-canvas" plugins={plugins} wheelZoom onReady={onReady} onError={onError} /></DashboardProvider> : null;
   return <main className="hud-page datacenter-page"><SiteHeader /><DatacenterViewport
     store={store} scene={scene} preview={preview} ports={ports} modules={modules} motion={motion} zoom={zoom}
+    airflow={airflow} onAirflowChange={setAirflow} onFocusAisle={focusAisle}
     facility={state} freshness={freshness} room={room} rackPage={rackPage} selected={selected} error={error} rendererRef={renderer}
     onPortsChange={setPorts} onModulesChange={setModules} onMotionChange={setMotion}
     onZoomChange={changeZoom} onZoomReset={() => changeZoom(DEFAULT_ZOOM)}

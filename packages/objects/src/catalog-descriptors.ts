@@ -38,6 +38,11 @@ const TRANSFORM = 'A new position interpolates while scene motion is on; paused,
 
 function options(entry: CatalogEntry): OptionDescriptor[] {
   const asset = entry.asset, result: OptionDescriptor[] = [];
+  if (asset === 'aisle-containment') result.push({
+    field: 'options.aisle', type: 'AisleOptions', default: '1.8 m wide, four 0.86 × 2.164 m bays per side', update: 'rebuild',
+    description: 'Enclosure only. Clear width 1.2–2.4 m. Supply 1–40 bays in x order with width 0.2–1.2 m and height 1.6–2.8 m each. Both sides use this layout. Position the equipment separately.',
+    samples: [{ variant: 'enclosure', options: { aisle: { width: 1.2, bays: [{ width: .86, height: 2.164 }, { width: .6, height: 2 }, { width: .86, height: 2.164 }] } } }],
+  });
   if (entry.colorRole) result.push({ field: 'color', type: 'CSS #RRGGBB', default: 'unset (inherit scene/definition role)', update: 'rebuild', description: `Compatibility color for ${typeof entry.colorRole === 'string' ? entry.colorRole : entry.colorRole.join(' and ')}; explicit materials roles win.`, samples: [{ color: '#aa5533' }] });
   const role = entry.roles.find(use => !use.when)?.role ?? entry.roles[0].role;
   result.push({ field: 'materials', type: 'MaterialOverrides', default: 'inherit', update: 'rebuild', description: 'Partial instance roles over the scene palette; only declared roles affect this model. Fixed decoration keeps its definition tones.', samples: [{ materials: { [role]: '#123456' } }] });
@@ -174,25 +179,25 @@ const entries: readonly CatalogEntry[] = [
     asset: "aisle-containment",
     name: "Aisle containment",
     category: "Datacenter / IT",
-    purpose: "A glazed cold-aisle end portal or a modular transparent roof.",
+    purpose: "A glazed cold aisle sized to paired equipment rows, or individual door and roof modules.",
     bounds: {"min":[-0.99,0,-0.08],"max":[0.99,2.67,0.09]},
     pivot: "base-center",
     placement: "Local origin is the ground centre of the default footprint. Other supported configurations are sampled in customization; the largest snapshot is one concrete configuration, not a union of all variants.",
-    largest: {"node":{"variant":"portal"},"bounds":{"min":[-0.99,0,-0.08],"max":[0.99,2.67,0.09]}},
+    largest: {"node":{"variant":"enclosure"},"bounds":{"min":[-1.881,0,-1.8],"max":[1.881,2.334,1.8]}},
     colorRole: "trim",
-    roles: [{"role":"structure","parts":"containment track, containment handle"},{"role":"trim","parts":"containment frame, containment header, containment kick plate, containment door edge"},{"role":"glass","parts":"containment door"}],
+    roles: [{"role":"structure","parts":"door tracks, handles, visibility strips, gaskets and toe seals"},{"role":"trim","parts":"frames, jambs, headers, kick plates, door edges, infill, crossbars and rails"},{"role":"glass","parts":"door leaves and roof panels"}],
     fixed: "Secondary shading and decorative details retain their definition tones unless named by a palette role.",
-    variants: ["portal","roof"],
+    variants: ["portal","roof","enclosure"],
     anchors: [
       {"name":"entry","purpose":"Start of the local passage or flow; the host binds a route.","when":[{}]},
-      {"name":"roof","purpose":"Roof attachment point.","when":[{}]},
-      {"name":"start","purpose":"Start connection point for chaining segments.","when":[{"variant":"roof"}]},
-      {"name":"end","purpose":"End connection point for chaining segments.","when":[{"variant":"roof"}]},
+      {"name":"roof","purpose":"Roof attachment point.","when":[{},{"variant":"enclosure"}]},
+      {"name":"start","purpose":"Negative x end of the run.","when":[{"variant":"roof"},{"variant":"enclosure"}]},
+      {"name":"end","purpose":"Positive x end of the run.","when":[{"variant":"roof"},{"variant":"enclosure"}]},
     ],
     slots: [],
     animation: "none",
     example: "/examples/datacenter",
-    notes: "Portal: 1.98 × 2.67 × 0.16 m, 1.8 m clear width, entry/roof anchors. Roof module: 2.4 × 0.1 × 1.98 m, start/end anchors. Base-center pivot, front +z; roof length runs x. Theme/scene/instance palette inherits glass, trim and structure; color overrides frame. Static glass/roof panels, no count or door animation. facilityBounds and instance-owned geometry/materials. Compose host positions; this is not a sealed-airflow, automatic-door or fire-protection system.",
+    notes: "Portal: 1.98 × 2.67 × 0.16 m, 1.8 m clear width, entry/roof anchors. Roof module: 2.4 × 0.1 × 1.98 m, start/end anchors. Base-center pivot, front +z; roof length runs x. Theme/scene/instance palette inherits glass, trim and structure; color overrides frame. The enclosure variant sizes the roof, infills and closed sliding doors from options.aisle.width and matching bays. Place racks separately using aisleLayout. facilityBounds and instance-owned geometry/materials. Compose host positions; this is not a sealed-airflow, automatic-door or fire-protection system.",
   },
   {
     asset: "monitor",
@@ -518,6 +523,7 @@ const entries: readonly CatalogEntry[] = [
     name: "Cooling unit",
     category: "Datacenter / IT",
     purpose: "An in-row cooling cabinet with three visible fans.",
+    variants: ["front-intake","rear-intake"],
     bounds: {"min":[-0.3,0,-0.517],"max":[0.3,2,0.556]},
     pivot: "base-center",
     placement: "Local origin is the ground centre of the default footprint. Other supported configurations are sampled in customization; the largest snapshot is one concrete configuration, not a union of all variants.",
@@ -531,7 +537,7 @@ const entries: readonly CatalogEntry[] = [
     slots: [],
     animation: "local",
     example: "/examples/datacenter",
-    notes: "Color changes the housing; semantic palette roles supply grille, guards, fan blades, door seams/handle and display. Theme, scene palette and partial materials overrides are supported. Front intake faces +z, rear exhaust −z, with intake and exhaust anchors. Static pose remains useful with motion disabled. Base-center pivot, about 0.6 × 2 × 1.06 m. Rotation is decorative, not a measurement of airflow, temperature or cooling capacity. Host alerts belong to labels or separate markers; this model has no State control. localMotion: false stops local mechanical motion.",
+    notes: "Color changes the housing; semantic palette roles supply grille, guards, fan blades, door seams/handle and display. Theme, scene palette and partial materials overrides are supported. The default front-intake draws at +z. The rear-intake variant draws warm air at −z and supplies the cold aisle through the +z exhaust anchor. Static pose remains useful with motion disabled. Base-center pivot, about 0.6 × 2 × 1.06 m. Rotation is decorative, not a measurement of airflow, temperature or cooling capacity. Host alerts belong to labels or separate markers; this model has no State control. localMotion: false stops local mechanical motion.",
   },
   {
     asset: "ups-unit",

@@ -81,9 +81,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
  * 189.8, so the catalog budget was raised from 385 to 387, about 2 above the new measurement.
  * December 15, 2026: dynamic ambient occlusion, its shaders and the live effect settings added about 4.9 KiB
  * minified (2 KiB gzip) to shared renderer entries. Allow 6 KiB more for the engine, catalog and kits.
+ * December 16, 2026: the configurable aisle geometry and bay validation raised the full catalog from 392.1
+ * to 394.8 KiB minified (135.4 to 136.3 KiB gzip). Allow 3 KiB for the new model and keep the kit limits.
  * Raise a budget only with a note that explains the growth.
  */
-const BUDGETS_KIB = { engine: 129, catalog: 393, kit: 197, handling: 30, data: 9.5, dataAll: 20.5 };
+const BUDGETS_KIB = { engine: 129, catalog: 396, kit: 197, handling: 30, data: 9.5, dataAll: 20.5 };
 const camel = name => name.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase()) + 'Kit';
 // Kits are the subpaths whose source is in src/kits/; the root and other entries such as ./handling are not kits.
 const kits = Object.entries(JSON.parse(fs.readFileSync(path.join(root, 'packages/objects/package.json'), 'utf8')).exports).filter(([, source]) => source.startsWith('./src/kits/')).map(([key]) => key.slice(2));

@@ -64,6 +64,7 @@ export { BARN, CROP_DEFAULT_STAGE, CROP_FIELD, CROP_STAGES, PADDOCK_FENCE } from
 export type { BarnVariant, ChickenCoopVariant, CropStage, HayBaleVariant, PaddockFenceVariant, TroughVariant } from './farm';
 export type { AnimalPose, BirdPose } from './animals';
 export type { AisleContainmentVariant } from './facility';
+export { aisleLayout, type AisleOptions } from './aisle-layout';
 export type { StationVariant } from './fulfillment';
 export { assetFootprintDefinitions, surfaceVariantTones, SURFACE_LEVELS, ROAD_MODULE, PARKING_BAY, ROAD_VARIANTS, SIDEWALK_VARIANTS, FLOOR_FINISHES, TERRAIN_FINISHES } from './surfaces';
 export type { RoadVariant, SidewalkVariant, FloorFinish, TerrainFinish } from './surfaces';

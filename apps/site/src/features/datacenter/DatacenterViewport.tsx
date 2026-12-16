@@ -16,6 +16,9 @@ import { DatacenterSidePanel, rackHealth, type DatacenterSidePanelId } from './s
 import '@opsorama/ui/styles.css';
 
 export interface DatacenterViewportProps {
+  airflow: boolean;
+  onAirflowChange(value: boolean): void;
+  onFocusAisle(): void;
   store: SceneStore | null;
   /** The scene canvas, or null while it is preparing. Its identity stays stable for the life of the page. */
   scene: ReactNode;
@@ -100,10 +103,18 @@ export function DatacenterViewport(props: DatacenterViewportProps) {
     </DataPanel>}
 
     <div className="hud-viewport-controls">
+    {props.airflow && <div className="dc-flow-legend" role="status">
+      <strong>Airflow · schematic</strong>
+      <span>Cold supply</span><span>Warm return</span>
+    </div>}
     <DatacenterZoom {...props} />
     <DataPanel className="hud-viewport-toolbar" label="Viewport controls" density="compact">
       <div className="hud-toolbar-group"><button type="button" aria-pressed={leftPanel === 'racks' && panelsVisible} onClick={() => toggleLeft('racks')}><List size={14} />Racks</button><button type="button" aria-pressed={leftPanel === 'controls' && panelsVisible} onClick={() => toggleLeft('controls')}><Settings2 size={14} />Controls</button><button type="button" aria-pressed={leftPanel === 'about' && panelsVisible} onClick={() => toggleLeft('about')}><Info size={14} />Info</button><button type="button" aria-pressed={sidePanel === 'alerts' && panelsVisible} onClick={toggleAlerts}><AlertTriangle size={14} />Alerts</button></div>
       <MetricSizeControl size={metricSize} onChange={setMetricSize} />
+      <div className="hud-toolbar-group">
+        <button type="button" disabled={!props.store} onClick={props.onFocusAisle}>Cold aisle</button>
+        <label className="hud-motion"><input type="checkbox" checked={props.airflow} onChange={event => props.onAirflowChange(event.target.checked)} />Airflow</label>
+      </div>
       <label className="hud-motion"><Activity size={13} /><span>Motion</span><input aria-label="Equipment motion" type="checkbox" checked={motion} onChange={event => props.onMotionChange(event.target.checked)} /></label>
       <div className="hud-toolbar-group hud-display-controls"><button type="button" aria-label={panelsVisible ? 'Hide information panels' : 'Show information panels'} onClick={() => setPanelsVisible(value => !value)}>{panelsVisible ? <EyeOff size={15} /> : <Eye size={15} />}</button>{!panelsVisible && <button type="button" aria-label={expanded ? 'Exit expanded view' : 'Expand viewport'} onClick={() => setExpanded(value => !value)}>{expanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}</button>}<span>Drag to pan · select equipment</span></div>
     </DataPanel>

@@ -1,4 +1,5 @@
 import type { AssetNode } from '@opsorama/core';
+import { aisleLayout, type AisleOptions } from './aisle-layout';
 import { validateBuildingNode, type BuildingOptions } from './building';
 import { validateContents, type ContainerContents } from './contents';
 import { assetDisplayDefinitions, validateDisplay, type DisplayReading } from './displays';
@@ -12,6 +13,8 @@ import { assetLabelSurfaces, validateSurfaceLabel, type SurfaceLabel } from './s
 declare module '@opsorama/core' {
   /** Model options of the `@opsorama/objects` catalog. Each option is accepted only by the assets in `CATALOG_OPTION_ASSETS`. */
   interface AssetOptions {
+    /** aisle-containment, enclosure variant only. Opposing equipment rows share one bay schedule. */
+    aisle?: AisleOptions;
     /** forklift and reach-truck: fork height and reach, set by the host. Default: travel height, not reached out. See `ForkMotion`. */
     forks?: ForkMotion;
     /** Person assets (`PERSON_ASSETS`) and the swimmer: body silhouette, and the hairstyle of the clothed figures. */
@@ -41,7 +44,7 @@ declare module '@opsorama/core' {
 }
 
 /** Option names of the catalog's `AssetOptions`. */
-export type CatalogOption = 'forks' | 'person' | 'heatEnabled' | 'waterRunning' | 'fillLevel' | 'building' | 'contents' | 'goods' | 'display' | 'measurement' | 'surfaceLabel';
+export type CatalogOption = 'forks' | 'person' | 'heatEnabled' | 'waterRunning' | 'fillLevel' | 'building' | 'contents' | 'goods' | 'display' | 'measurement' | 'surfaceLabel' | 'aisle';
 
 /** The catalog assets that accept each option in `AssetNode.options`. Any other option key on a catalog asset is an error. */
 export const CATALOG_OPTION_ASSETS: Readonly<Record<CatalogOption, readonly string[]>> = Object.freeze({
@@ -56,6 +59,7 @@ export const CATALOG_OPTION_ASSETS: Readonly<Record<CatalogOption, readonly stri
   display: Object.freeze(Object.keys(assetDisplayDefinitions)),
   measurement: Object.freeze(Object.keys(assetMeasurementDefinitions)),
   surfaceLabel: Object.freeze(Object.keys(assetLabelSurfaces)),
+  aisle: Object.freeze(['aisle-containment']),
 });
 
 /**
@@ -78,6 +82,10 @@ export function validateCatalogOptions(asset: string, node: AssetNode): void {
     if (!accepting.includes(asset)) throw new Error(`Asset ${asset} does not accept options.${key} (node ${node.id}). It is accepted by ${accepting.join(', ')}; remove options.${key} or use one of those assets.`);
   }
   validateOperatingProperties({ asset, options });
+  if (options.aisle !== undefined) {
+    if (node.variant !== 'enclosure') throw new Error('options.aisle requires the enclosure variant of aisle-containment.');
+    aisleLayout(options.aisle);
+  }
   if (options.forks !== undefined) validateForkMotion(asset, options.forks);
   if (options.person !== undefined) validatePersonOptions(options.person);
   if (options.contents !== undefined) {
