@@ -6,7 +6,11 @@ Updated: October 31, 2026. Status: working local example at `/examples/ecommerce
 
 A shop or operations manager sees the shop floor and the warehouse that fulfils online orders on one site. They answer: which orders are at risk of the carrier cut-off, where is a given order, which pick faces are short, which inbound trucks are late, and how busy the checkouts and click & collect counter are.
 
-The scene is an illustrative floor plan, not a measured building. Each process area is a zone on the floor, without a sign in the scene; the HTML panels name the areas and show their status:
+The illustrative floor plan uses one catalog floor per process area. The shop has tiles and the warehouse has concrete. Both declare interior footprints for [contact shadows](../../packages/three/README.md#indoor-contact-shadows). Floors ignore clicks. The HTML panels name the areas and show their status.
+
+The shop and Cut-off use [industrial finishes](../../packages/objects/README.md#industrial-finishes) and [room reflections](../../packages/three/README.md#room-environment) at intensity 0.22. The dashboard starts in daylight. Cut-off adjusts the light with the shift clock. Concrete and asphalt grain, darker shelf recesses and subtle shading at carton bases remain visible on low quality, where room reflections turn off.
+
+Open **Graphics** beside zoom to switch ambient occlusion, reflections and shadows without resetting the simulation. The shop and Cut-off start with dynamic ambient occlusion enabled. Low quality suspends it and reflections while keeping the choices for the next quality change.
 
 | Area | Site | What the models show |
 | --- | --- | --- |

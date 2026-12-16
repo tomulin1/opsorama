@@ -1,5 +1,6 @@
 import { behaviorNode, createBehaviorRunner, createSceneStore, itemNode, type AgentState, type AssetNode, type BehaviorAgent, type BehaviorEvent, type BehaviorStep, type CarryRule, type ItemPlacement, type SceneNode, type SceneStore, type Vec3 } from '@opsorama/core';
 import type { PickTarget } from '@opsorama/three';
+import { snapshotLighting } from '../snapshot-lighting';
 import { assetHandling, handlingProfiles, finalForkPose, forkMoveSeconds, personHairColor, type ForkMotion, type ForkMove, type ForkPose } from '@opsorama/objects';
 import { createHandlingState, handlingItemPolicy, type AssetHandling, type FloorPlacement } from '@opsorama/objects/handling';
 import {
@@ -1410,5 +1411,5 @@ export function createEcommerceSimulation(scenario: EcommerceScenario = 'peak', 
 
 /** A scene store for a scenario's starting state; the dashboard then publishes `simulation.nodes()` to it. */
 export function createEcommerceStore(scenario: EcommerceScenario = 'peak', simulation = createEcommerceSimulation(scenario)): SceneStore {
-  return createSceneStore({ schemaVersion: 1, nodes: simulation.nodes() }, { zoom: DEFAULT_ZOOM });
+  return createSceneStore({ schemaVersion: 1, nodes: simulation.nodes() }, { zoom: DEFAULT_ZOOM, lighting: snapshotLighting(simulation.snapshot().time), ambientOcclusion: true });
 }

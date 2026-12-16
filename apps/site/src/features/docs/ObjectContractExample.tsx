@@ -1,17 +1,20 @@
 'use client';
+import { useExampleGraphics } from './example-graphics';
+import { roomPlugins } from '../../../examples/appearance';
 import { useEffect, useRef, useState } from 'react';
 import type { SceneNode, SceneStore, VisualState } from '@opsorama/core';
 import type { SceneRenderer } from '@opsorama/three';
 import { CONTRACT_PALETTES, DEFAULT_CONTRACT, contractNodes, type ContractPalette, type ContractSettings } from '../../../examples/object-contract-data';
+import { useExampleAdapter } from './example-adapter';
 
 type Session = { update(nodes: readonly SceneNode[]): void; store: SceneStore; dispose(): void };
-type Adapter = 'React' | 'Vue' | 'JavaScript';
 const STATES: readonly VisualState[] = ['normal', 'busy', 'warning', 'critical', 'inactive'];
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 /** One parcel definition through three adapters: palettes, overrides, state, selection, motion gates and resource cleanup. */
 export function ObjectContractExample() {
-  const [adapter, setAdapter] = useState<Adapter>('React'), [mountKey, setMountKey] = useState(0);
+  const [graphics, setGraphicsStore] = useExampleGraphics(roomPlugins);
+  const adapter = useExampleAdapter(), [mountKey, setMountKey] = useState(0);
   const [settings, setSettings] = useState<ContractSettings>(DEFAULT_CONTRACT);
   const [motion, setMotion] = useState(true), [paused, setPaused] = useState(false);
   const [readout, setReadout] = useState({ x: '—', selection: 'none', geometries: 0, objects: 0, textures: 0 });
@@ -22,16 +25,18 @@ export function ObjectContractExample() {
   const configure = (store: SceneStore) => store.configure({ motion: scene.current.motion, paused: scene.current.paused, palette: CONTRACT_PALETTES[scene.current.palette] });
 
   useEffect(() => {
+    if (!adapter) return;
     let active = true, view: Session | null = null;
     setError(null);
     void (async () => {
       const mount = adapter === 'React' ? (await import('../../../examples/object-contract-react')).mountContractReact : adapter === 'Vue' ? (await import('../../../examples/object-contract-vue')).mountContractVue : (await import('../../../examples/object-contract-javascript')).mountContractJavaScript;
       if (!active || !container.current) return;
       view = mount(container.current, contractNodes(latest.current), value => { if (active) { renderer.current = value; value.overview(); } });
+      setGraphicsStore(view.store);
       configure(view.store); session.current = view;
     })().catch(failure => { if (active) setError(failure instanceof Error ? failure.message : String(failure)); });
-    return () => { active = false; view?.dispose(); session.current = null; renderer.current = null; };
-  }, [adapter, mountKey]);
+    return () => { active = false; setGraphicsStore(null); view?.dispose(); session.current = null; renderer.current = null; };
+  }, [setGraphicsStore, adapter, mountKey]);
   useEffect(() => { session.current?.update(contractNodes(settings)); }, [settings]);
   useEffect(() => { if (session.current) configure(session.current.store); }, [motion, paused, settings.palette]);
   // Rendered pose and resources, read from the renderer rather than the record.
@@ -55,7 +60,7 @@ export function ObjectContractExample() {
   const remount = async () => { setBusy('Remounting…'); for (let i = 0; i < 5; i++) { setMountKey(key => key + 1); await pause(250); } setBusy(''); };
 
   return <section className="adapter-example contract-example" aria-label="Object contract">
-    <div className="adapter-example-tabs">{(['React', 'Vue', 'JavaScript'] as const).map(name => <button key={name} aria-pressed={adapter === name} className={adapter === name ? 'active' : ''} onClick={() => setAdapter(name)}>{name}</button>)}</div>
+    <div className="adapter-example-tabs">{graphics}</div>
     <div className="adapter-example-surface"><div key={`${adapter}-${mountKey}`} ref={container} style={{ height: 380, position: 'relative' }} /></div>
     <div className="motion-controls">
       <label>Scene palette<select aria-label="Scene palette" value={settings.palette} onChange={event => set({ palette: event.target.value as ContractPalette })}>{Object.keys(CONTRACT_PALETTES).map(name => <option key={name} value={name}>{name}</option>)}</select></label>

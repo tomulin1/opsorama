@@ -185,6 +185,83 @@ const stop = renderer.onFrame(frame => console.log(frame.frame, frame.time), { s
 - `onFrame(listener, { step?, maxSteps? })` runs once per rendered frame after node motion (`delta` = frame seconds × speed, 0 while paused), or with `step` (1/240–1/10 s) on a fixed simulation step before node motion: never while paused or hidden, still with motion off, at most `maxSteps` (default 4) steps per frame with the rest reported in `frame.dropped`. Listener errors go to `onError`; unsubscribing inside a listener is safe.
 - `plugins` (mount-time) are set up in order after the first scene sync and cleaned up in reverse order when the renderer is disposed. The context gives `scene`, `renderer`, `container`, `store`, `camera()`, `nodeObject(id)` (read only), `loaded`, `onFrame`, `onCameraChange` and `reportError`. Duplicate names throw; a throwing setup disposes the renderer and `createSceneRenderer` throws an error naming the plugin.
 
+### Live graphics effects
+
+Use the same scene store in JavaScript, React or Vue. Turning effects on or off does not remount the renderer or rebuild models. The shop and Cut-off show these controls under **Graphics** next to zoom.
+
+```ts
+import { createSceneStore } from '@opsorama/core';
+import { createSceneRenderer, contactShadows, roomEnvironment } from '@opsorama/three';
+import { catalogAssets } from '@opsorama/objects';
+
+const store = createSceneStore({ schemaVersion: 1, nodes: [
+  { id: 'floor', kind: 'asset', asset: 'floor', interior: true, footprint: [12, 8] },
+  { id: 'lift', kind: 'asset', asset: 'forklift' },
+] }, { ambientOcclusion: true, quality: 'balanced' });
+const renderer = createSceneRenderer(container, store, {
+  assets: catalogAssets,
+  plugins: [roomEnvironment(.22), contactShadows({ floorY: 0, footprints: { forklift: [1.12, 1.85] } })],
+});
+store.configure({ roomReflections: false, contactShadows: false });
+store.configure({ ambientOcclusion: false });
+// Later: renderer.dispose(); store.dispose();
+```
+
+| Scene setting | Default | Effect |
+| --- | --- | --- |
+| `ambientOcclusion` | false | Dynamic screen-space ambient occlusion (SSAO) in the main scene, independent of shadows. No plugin required. |
+| `roomReflections` | true | Allows the mounted `roomEnvironment` plugin to supply indirect light and reflections. |
+| `shadows` | true | Enables directional shadows and allows contact shadows. |
+| `contactShadows` | true | Allows the mounted `contactShadows` plugin to draw floor patches while shadows are on. |
+
+SSAO uses current frame depth for both orthographic and perspective cameras. It adds two fullscreen draws and three GPU textures. High uses 18 samples at full resolution. Balanced uses 10 samples at half width and height. Both use a full-resolution HDR scene target. Above four million drawing-buffer pixels this target skips multisampling to limit memory use. Low temporarily disables SSAO and room reflections. Higher quality restores the selected effects. Disabling SSAO releases its targets and returns to direct drawing. Hardware without half-float render targets falls back to direct drawing and reports the limitation through `onError`.
+
+The effect is local to visible depth. Offscreen surfaces and transparent parts that do not write depth cannot occlude nearby geometry. Transparent colors and highlights may look different because the renderer composites in linear color before tone mapping. HTML labels, panels and standalone node previews stay outside the effect.
+
+### Room environment
+
+`roomEnvironment(intensity)` provides indirect light and reflections from a fixed studio room. The optional intensity is a number from 0 to 1, default 0.35. Use 0 to disable it. The plugin keeps the visible background, dims the reflections at dusk, at night and in the midnight theme, and reduces the hemisphere light to compensate for the extra illumination. Moving objects reflect the fixed room. The map contains no live scene objects.
+
+```ts
+import { createSceneStore } from '@opsorama/core';
+import { createSceneRenderer, roomEnvironment } from '@opsorama/three';
+import { withIndustrialFinishes } from '@opsorama/objects';
+import { vehiclesKit } from '@opsorama/objects/vehicles';
+
+const store = createSceneStore({ schemaVersion: 1, nodes: [
+  { id: 'van', kind: 'asset', asset: 'delivery-van' },
+] }, { lighting: 'daylight' });
+const renderer = createSceneRenderer(container, store, {
+  assets: withIndustrialFinishes(vehiclesKit), plugins: [roomEnvironment(.22)],
+});
+// Later: renderer.dispose(); store.dispose();
+```
+
+For React and Vue pass the same stable `assets` and `plugins` to `SceneCanvas`. The plugin owns one prefiltered room map per active renderer. It releases the map on low quality and recreates it when quality returns to balanced or high. Disposal releases the map and subscription. A pre-existing environment or lack of half-float render targets leaves the preset unchanged. A generation failure goes to `onError` and the renderer continues with the preset.
+
+### Indoor contact shadows
+
+Use the optional `contactShadows` plugin for a soft patch under an upright asset on a horizontal floor. Supply the width and depth of each supporting base in local metres. Leave out overhangs such as forks. The renderer follows the asset's pivot, yaw and scale, even while the asset moves.
+
+```ts
+import { createSceneStore } from '@opsorama/core';
+import { contactShadows, createAssetRegistry, createSceneRenderer } from '@opsorama/three';
+import { surfacesKit } from '@opsorama/objects/surfaces';
+import { vehiclesKit } from '@opsorama/objects/vehicles';
+
+const store = createSceneStore({ schemaVersion: 1, nodes: [
+  { id: 'hall', kind: 'asset', asset: 'floor', variant: 'concrete', footprint: [12, 8], interior: true },
+  { id: 'lift', kind: 'asset', asset: 'forklift', position: [0, 0, 0] },
+] });
+const renderer = createSceneRenderer(container, store, {
+  assets: createAssetRegistry(surfacesKit, vehiclesKit),
+  plugins: [contactShadows({ floorY: 0, footprints: { forklift: [1.12, 1.85] } })],
+});
+// Later: renderer.dispose(); store.dispose();
+```
+
+In React and Vue pass the same stable plugin list to `SceneCanvas` through `plugins`. Configure it once at mount. Only listed top-level assets whose pivot lies in a declared interior area and within 1 cm of `floorY` receive a patch. Children and attachments are skipped. The patch can extend past a floor edge. It cannot shade shelves above the floor or follow a sloped surface. Setting `shadows: false` hides the patches along with directional shadows. Disposal releases the shared texture, geometry, material and instance buffer.
+
 ### Shapes, lines and groups
 
 Shape, line and group nodes from `@opsorama/core` are drawn without an asset registry entry. Every box, every sphere and every cylinder with the same radius ratio shares one unit geometry scaled per node, so equal shapes of any size and color draw as one instanced batch (`getDiagnostics().instanceBatches`); transparent shapes (`opacity` below 1) are never instanced. A line with `width` 0 is a 1-pixel line the pointer passes through; a wider line is a lit tube that pointer events and selection hit; `dashed` works for both. A click on a node that is not selectable selects its nearest selectable group ancestor; `selectable: false` keeps a node with an `entityId` (such as a floor area) out of selection by click or label, and `isSelectableNode` and `selectionTarget` apply the same rules in host code, and pointer events still report the node that was hit with its groups in `ancestors`.

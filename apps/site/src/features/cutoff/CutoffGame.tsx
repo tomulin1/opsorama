@@ -7,13 +7,12 @@ import { bindScene, pushSource } from '@opsorama/core/data';
 import { ActionRing, DataPanel, type Tone } from '@opsorama/react/ui';
 import { DEFAULT_CAMERA_SETTINGS, createSceneStore, type SceneStore } from '@opsorama/core';
 import type { NodeHighlight, PickTarget, ScenePointerEvent, SceneRenderer } from '@opsorama/three';
-import { catalogAssets } from '@opsorama/objects';
 import '@opsorama/ui/styles.css';
 import { SiteHeader } from '@/components/toolkit/SiteHeader';
 import { HudDockStatus, HudMetrics, HudZoom, useHudMetricSize } from '../example-hud';
 import { feedFrameListener, type FeedSources, type LoopFeed } from '../ecommerce/feed-sources';
 import { DEPARTMENTS, GOODS_LABELS, SKUS, minutesOf, skuGoods, type EcommerceSnapshot } from '../ecommerce/model';
-import { DEFAULT_ZOOM, ecommerceControllers } from '../ecommerce/scene';
+import { DEFAULT_ZOOM, ecommerceAssets, ecommerceControllers, ecommercePlugins } from '../ecommerce/scene';
 import type { Move } from '../ecommerce/simulation';
 
 import { QUEUE_LIMIT, SHIFT_LEVELS, SHIFT_SECONDS, createShiftGame, type ActorView, type BikeStatus, type CarrierStatus, type ChannelStatus, type ShiftGame, type ShiftNotice, type ShiftReport, type ShiftScenario, type ShiftScore } from './rules';
@@ -40,7 +39,7 @@ const clockPlus = (clock: string, minutes: number) => { const total = minutesOf(
 type Commanding = { actor: string; picking: boolean; source: string | null };
 
 function createStore(game: ShiftGame): SceneStore {
-  return createSceneStore({ schemaVersion: 1, nodes: playNodes(game, []) }, { zoom: DEFAULT_ZOOM, selectionStyle: 'glow', camera: { ...DEFAULT_CAMERA_SETTINGS, frameOnSelect: false }, paused: true, lighting: lightingAt(game.clock) });
+  return createSceneStore({ schemaVersion: 1, nodes: playNodes(game, []) }, { zoom: DEFAULT_ZOOM, ambientOcclusion: true, selectionStyle: 'glow', camera: { ...DEFAULT_CAMERA_SETTINGS, frameOnSelect: false }, paused: true, lighting: lightingAt(game.clock) });
 }
 
 /**
@@ -198,7 +197,7 @@ function CutoffViewport({ game }: { game: { current: ShiftGame } }) {
   const scoreButton = <button type="button" className="co-panel-tab" aria-expanded={panelOpen} aria-label={`Open the shift panel, score ${score.total}`} onClick={() => setPanelOpen(true)}><Flag size={14} />Shift<strong>{score.total}</strong><ChevronDown size={14} className="co-tab-chevron" /></button>;
 
   return <section className="co-viewport hud-viewport" aria-label="Cut-off shift game" data-metric-size={metricSize} data-panels-visible={panelsVisible} data-left-panel="none" data-commanding={commanding ? 'true' : undefined}>
-    <div className="hud-scene-surface"><SceneCanvas assets={catalogAssets} className="hud-canvas" controllers={ecommerceControllers} wheelZoom onReady={onReady} onPointer={onPointer} /></div>
+    <div className="hud-scene-surface"><SceneCanvas assets={ecommerceAssets} className="hud-canvas" controllers={ecommerceControllers} plugins={ecommercePlugins} wheelZoom onReady={onReady} onPointer={onPointer} /></div>
 
     {/* The pills are the keyboard's way to take and bring: hidden until focused, so the scene shows only the tints and ghosts. */}
     {commanding && !view.over && marks.map(mark => <NodeHtml key={`${mark.kind}:${mark.key}`} nodeId={markAnchor(mark.key)} className="co-ring-anchor co-pill-anchor">
@@ -273,7 +272,7 @@ function CutoffViewport({ game }: { game: { current: ShiftGame } }) {
     {view.over && <div className="co-dialog-layer"><Report report={report} onAgain={() => restart(scenario, seed)} onNext={() => restart(LEVELS[(LEVELS.findIndex(item => item.scenario === scenario) + 1) % LEVELS.length].scenario, seed)} /></div>}
 
     <div className="hud-viewport-controls">
-      <HudZoom rendererRef={renderer} defaultZoom={DEFAULT_ZOOM} />
+      <HudZoom rendererRef={renderer} defaultZoom={DEFAULT_ZOOM} plugins={ecommercePlugins} />
       <DataPanel className="hud-viewport-toolbar" label="Viewport controls" density="compact">
         {panelsVisible && !panelOpen && <div className="hud-toolbar-group co-tab-group">{scoreButton}</div>}
         <div className="hud-toolbar-group hud-scene-controls"><button type="button" aria-pressed={paused} aria-label={paused ? 'Resume shift' : 'Pause shift'} disabled={!started || view.over} onClick={() => store.configure({ paused: !paused })}>{paused ? <Play size={14} /> : <Pause size={14} />}{paused ? 'Resume' : 'Pause'}</button>

@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import corePackage from '../../packages/core/package.json';
 
 /**
  * `OPSORAMA_STATIC_EXPORT=1 next build` writes a static site to `out/` for Cloudflare (every page is prerendered).
@@ -8,6 +9,8 @@ import type { NextConfig } from 'next';
 const staticExport = process.env.OPSORAMA_STATIC_EXPORT === '1';
 const nextConfig: NextConfig = {
   devIndicators: false,
+  // The toolkit version shown in the site header. Every published @opsorama/* package shares the version of @opsorama/core.
+  env: { OPSORAMA_TOOLKIT_VERSION: corePackage.version },
   // The repository's AGENTS.md is the single source of agent rules; `next dev` must not write its own apps/site/AGENTS.md.
   agentRules: false,
   allowedDevOrigins: ['127.0.0.1'],

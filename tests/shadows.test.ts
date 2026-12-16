@@ -172,7 +172,7 @@ describe('interior areas', () => {
       for (const id of outside) expect(isWithinInteriorArea(pivot(nodes.find(node => node.id === id)!), areas), id).toBe(false);
     };
     const ecommerce = createEcommerceSimulation('peak').nodes();
-    expect(AREAS.every(area => ecommerce.some(node => node.id === `area:${area.id}` && node.kind === 'zone' && node.interior === true))).toBe(true);
+    expect(AREAS.every(area => ecommerce.some(node => node.id === `area:${area.id}` && node.kind === 'asset' && node.asset === 'floor' && node.interior === true))).toBe(true);
     check(ecommerce, node => node.kind === 'asset' && ['store-shelving', 'pallet-rack', 'checkout-counter'].includes(node.asset), ['yard', 'sidewalk']);
     check(createRestaurantStore().getSnapshot().nodes, node => node.kind === 'asset' && ['espresso-machine', 'walk-in-cooler', 'host-stand'].includes(node.asset), ['terrace']);
     check(createAquaticsStore().getSnapshot().nodes, node => node.kind === 'asset' && ['lap-pool', 'sand-filter', 'lifeguard-chair'].includes(node.asset), ['terrace']);

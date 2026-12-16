@@ -1,8 +1,10 @@
+import { daylight } from './appearance';
 import { createSceneStore, type AssetNode, type GroundNode, type SceneDefinition, type SceneNode, type SceneSettings, type SceneStore, type Selection, type Vec3, type ZoneNode } from '@opsorama/core';
 import { createAssetRegistry, type AssetRegistry, type SceneRenderer } from '@opsorama/three';
 import { gltfAsset } from '@opsorama/three/gltf';
 import { furnitureKit } from '@opsorama/objects/furniture';
 import { workItemsKit } from '@opsorama/objects/work-items';
+import { withIndustrialFinishes } from '@opsorama/objects';
 
 /*
  * The glTF models example: delivery drones loaded from a GLB file next to catalog models. Parked drones stand on a pad,
@@ -17,13 +19,13 @@ export const DRONE_URL = '/models/drone.glb';
  * Catalog kits plus two glTF assets from the same file: parked drones stand still, flying drones play the file's
  * "rotors" clip. The file loads once; both factories share it.
  */
-export const modelAssets: AssetRegistry = createAssetRegistry(furnitureKit, workItemsKit, {
+export const modelAssets: AssetRegistry = createAssetRegistry(withIndustrialFinishes(createAssetRegistry(furnitureKit, workItemsKit)), {
   drone: gltfAsset(DRONE_URL, { height: .7 }),
   'drone-flying': gltfAsset(DRONE_URL, { height: .7, animation: 'rotors' }),
 });
 
-export const floor: GroundNode = { id: 'floor', kind: 'ground', size: [14, 9], color: '#e6edf5' };
-export const pad: ZoneNode = { id: 'drone-pad', kind: 'zone', size: [5.4, 3.4], position: [1.6, 0, .6], label: 'Drone pad' };
+export const floor: GroundNode = { id: 'floor', kind: 'ground', size: [14, 9], color: '#b8c2ca' };
+export const pad: ZoneNode = { id: 'drone-pad', kind: 'zone', size: [5.4, 3.4], position: [1.6, -.095, .6], label: 'Drone pad' };
 export const catalogNodes: readonly AssetNode[] = [
   { id: 'rack-a', kind: 'asset', asset: 'pallet-rack', position: [-4.6, 0, -1.6], label: 'Rack A' },
   { id: 'rack-b', kind: 'asset', asset: 'pallet-rack', position: [-4.6, 0, 1.6] },
@@ -44,7 +46,7 @@ export const flyingDrones: readonly AssetNode[] = [
 ];
 
 export const modelsDefinition = (count: number): SceneDefinition => ({ schemaVersion: 1, nodes: [floor, pad, ...catalogNodes, ...parkedDrones(count), ...flyingDrones] });
-export const makeModelsStore = (definition: SceneDefinition, settings: Partial<SceneSettings> = {}): SceneStore => createSceneStore(definition, settings);
+export const makeModelsStore = (definition: SceneDefinition, settings: Partial<SceneSettings> = {}): SceneStore => createSceneStore(definition, { ...daylight, ...settings });
 export const selectionSummary = (selection: Selection | null) => selection ? `Selected: ${selection.nodeId}${selection.entityId ? ` (${selection.entityId})` : ''}` : 'Selected: nothing';
 
 /** What the example page changes: the number of parked drones and the theme. */

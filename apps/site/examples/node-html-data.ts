@@ -1,11 +1,12 @@
+import { daylight } from './appearance';
 import { createSceneStore, type SceneDefinition, type SceneNode, type SceneSettings, type SceneStore, type Vec3 } from '@opsorama/core';
 import type { ScenePointerEvent, SceneRenderer } from '@opsorama/three';
 
 /** A small yard for the context menu example: positions are illustrative, no records are inferred. */
 const PATROL: readonly Vec3[] = [[-9, 0, 3.5], [9, 0, 3.5], [9, 0, -1], [-9, 0, -1], [-9, 0, 3.5]];
 export const nodeHtmlDefinition: SceneDefinition = { schemaVersion: 1, nodes: [
-  { id: 'yard', kind: 'ground', position: [0, 0, 0], size: [28, 16], color: '#e4ebf2' },
-  { id: 'storage-zone', kind: 'zone', position: [4, 0, -5], size: [16, 5], label: 'STORAGE', color: '#dfefe6' },
+  { id: 'yard', kind: 'ground', position: [0, 0, 0], size: [28, 16], color: '#abb1b4' },
+  { id: 'storage-zone', kind: 'zone', position: [4, -.095, -5], size: [16, 5], label: 'STORAGE', color: '#9eb6a6' },
   { id: 'rack', kind: 'asset', asset: 'pallet-rack', position: [2, 0, -5.6], label: 'Pallet rack R01', selectable: true },
   { id: 'pallet', kind: 'asset', asset: 'pallet', position: [9, 0, -5], label: 'Pallet 4471', selectable: true, count: 9 },
   { id: 'forklift', kind: 'asset', asset: 'forklift', position: PATROL[0], label: 'Forklift', selectable: true, route: { points: PATROL, speed: 2.2, loop: true, profile: { acceleration: 1.4, turnRate: 2.4 } } },
@@ -16,8 +17,8 @@ export const MENU_NODES: readonly string[] = ['forklift', 'rack', 'pallet'];
 /** Class of the menu box every adapter renders over the clicked node. */
 export const NODE_MENU_CLASS = 'node-menu';
 
-/** The store of one mount. Shadows off keeps the example light; motion stays on so the forklift drives. */
-export const makeNodeHtmlStore = (settings: Partial<SceneSettings> = {}): SceneStore => createSceneStore(nodeHtmlDefinition, { shadows: false, ...settings });
+/** The store of one mount. Motion stays on so the forklift drives. */
+export const makeNodeHtmlStore = (settings: Partial<SceneSettings> = {}): SceneStore => createSceneStore(nodeHtmlDefinition, { ...daylight, ...settings });
 
 /** One entry of a node's context menu. */
 export interface NodeMenuAction { id: 'flag' | 'frame' | 'follow' | 'close'; label: string }

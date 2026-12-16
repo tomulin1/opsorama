@@ -7,7 +7,7 @@ import { PERFORMANCE_FIXTURE_VERSION, summarizeThroughput, type ThroughputSample
 type Diagnostics = ReturnType<SceneRenderer['getDiagnostics']>;
 /** A run warms for 3 seconds, then records at least 15 real seconds. Timer delays extend the sample. */
 const WARMUP_MS = 3000, RECORD_MS = 15000;
-interface Configuration { preset: string; instances: number; instancing: boolean; motion: boolean; shadows: boolean; labels: boolean; zoom: number; }
+interface Configuration { preset: string; instances: number; instancing: boolean; motion: boolean; shadows: boolean; ambientOcclusion: boolean; labels: boolean; zoom: number; }
 interface Run { started: number; recording: boolean; samples: ThroughputSample[]; }
 
 /** Polls counters once per second. No extra animation loop or per-frame React updates. */
@@ -64,7 +64,7 @@ export function PerformanceReadout({ rendererRef, surfaceRef, mounted, configura
     <FieldList fields={[{ id: 'objects', label: 'Mounted scene nodes', value: diagnostics?.objects ?? null }, { id: 'geometries', label: 'Geometry resources', value: diagnostics?.geometries ?? null }, { id: 'textures', label: 'Texture resources', value: diagnostics?.textures ?? null }, { id: 'node-syncs', label: 'Node syncs since mount', value: diagnostics?.work.nodeSyncs ?? null }, { id: 'raycasts', label: 'Scene raycasts since mount', value: diagnostics?.work.sceneRaycasts ?? null }, { id: 'label-layouts', label: 'Label layouts since mount', value: diagnostics?.work.labelLayouts ?? null }]} />
     <div className="perf-actions"><button type="button" disabled={!mounted || !diagnostics || recording} onClick={() => { run.current = { started: performance.now(), recording: false, samples: [] }; setRecording(true); setStatus('Warming up · 3 s'); }}>Record 15 seconds</button>{recording && <button type="button" onClick={() => { run.current = null; setRecording(false); setStatus('Recording stopped'); }}>Stop recording</button>}</div>
     <p role="status">{status}</p>
-    {result && <p>Last result ({result.configuration.preset}, instancing {result.configuration.instancing ? 'on' : 'off'}, motion {result.configuration.motion ? 'on' : 'off'}, shadows {result.configuration.shadows ? 'on' : 'off'}, labels {result.configuration.labels ? 'on' : 'off'}): <strong>{result.average.toFixed(1)} FPS</strong> · <a download={result.filename} href={`data:application/json;charset=utf-8,${encodeURIComponent(result.json)}`}>Download JSON</a></p>}
+    {result && <p>Last result ({result.configuration.preset}, instancing {result.configuration.instancing ? 'on' : 'off'}, motion {result.configuration.motion ? 'on' : 'off'}, shadows {result.configuration.shadows ? 'on' : 'off'}, ambient occlusion ${result.configuration.ambientOcclusion ? 'on' : 'off'}, labels {result.configuration.labels ? 'on' : 'off'}): <strong>{result.average.toFixed(1)} FPS</strong> · <a download={result.filename} href={`data:application/json;charset=utf-8,${encodeURIComponent(result.json)}`}>Download JSON</a></p>}
     <p className="perf-note">Keep the camera still while recording. Changing controls, viewport or tab visibility cancels the run. Resource counts are not memory sizes.</p>
   </DataPanel>;
 }

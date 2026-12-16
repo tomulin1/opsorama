@@ -71,6 +71,21 @@ export const runner = createBehaviorRunner({ graph, agents: [], itemPolicy: hand
 export const placed = check.ok;
 ```
 
+## Industrial finishes
+
+`withIndustrialFinishes` wraps a catalog registry or a subset of its kits. Create it once before mounting. The returned registry keeps the original keys, validators, palette controls and model dimensions. Combine any custom factories afterwards. The wrapper expects the catalog's own geometry and part names.
+
+```ts
+import { createAssetRegistry } from '@opsorama/three';
+import { withIndustrialFinishes } from '@opsorama/objects';
+import { surfacesKit } from '@opsorama/objects/surfaces';
+import { vehiclesKit } from '@opsorama/objects/vehicles';
+
+export const assets = withIndustrialFinishes(createAssetRegistry(surfacesKit, vehiclesKit));
+```
+
+Painted steel, vehicle glazing, wall windows and exposed metal use different surface responses. Shelves, cartons, pallet blocks, truck bodies and walls use fixed local shading. Road tiles, asphalt terrain, parking and concrete floors use procedural grain at a six-metre repeat. The two textures are created on demand, shared within the registry and released with their last surface. Other models retain their original finishes. For reflections, pair this registry with [roomEnvironment](../three/README.md#room-environment).
+
 ## Links
 
 - [Opsorama on GitHub](https://github.com/tomulin1/opsorama): documentation website source, object browser, starters and guides.

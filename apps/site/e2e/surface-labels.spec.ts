@@ -50,7 +50,7 @@ test('SVG validation rejects active or external content before decoding and reco
 
 test('labels render and release bounded textures through native React, Vue and JavaScript props', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
-  await page.goto('/docs/components/asset'); const preview = page.getByRole('region', { name: 'Surface label preview' });
+  await page.goto('/examples/adapters'); const preview = page.getByRole('region', { name: 'Surface label preview' });
   // Counted against the loaded scene without a label: three.js keeps shared lookup textures for lit materials on the GPU.
   const diagnostics = preview.getByTestId('label-diagnostics'), textures = async () => Number(/(\d+) textures/.exec(await diagnostics.innerText())![1]);
   for (const adapter of ['React', 'Vue', 'JavaScript']) {
@@ -69,5 +69,8 @@ test('labels render and release bounded textures through native React, Vue and J
     await preview.getByRole('button', { name: 'Mount label preview', exact: true }).click(); await expect(preview.locator('canvas')).toHaveCount(1); await expect(diagnostics).toContainText('1 node'); await expect.poll(textures).toBe(baseline + 1);
     await preview.getByLabel('Surface label type').selectOption('none'); await expect.poll(textures).toBe(baseline);
   }
+  // The Asset guide shows the same preview without a framework switcher: every adapter renders the same label.
+  await page.goto('/docs/components/asset'); const docsPreview = page.getByRole('region', { name: 'Surface label preview' });
+  await expect(docsPreview.locator('canvas')).toHaveCount(1); await expect(docsPreview.getByRole('button', { name: 'Vue', exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

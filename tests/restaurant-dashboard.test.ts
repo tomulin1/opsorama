@@ -10,6 +10,19 @@ const asset = (nodes: readonly SceneNode[], id: string) => nodes.find(node => no
 const scenarios = Object.keys(SCENARIOS) as RestaurantScenario[];
 
 describe('restaurant dashboard model', () => {
+  it('lights the current snapshot at startup and on changes without resetting display preferences', () => {
+    const store = createRestaurantStore();
+    store.configure({ theme: 'midnight', quality: 'balanced', ambientOcclusion: false, zoom: 1.6 });
+    for (const [scenario, lighting] of [['quiet', 'daylight'], ['closed', 'night'], ['rush', 'dusk']] as const) {
+      const initial = createRestaurantStore(scenario);
+      expect(initial.getSnapshot().settings.lighting).toBe(lighting);
+      initial.dispose();
+      applyRestaurantSnapshot(store, SCENARIOS[scenario]);
+      expect(store.getSnapshot().settings).toMatchObject({ lighting, theme: 'midnight', quality: 'balanced', ambientOcclusion: false, zoom: 1.6 });
+    }
+    store.dispose();
+  });
+
   it('builds a valid store for every snapshot and replaces it without stale guests', () => {
     const store = createRestaurantStore('rush');
     for (const scenario of [...scenarios, 'rush'] as const) {

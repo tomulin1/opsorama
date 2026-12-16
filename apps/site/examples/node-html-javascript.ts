@@ -1,6 +1,6 @@
 import type { SceneSettings } from '@opsorama/core';
 import { createSceneRenderer, type NodeHtmlHandle } from '@opsorama/three';
-import { catalogAssets } from '@opsorama/objects';
+import { exampleAssets } from './appearance';
 import { makeNodeHtmlStore, menuAfterClick, NODE_MENU_CLASS, nodeMenu, runMenuAction, type NodeHtmlCallbacks, type NodeHtmlSession } from './node-html-data';
 
 /** Plain JavaScript: one menu element, attached with `renderer.attachHtml` to the clicked node and removed when it closes. */
@@ -23,7 +23,7 @@ export function mountNodeHtmlJavaScript(container: HTMLElement, settings: Partia
     if (handle?.nodeId !== open) { handle?.remove(); handle = renderer.attachHtml(open, element); }
   }
   const renderer = createSceneRenderer(container, store, {
-    assets: catalogAssets, wheelZoom: true,
+    assets: exampleAssets, wheelZoom: true,
     onPointer: event => { const next = menuAfterClick(event, open); if (next !== open) { open = next; render(); } },
   });
   // The status line follows the store; Escape closes the menu.

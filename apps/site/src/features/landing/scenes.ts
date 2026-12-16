@@ -3,13 +3,16 @@ import type { MetricAction, RingAction } from '@opsorama/react/ui';
 import type { ReactNode } from 'react';
 import { applyDatacenterState, makeDatacenterStore } from '../../../examples/datacenter-data';
 import { createDatacenterLive } from '../../../examples/datacenter-live';
+import { datacenterPlugins } from '../../../examples/datacenter-facility';
 import type { HudMetric } from '../example-hud';
 import { pushSource, type PushSource } from '@opsorama/core/data';
-import type { SceneRenderer } from '@opsorama/three';
+import type { AssetRegistry, RendererPlugin, SceneRenderer } from '@opsorama/three';
+import { exampleAssets } from '../../../examples/appearance';
 import { runFeed, type LoopFeed } from '../ecommerce/feed-sources';
+import { followSnapshotLighting } from '../snapshot-lighting';
 import { ecommerceHudMetrics } from '../ecommerce/components';
 import type { EcommerceSnapshot } from '../ecommerce/model';
-import { DEFAULT_ZOOM as SHOP_ZOOM, ecommerceControllers } from '../ecommerce/scene';
+import { DEFAULT_ZOOM as SHOP_ZOOM, ecommerceAssets, ecommerceControllers, ecommercePlugins } from '../ecommerce/scene';
 import { createEcommerceSimulation, createEcommerceStore } from '../ecommerce/simulation';
 import { cutoffHudMetrics, type ShiftMetricsView } from '../cutoff/metrics';
 import { createShiftGame, type ActorView } from '../cutoff/rules';
@@ -19,7 +22,7 @@ import { datacenterHudMetrics } from '../datacenter/metrics';
 import { warehouseHudMetrics } from '../warehouse/components';
 import { datacenterPeakRack } from '../datacenter/metrics';
 import { SCENARIOS as WAREHOUSE } from '../warehouse/model';
-import { DEFAULT_ZOOM as WAREHOUSE_ZOOM, createWarehouseStore } from '../warehouse/scene';
+import { DEFAULT_ZOOM as WAREHOUSE_ZOOM, createWarehouseStore, warehousePlugins } from '../warehouse/scene';
 import { createAgentBuild, type AgentLog } from './agent-build';
 import { datacenterSide, shopSide, warehouseSide, type SceneSide } from './side-panels';
 
@@ -58,6 +61,8 @@ export interface LandingScene {
   /** The example's default zoom, for the zoom controls' reset. */
   zoom: number;
   controllers?: typeof ecommerceControllers;
+  assets?: AssetRegistry;
+  plugins?: readonly RendererPlugin[];
   /** The coding agent's log, for the scene an agent builds before the visitor's eyes. */
   log?: AgentLog;
   metrics?: SceneMetrics;
@@ -97,7 +102,8 @@ function shopScene(): LandingScene {
   const simulation = createEcommerceSimulation('peak'), store = createEcommerceStore('peak', simulation);
   const records = liveRecords<EcommerceSnapshot>(simulation.snapshot());
   const metrics: SceneMetrics = { label: 'Operations metrics', subscribe: records.subscribe, version: records.version, read: actions => withActions(ecommerceHudMetrics(records.get(), noActions(['orders', 'cutoff', 'stock', 'shoppers'])), actions) };
-  return { store, zoom: SHOP_ZOOM, controllers: ecommerceControllers, metrics, side: shopSide(records.get), run: renderer => feedStore(renderer, store, simulation, records.source), dispose: () => { records.dispose(); store.dispose(); simulation.dispose(); } };
+  const stopLighting = followSnapshotLighting(store, records.source);
+  return { store, zoom: SHOP_ZOOM, assets: ecommerceAssets, controllers: ecommerceControllers, plugins: ecommercePlugins, metrics, side: shopSide(records.get), run: renderer => feedStore(renderer, store, simulation, records.source), dispose: () => { stopLighting(); records.dispose(); store.dispose(); simulation.dispose(); } };
 }
 
 /** The rack bay A05-07-L, whose inspector the distribution centre opens with. */
@@ -110,7 +116,7 @@ function warehouseScene(): LandingScene {
   store.configure({ camera: { ...store.getSnapshot().settings.camera, frameOnSelect: false } });
   store.select(WAREHOUSE_INSPECTED, 'api');
   const metrics = fixedMetrics('Distribution centre metrics', actions => withActions(warehouseHudMetrics(WAREHOUSE.dispatch, noActions(['docks', 'putaway', 'loads', 'storage'])), actions));
-  return { store, zoom: WAREHOUSE_ZOOM, metrics, side: warehouseSide(WAREHOUSE.dispatch), dispose: () => store.dispose() };
+  return { store, zoom: WAREHOUSE_ZOOM, assets: exampleAssets, plugins: warehousePlugins, metrics, side: warehouseSide(WAREHOUSE.dispatch), dispose: () => store.dispose() };
 }
 
 /** The datacenter example's live monitoring feed: readings drift and its incidents open, escalate and close. */
@@ -129,7 +135,7 @@ function datacenterScene(): LandingScene {
     });
     return () => { stop(); unfollow(); };
   };
-  return { store, zoom: store.getSnapshot().settings.zoom, metrics, side: datacenterSide(records.get, datacenterPeakRack(records.get()).rack.id), run, dispose: () => { records.dispose(); store.dispose(); } };
+  return { store, zoom: store.getSnapshot().settings.zoom, assets: exampleAssets, plugins: datacenterPlugins, metrics, side: datacenterSide(records.get, datacenterPeakRack(records.get()).rack.id), run, dispose: () => { records.dispose(); store.dispose(); } };
 }
 
 /** The actor whose open menu the game scene shows. */
@@ -143,7 +149,7 @@ const noop = () => {};
 function cutoffScene(): LandingScene {
   const game = createShiftGame({ scenario: 'peak', seed: 1 });
   game.actors().forEach(actor => game.assist(actor.id, true));
-  const store = createSceneStore({ schemaVersion: 1, nodes: playNodes(game, []) }, { zoom: SHOP_ZOOM, lighting: lightingAt(game.clock) });
+  const store = createSceneStore({ schemaVersion: 1, nodes: playNodes(game, []) }, { zoom: SHOP_ZOOM, ambientOcclusion: true, lighting: lightingAt(game.clock) });
   type View = ShiftMetricsView & { actor: ActorView | undefined; departing: boolean };
   const view = (): View => ({ snapshot: game.snapshot(), score: game.score(), channels: game.channels(), carriers: game.carriers(), bike: game.bike(), actor: game.actors().find(actor => actor.id === MENU_ACTOR), departing: game.departing });
   const records = liveRecords(view());
@@ -164,7 +170,7 @@ function cutoffScene(): LandingScene {
       return actor ? { title: actor.label, tone: MACHINES.has(actor.id) ? 'warning' : 'success', actions: actorActions(actor, ring, game, noop, { picking: false, available: true, toggle: noop }) } : null;
     },
   };
-  return { store, zoom: SHOP_ZOOM, controllers: ecommerceControllers, metrics, menu, run: renderer => { const stopLight = records.subscribe(followLight), stop = feedStore(renderer, store, feed, records.source); return () => { stop(); stopLight(); }; }, dispose: () => { records.dispose(); store.dispose(); game.dispose(); } };
+  return { store, zoom: SHOP_ZOOM, assets: ecommerceAssets, controllers: ecommerceControllers, plugins: ecommercePlugins, metrics, menu, run: renderer => { const stopLight = records.subscribe(followLight), stop = feedStore(renderer, store, feed, records.source); return () => { stop(); stopLight(); }; }, dispose: () => { records.dispose(); store.dispose(); game.dispose(); } };
 }
 
 const FACTORIES: Readonly<Record<LandingSceneId, () => LandingScene>> = { shop: shopScene, warehouse: warehouseScene, datacenter: datacenterScene, cutoff: cutoffScene, office: createAgentBuild };

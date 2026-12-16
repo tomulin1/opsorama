@@ -165,19 +165,29 @@ export type LightingPreset = typeof LIGHTING_PRESETS[number];
  */
 export const QUALITY_LEVELS = Object.freeze(['high', 'balanced', 'low'] as const);
 export type QualityLevel = typeof QUALITY_LEVELS[number];
-export interface SceneSettings { theme: 'light' | 'midnight'; labels: boolean; grid: boolean; shadows: boolean; motion: boolean; paused: boolean; speed: number; /** Zoom multiplier of both projections, within `ZOOM_RANGE`. */ zoom: number; /** How the selected and hovered node are marked. */ selectionStyle: SelectionStyle; /** Lighting preset: light colors, exposure, background, sky and fog colors. */ lighting: LightingPreset; /** A sky gradient instead of the flat background. */ sky: boolean; /** Distance fog in the background color. */ fog: boolean; /** Rendering quality profile. */ quality: QualityLevel; palette?: MaterialOverrides; /** Projection, controls, overview direction and framing; see `CameraSettings`. Replacing it resets omitted fields to `DEFAULT_CAMERA_SETTINGS`. */ camera: CameraSettings; }
+export interface SceneSettings { theme: 'light' | 'midnight'; labels: boolean; grid: boolean; shadows: boolean;
+  /** Dynamic screen-space ambient occlusion. Off by default and suspended on low quality. */
+  ambientOcclusion: boolean;
+  /** Allow the optional roomEnvironment plugin. Defaults to true and is suspended on low quality. */
+  roomReflections: boolean;
+  /** Allow the optional contactShadows plugin when shadows are enabled. Defaults to true. */
+  contactShadows: boolean;
+  motion: boolean; paused: boolean; speed: number; /** Zoom multiplier of both projections, within `ZOOM_RANGE`. */ zoom: number; /** How the selected and hovered node are marked. */ selectionStyle: SelectionStyle; /** Lighting preset: light colors, exposure, background, sky and fog colors. */ lighting: LightingPreset; /** A sky gradient instead of the flat background. */ sky: boolean; /** Distance fog in the background color. */ fog: boolean; /** Rendering quality profile. */ quality: QualityLevel; palette?: MaterialOverrides; /** Projection, controls, overview direction and framing; see `CameraSettings`. Replacing it resets omitted fields to `DEFAULT_CAMERA_SETTINGS`. */ camera: CameraSettings; }
 /**
  * Settings accepted by `createSceneStore` and `SceneStore.configure`: any subset of `SceneSettings`, where `camera` may also be
  * partial. A given `camera` replaces the current one, and its omitted fields take their `DEFAULT_CAMERA_SETTINGS` values.
  */
 export type SceneSettingsPatch = Partial<Omit<SceneSettings, 'camera'>> & { camera?: Partial<CameraSettings> };
-export const DEFAULT_SETTINGS: Readonly<SceneSettings> = Object.freeze({ theme: 'light', labels: true, grid: false, shadows: true, motion: true, paused: false, speed: 1, zoom: 1, selectionStyle: 'corners', lighting: 'studio', sky: false, fog: false, quality: 'high', palette: Object.freeze({}), camera: DEFAULT_CAMERA_SETTINGS });
+export const DEFAULT_SETTINGS: Readonly<SceneSettings> = Object.freeze({ theme: 'light', labels: true, grid: false, shadows: true, ambientOcclusion: false, roomReflections: true, contactShadows: true, motion: true, paused: false, speed: 1, zoom: 1, selectionStyle: 'corners', lighting: 'studio', sky: false, fog: false, quality: 'high', palette: Object.freeze({}), camera: DEFAULT_CAMERA_SETTINGS });
 export const SETTING_DEFINITIONS = {
   palette: { type: 'MaterialOverrides', description: 'Semantic colors for assets that declare palette support; replacing the map resets omitted roles to theme defaults.' },
   theme: { type: "'light' | 'midnight'", description: 'Canvas palette and environment lighting.' },
   labels: { type: 'boolean', description: 'Show selectable HTML labels projected onto the scene.' },
   grid: { type: 'boolean', description: 'Show a ground grid in world units.' },
-  shadows: { type: 'boolean', description: 'Enable the directional-light shadow pass. Narrow or contained parts do not cast, and indoor nodes (inside a building or on an interior area) neither cast nor receive.' },
+  ambientOcclusion: { type: 'boolean', description: 'Shade nearby surfaces from live screen depth. Off by default. Suspended on low quality.' },
+  roomReflections: { type: 'boolean', description: 'Allow studio reflections with the roomEnvironment plugin. Suspended on low quality.' },
+  contactShadows: { type: 'boolean', description: 'Allow soft floor patches with the contactShadows plugin when shadows are on.' },
+  shadows: { type: 'boolean', description: 'Enable the directional-light shadow pass and allow contact shadows. Narrow or contained parts do not cast, and indoor nodes (inside a building or on an interior area) neither cast nor receive.' },
   motion: { type: 'boolean', description: 'Interpolate target positions and run asset animations. Disabled for reduced motion.' },
   paused: { type: 'boolean', description: 'Freeze interpolation and asset animation without discarding target updates.' },
   speed: { type: 'number (0.25–3)', description: 'Multiplier for interpolation and asset animation; does not change business-event time.' },
@@ -268,7 +278,7 @@ function validateSettings(settings: SceneSettings) {
   if (!SELECTION_STYLES.includes(settings.selectionStyle)) throw new Error(`Unknown selection style: ${settings.selectionStyle}. Use ${SELECTION_STYLES.join(', ')}.`);
   if (!LIGHTING_PRESETS.includes(settings.lighting)) throw new Error(`Unknown lighting preset: ${String(settings.lighting)}. Use ${LIGHTING_PRESETS.join(', ')}.`);
   if (!QUALITY_LEVELS.includes(settings.quality)) throw new Error(`Unknown quality level: ${String(settings.quality)}. Use ${QUALITY_LEVELS.join(', ')}.`);
-  for (const key of ['labels', 'grid', 'shadows', 'motion', 'paused', 'sky', 'fog'] as const) if (typeof settings[key] !== 'boolean') throw new Error(`Setting ${key} must be boolean.`);
+  for (const key of ['labels', 'grid', 'shadows', 'ambientOcclusion', 'roomReflections', 'contactShadows', 'motion', 'paused', 'sky', 'fog'] as const) if (typeof settings[key] !== 'boolean') throw new Error(`Setting ${key} must be boolean.`);
   for (const [key, min, max] of [['speed', .25, 3], ['zoom', ZOOM_RANGE.min, ZOOM_RANGE.max]] as const) if (!Number.isFinite(settings[key]) || settings[key] < min || settings[key] > max) throw new Error(`Setting ${key} must be between ${min} and ${max}.`);
   validateCameraSettings(settings.camera);
 }

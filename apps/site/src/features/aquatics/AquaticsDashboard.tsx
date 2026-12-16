@@ -10,10 +10,10 @@ import type { SceneStore } from '@opsorama/core';
 import type { SceneRenderer } from '@opsorama/three';
 import { SiteHeader } from '@/components/toolkit/SiteHeader';
 import { HudMetrics, HudNodePreview, HudZoom, MetricSizeControl, useHudMetricSize } from '../example-hud';
-import { SCENARIOS, aquaticsNodes, createAquaticsStore, laneNumber, type AquaticsScenario, type PoolId } from './model';
+import { SCENARIOS, aquaticsPlugins, aquaticsNodes, createAquaticsStore, laneNumber, type AquaticsScenario, type PoolId } from './model';
 import { AquaticsLibrary, aquaticsHudMetrics, EmptyInspector, LaneChips, LaneInspector, LaneLegend, PlantInspector, PostInspector, PostStrip, WaterInspector, WaterTable } from './components';
 import '@opsorama/ui/styles.css';
-import { catalogAssets } from '@opsorama/objects';
+import { exampleAssets } from '../../../examples/appearance';
 
 const SCENARIO_LABELS: Readonly<Record<AquaticsScenario, string>> = { morning: 'Early lane swim', afternoon: 'Afternoon family session', closed: 'After close' };
 const DEFAULT_ZOOM = 1.15;
@@ -68,7 +68,7 @@ function AquaticsViewport() {
 
   return <section className="aq-viewport hud-viewport" aria-label="Aquatic centre" data-expanded={expanded} data-metric-size={metricSize} data-panels-visible={panelsVisible} data-left-panel={leftPanel ?? 'none'} data-side-panel={sidePanel ?? 'none'}>
     {/* The scene stays mounted, so toggling or expanding panels never remounts the canvas. */}
-    <div className="hud-scene-surface"><SceneCanvas assets={catalogAssets} className="hud-canvas" wheelZoom onReady={onReady} /></div>
+    <div className="hud-scene-surface"><SceneCanvas assets={exampleAssets} className="hud-canvas" plugins={aquaticsPlugins} wheelZoom onReady={onReady} /></div>
 
     {panelsVisible && <div className="hud-top">
       <DataPanel className="hud-navigation" label="Aquatic centre navigation" density="compact" slots={{ header: <div className="hud-navigation-heading"><span className="hud-symbol dp-tone" data-tone="info"><Waves size={24} /></span><div className="hud-navigation-title"><span className="hud-eyebrow">DOMAIN 29 / AQUATIC CENTRE</span><h1>Pool deck &amp; plant room</h1></div><button type="button" className="hud-icon-button" aria-label={expanded ? 'Exit expanded view' : 'Expand viewport'} onClick={() => setExpanded(value => !value)}>{expanded ? <Minimize2 size={17} /> : <Maximize2 size={17} />}</button></div> }}>
@@ -101,7 +101,7 @@ function AquaticsViewport() {
     </DataPanel>}
 
     <div className="hud-viewport-controls">
-      <HudZoom rendererRef={renderer} defaultZoom={DEFAULT_ZOOM} />
+      <HudZoom rendererRef={renderer} defaultZoom={DEFAULT_ZOOM} plugins={aquaticsPlugins} />
       <DataPanel className="hud-viewport-toolbar" label="Viewport controls" density="compact">
         <div className="hud-toolbar-group"><button type="button" aria-pressed={leftPanel === 'lanes' && panelsVisible} onClick={() => toggleLeft('lanes')}><Waves size={14} />Lanes</button><button type="button" aria-pressed={leftPanel === 'water' && panelsVisible} onClick={() => toggleLeft('water')}><Droplets size={14} />Water</button><button type="button" aria-pressed={leftPanel === 'about' && panelsVisible} onClick={() => toggleLeft('about')}><Info size={14} />Info</button><button type="button" aria-pressed={sidePanel === 'posts' && panelsVisible} onClick={() => toggleSide('posts')}><LifeBuoy size={14} />Lifeguards</button></div>
         <MetricSizeControl size={metricSize} onChange={setMetricSize} />

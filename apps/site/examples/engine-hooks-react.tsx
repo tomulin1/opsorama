@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import type { SceneSettings, SceneStore } from '@opsorama/core';
 import { DashboardProvider, SceneCanvas, useSceneFrame } from '@opsorama/react';
 import type { RendererPlugin, ScenePointerEvent } from '@opsorama/three';
-import { catalogAssets } from '@opsorama/objects';
+import { exampleAssets } from './appearance';
 import { CLICK_READOUT_CLASS, clickReadout, createRobotDispatch, destinationRingPlugin, FIXED_STEP, HOVER_READOUT_CLASS, hoverReadout, makeEngineHooksStore, sendRobot, STEP_READOUT_CLASS, stepReadout, type EngineHooksCallbacks, type EngineHooksSession, type RobotDispatch } from './engine-hooks-data';
 
 /** A fixed-step listener under the provider; it writes the element directly, so 60 steps a second cause no re-render. */
@@ -21,7 +21,7 @@ function EngineHooksScene({ store, dispatch, plugins, callbacks }: { store: Scen
     else if (event.type === 'enter') setHovered(event.nodeId);
     else if (event.type === 'leave') setHovered(current => current === event.nodeId ? null : current);
   };
-  return <SceneCanvas assets={catalogAssets} wheelZoom plugins={plugins} onPointer={onPointer} style={{ height: 420 }} onReady={callbacks.ready}>
+  return <SceneCanvas assets={exampleAssets} wheelZoom plugins={plugins} onPointer={onPointer} style={{ height: 420 }} onReady={callbacks.ready}>
     <StepReadout />
     <output className={CLICK_READOUT_CLASS}>{click}</output>
     <output className={HOVER_READOUT_CLASS}>{hoverReadout(hovered)}</output>

@@ -5,15 +5,27 @@ import {
   areaState, aisleOf, bayCount, chilledState, dockOf, dockState, issueAt, locationCode, locationState, stagedPallets, truckAt, warehouseAlerts,
   type AisleId, type AreaId, type DockId, type Side, type Truck, type Vehicle, type WarehouseScenario, type WarehouseSnapshot,
 } from './model';
+import { contactShadows, roomEnvironment } from '@opsorama/three';
 import { closeWallJoints } from '../example-walls';
+import { applySnapshotLighting, snapshotLighting } from '../snapshot-lighting';
 
 /**
  * Ground plan in metres: x runs west → east, z runs from the back wall (−34) to the dock front (+12) and on to
  * the road. The hall stands on a dock-height slab, so a docked truck's cargo floor is level with the hall floor.
  */
 export const SLAB = TRUCK.floorTop;
-/** Top of the area zones on the slab: fixtures and people inside the hall stand on it. */
+/** Finished floor level for the hall fixtures, people and vehicles. */
 export const FLOOR_Y = SLAB + .095;
+export const warehousePlugins = [roomEnvironment(.18), contactShadows({
+  floorY: FLOOR_Y,
+  footprints: {
+    worker: [.55, .44], 'pallet-rack': [2.83, 1.25], 'carton-flow-rack': [1.9, 1.2],
+    'pallet-stack': [1.15, .8], pallet: [1.15, .8], 'ibc-tank': [1.2, 1], 'drum-pallet': [1.15, .9],
+    forklift: [1.12, 1.85], 'reach-truck': [1.1, 1.7], 'picking-cart': [.8, 1.1], 'mobile-robot': [.7, .7],
+    conveyor: [.86, 3.9], 'put-wall': [2, .68], 'stretch-wrapper': [1.7, 1.7], 'roll-cage': [.8, .8],
+    'hold-cage': [1.6, 1], station: [1.9, .9], shelf: [1.9, .8], 'desk-pod': [2.8, 1.5],
+  },
+})];
 export const HALL = Object.freeze({ west: -48, east: 48, front: 12, back: -34 });
 const p = (x: number, z: number, y = FLOOR_Y): Vec3 => [x, y, z];
 const g = (x: number, z: number): Vec3 => [x, 0, z];
@@ -88,7 +100,7 @@ const fence = (id: string, from: readonly [number, number], to: readonly [number
 /** Ground, yard, hall shell, racking frames and fixtures that do not depend on the snapshot. */
 export const warehouseBase: readonly SceneNode[] = closeWallJoints([
   // The first ground piece holds the point the overview camera targets.
-  { id: 'ground', kind: 'ground', size: [132, 98], position: [0, 0, 7], color: '#d3ddcc' },
+  { id: 'ground', kind: 'ground', size: [132, 98], position: [0, 0, 7], color: '#aab6a2' },
   fixture('yard', 'terrain', g(0, 29.55), { variant: 'asphalt', footprint: [100, 34.9] }),
   fixture('gate-apron', 'terrain', g(37, 48), { variant: 'asphalt', footprint: [12, 2] }),
   fixture('sidewalk-west', 'sidewalk', g(-17.5, 48), { footprint: [97, 2] }), fixture('sidewalk-east', 'sidewalk', g(54.5, 48), { footprint: [23, 2] }),
@@ -98,9 +110,9 @@ export const warehouseBase: readonly SceneNode[] = closeWallJoints([
   fixture('service-strip', 'terrain', g(56, -12), { variant: 'gravel', footprint: [12, 44] }),
 
   // The hall: a dock-height slab with a concrete plinth, a floor, and back and side walls; the dock front stays open.
-  fixture('hall-floor', 'floor', [0, SLAB, -11], { variant: 'concrete', footprint: [96, 46], interior: true }),
-  solidWall('plinth-front', g(0, HALL.front - .095), 96, SLAB, 0, '#b4bcc4'), solidWall('plinth-back', g(0, HALL.back + .095), 96, SLAB, 0, '#b4bcc4'),
-  solidWall('plinth-west', g(HALL.west + .095, -11), 46, SLAB, HALF, '#b4bcc4'), solidWall('plinth-east', g(HALL.east - .095, -11), 46, SLAB, HALF, '#b4bcc4'),
+  fixture('hall-floor', 'floor', [0, FLOOR_Y - .008, -11], { variant: 'concrete', footprint: [96, 46], color: '#b7b6ad', interior: true }),
+  solidWall('plinth-front', g(0, HALL.front - .095), 96, FLOOR_Y - .01, 0, '#9ca1a2'), solidWall('plinth-back', g(0, HALL.back + .095), 96, FLOOR_Y - .01, 0, '#9ca1a2'),
+  solidWall('plinth-west', g(HALL.west + .095, -11), 46, FLOOR_Y - .01, HALF, '#9ca1a2'), solidWall('plinth-east', g(HALL.east - .095, -11), 46, FLOOR_Y - .01, HALF, '#9ca1a2'),
   solidWall('wall-back', [0, SLAB, HALL.back + .095], 96, 4.2, 0, '#dfe5ea'),
   solidWall('wall-west', [HALL.west + .095, SLAB, -11], 46, 4.2, HALF, '#dfe5ea'), solidWall('wall-east', [HALL.east - .095, SLAB, -11], 46, 4.2, HALF, '#dfe5ea'),
 
@@ -266,10 +278,15 @@ function alertMarkers(snapshot: WarehouseSnapshot, nodes: readonly SceneNode[]):
 export function warehouseNodes(snapshot: WarehouseSnapshot): SceneNode[] {
   const nodes: SceneNode[] = [...warehouseBase];
 
-  // Areas: a zone per area inside the hall and a status pin named after it.
+  // Tint each process area's concrete and keep the status pin as its pick target.
   for (const area of AREAS) {
     const state = areaState(snapshot, area.id);
-    if (area.rect) { const [x0, x1, z0, z1] = area.rect; nodes.push({ id: `area:${area.id}`, entityId: area.id, kind: 'zone', size: [x1 - x0, z1 - z0], position: [(x0 + x1) / 2, SLAB, (z0 + z1) / 2], color: area.color, selectable: false, interior: true }); }
+    if (area.rect) {
+      const [x0, x1, z0, z1] = area.rect;
+      nodes.push(fixture(`area:${area.id}`, 'floor', p((x0 + x1) / 2, (z0 + z1) / 2), {
+        entityId: area.id, variant: 'concrete', footprint: [x1 - x0, z1 - z0], color: area.color,
+      }));
+    }
     nodes.push({ id: `pin:${area.id}`, entityId: area.id, kind: 'asset', asset: 'map-pin', position: AREA_PINS[area.id], color: '#2f6f8f', ...(state === 'normal' ? {} : { state }), label: area.short, labelMode: 'always', selectable: true });
   }
 
@@ -302,7 +319,8 @@ export function warehouseNodes(snapshot: WarehouseSnapshot): SceneNode[] {
     for (let bay = 0; bay < aisle.bays; bay++) for (const side of ['L', 'R'] as const) {
       const issue = issueAt(snapshot, aisle.id, bay, side), count = bayCount(snapshot, aisle.id, bay, side), { position, heading } = bayPlace(aisle.id, bay, side);
       nodes.push(selectable(`rack:${aisle.id}:${bay}:${side}`, locationCode(aisle.id, bay, side), 'pallet-rack', position, `${locationCode(aisle.id, bay, side)} · ${count}/6`, {
-        rotation: yaw(heading), count, state: locationState(issue), ...(aisle.zone === 'chilled' ? { color: '#4f9cbc' } : {}),
+        rotation: yaw(heading), count, state: locationState(issue),
+        materials: { accent: aisle.zone === 'chilled' ? '#3d7486' : '#2b4d73', warning: '#bf782f' },
       }));
     }
   }
@@ -367,7 +385,10 @@ export function warehouseNodes(snapshot: WarehouseSnapshot): SceneNode[] {
 
 export const DEFAULT_ZOOM = 1;
 export function createWarehouseStore(scenario: WarehouseScenario = 'dispatch'): SceneStore {
-  return createSceneStore({ schemaVersion: 1, nodes: warehouseNodes(SCENARIOS[scenario]) }, { zoom: DEFAULT_ZOOM });
+  return createSceneStore({ schemaVersion: 1, nodes: warehouseNodes(SCENARIOS[scenario]) }, { zoom: DEFAULT_ZOOM, lighting: snapshotLighting(SCENARIOS[scenario].time), quality: 'balanced', ambientOcclusion: true });
 }
 /** Replace the scene with a confirmed host snapshot. The dashboard sends no commands. */
-export function applyWarehouseSnapshot(store: SceneStore, snapshot: WarehouseSnapshot): void { store.replace(warehouseNodes(snapshot)); }
+export function applyWarehouseSnapshot(store: SceneStore, snapshot: WarehouseSnapshot): void {
+  store.replace(warehouseNodes(snapshot));
+  applySnapshotLighting(store, snapshot.time);
+}

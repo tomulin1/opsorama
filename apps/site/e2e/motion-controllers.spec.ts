@@ -4,14 +4,12 @@ test('controller-driven robots run in every adapter and follow host targets', as
   test.setTimeout(ciScaled(120_000));
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   const consoleErrors: string[] = []; page.on('console', message => { if (message.type() === 'error') consoleErrors.push(message.text()); });
-  await page.goto('/examples/motion');
   const canvas = page.locator('.adapter-example-surface canvas');
-  await expect(canvas).toHaveCount(1);
-  await page.getByLabel('Speed').selectOption('2');
   const send = page.getByRole('button', { name: /^Send delivery robot to/ });
   for (const adapter of ['React', 'Vue', 'JavaScript']) {
-    await page.getByRole('button', { name: adapter, exact: true }).click();
+    await page.goto(`/examples/motion?adapter=${adapter.toLowerCase()}`);
     await expect(canvas).toHaveCount(1);
+    await page.getByLabel('Speed').selectOption('2');
     await send.click();
     await expect(page.getByRole('status').filter({ hasText: 'Delivery robot target' })).toBeVisible();
     await page.waitForTimeout(3500);

@@ -90,7 +90,8 @@ export const datacenterDefinition: SceneDefinition = { schemaVersion: 1, nodes: 
   ...facilityNodes.map(node => ({ ...node, state: node.id === 'hall-01' ? 'critical' as const : datacenterState(node.id, 'incident') })), ...alertNodes(),
 ] };
 export const makeDatacenterStore = () => createSceneStore(datacenterDefinition, {
-  shadows: false, zoom: 1.05, palette: { surface: '#46566a', structure: '#202f40', trim: '#9baebf', accent: '#4daac3', normal: '#54c7aa', screen: '#111f2d' },
+  zoom: 1.05, lighting: 'overcast', quality: 'balanced', ambientOcclusion: true,
+  palette: { surface: '#46555e', structure: '#28343c', trim: '#9eafb7', accent: '#429fb4', normal: '#54c7aa', screen: '#152027' },
 });
 export function updateDatacenter(store: SceneStore, ports: number, modules: number, motion: boolean) {
   for (const [id, count] of [['switch', ports], ['ups', modules]] as const) {
