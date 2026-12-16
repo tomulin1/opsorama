@@ -1,5 +1,5 @@
 import { BOOTH, DINING_SEATS, DINING_TABLE, SERVING_PLATES, personHairColor } from '@opsorama/objects';
-import { createSceneStore, type AssetNode, type NodeRoute, type SceneNode, type SceneStore, type Vec3, type VisualState } from '@opsorama/core';
+import { createSceneStore, type AssetNode, type LightingPreset, type NodeRoute, type SceneNode, type SceneStore, type Vec3, type VisualState } from '@opsorama/core';
 import { contactShadows, roomEnvironment } from '@opsorama/three';
 import { closeWallJoints } from '../example-walls';
 import { HAND_OFF, actorPose, compileService, platesAt, routeAtPhase, type FloorPoint, type PlateRest, type ServiceActor, type ServiceCycle, type ServicePlan, type ServiceStop } from './service';
@@ -10,6 +10,9 @@ export type TicketStatus = 'queued' | 'cooking' | 'late' | 'ready';
 export type StationId = 'grill' | 'pizza' | 'cold' | 'bar' | 'pass' | 'pickup';
 export type Channel = 'dine-in' | 'takeout' | 'delivery';
 export type RestaurantScenario = 'rush' | 'quiet' | 'closed';
+
+/** Match the mock service period without changing the viewer's theme or graphics choices. */
+export const RESTAURANT_LIGHTING = { rush: 'dusk', quiet: 'daylight', closed: 'night' } as const satisfies Record<RestaurantScenario, LightingPreset>;
 
 export const TABLE_STATUS: Readonly<Record<TableStatus, { label: string; color: string; state: VisualState }>> = {
   free: { label: 'Free', color: '#91a0b5', state: 'inactive' },
@@ -477,7 +480,10 @@ export function restaurantNodes(snapshot: RestaurantSnapshot, phase = 0): SceneN
 }
 
 export function createRestaurantStore(scenario: RestaurantScenario = 'rush'): SceneStore {
-  return createSceneStore({ schemaVersion: 1, nodes: restaurantNodes(SCENARIOS[scenario]) }, { zoom: 1.05, lighting: 'dusk', ambientOcclusion: true });
+  return createSceneStore({ schemaVersion: 1, nodes: restaurantNodes(SCENARIOS[scenario]) }, { zoom: 1.05, lighting: RESTAURANT_LIGHTING[scenario], ambientOcclusion: true });
 }
 /** Replace with a confirmed host snapshot. Nothing in the UI changes the service state optimistically. */
-export function applyRestaurantSnapshot(store: SceneStore, snapshot: RestaurantSnapshot): void { store.replace(restaurantNodes(snapshot)); }
+export function applyRestaurantSnapshot(store: SceneStore, snapshot: RestaurantSnapshot): void {
+  store.replace(restaurantNodes(snapshot));
+  store.configure({ lighting: RESTAURANT_LIGHTING[snapshot.scenario] });
+}
