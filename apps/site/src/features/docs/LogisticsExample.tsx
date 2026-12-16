@@ -1,4 +1,5 @@
 'use client';
+import { useExampleGraphics } from './example-graphics';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { logisticsDefinition, updateLogistics, type LogisticsSession } from '../../../examples/logistics-data';
@@ -6,6 +7,7 @@ import type { SceneRenderer } from '@opsorama/three';
 import { useExampleAdapter } from './example-adapter';
 
 export function LogisticsExample() {
+  const [graphics, setGraphicsStore] = useExampleGraphics();
   const adapter = useExampleAdapter(), [mounted, setMounted] = useState(true);
   const [open, setOpen] = useState(false), [midnight, setMidnight] = useState(false);
   const [selected, setSelected] = useState<string | null>(null), [error, setError] = useState<string | null>(null);
@@ -20,14 +22,15 @@ export function LogisticsExample() {
       const mount = adapter === 'React' ? (await import('../../../examples/logistics-react')).mountLogisticsReact : adapter === 'Vue' ? (await import('../../../examples/logistics-vue')).mountLogisticsVue : (await import('../../../examples/logistics-javascript')).mountLogisticsJavaScript;
       if (!active || !container.current) return;
       view = mount(container.current, ready); session.current = view;
+      setGraphicsStore(view.store);
       const config = latest.current; updateLogistics(view.store, config.open, config.midnight);
       unsubscribe = view.store.subscribe(() => setSelected(view?.store.getSnapshot().selection?.nodeId ?? null));
     })().catch(failure => { if (active) setError(failure instanceof Error ? failure.message : String(failure)); });
-    return () => { active = false; unsubscribe?.(); view?.dispose(); session.current = null; renderer.current = null; };
-  }, [adapter, mounted]);
+    return () => { active = false; unsubscribe?.(); setGraphicsStore(null); view?.dispose(); session.current = null; renderer.current = null; };
+  }, [setGraphicsStore, adapter, mounted]);
   useEffect(() => { if (session.current) updateLogistics(session.current.store, open, midnight); }, [open, midnight]);
   return <section className="datacenter-example" aria-label="Logistics kit">
-    <div className="adapter-example-tabs"><button className="adapter-remount" onClick={() => setMounted(value => !value)}>{mounted ? 'Unmount scene' : 'Mount scene'}</button></div>
+    <div className="adapter-example-tabs">{graphics}<button className="adapter-remount" onClick={() => setMounted(value => !value)}>{mounted ? 'Unmount scene' : 'Mount scene'}</button></div>
     <div className="adapter-example-surface" data-adapter={adapter}>{mounted ? <div key={adapter} ref={container} className="datacenter-canvas" /> : <div className="adapter-example-unmounted">Scene unmounted</div>}</div>
     {error && <p role="alert">{error}</p>}
     <div className="datacenter-controls"><label>Open dock <input aria-label="Open dock" type="checkbox" checked={open} onChange={event => setOpen(event.target.checked)} /></label><label>Midnight palette <input aria-label="Midnight palette" type="checkbox" checked={midnight} onChange={event => setMidnight(event.target.checked)} /></label></div>

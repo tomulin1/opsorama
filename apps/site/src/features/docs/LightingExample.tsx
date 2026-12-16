@@ -49,6 +49,7 @@ export function LightingExample() {
       <label>Quality <select aria-label="Quality" value={data.quality} onChange={event => set({ quality: event.target.value as LightingData['quality'] })}>{QUALITY_LEVELS.map(level => <option key={level} value={level}>{level}</option>)}</select></label>
       <button type="button" aria-pressed={data.sky} onClick={() => set({ sky: !data.sky })}>Sky</button>
       <button type="button" aria-pressed={data.quality !== 'low' && data.ambientOcclusion} disabled={data.quality === 'low'} onClick={() => set({ ambientOcclusion: !data.ambientOcclusion })}>Ambient occlusion</button>
+      <button type="button" aria-pressed={data.quality !== 'low' && data.roomReflections} disabled={data.quality === 'low'} onClick={() => set({ roomReflections: !data.roomReflections })}>Room reflections</button>
       <button type="button" aria-pressed={data.fog} onClick={() => set({ fog: !data.fog })}>Fog</button>
       <button type="button" aria-pressed={data.perspective} onClick={() => set({ perspective: !data.perspective })}>Perspective</button>
       <button type="button" aria-pressed={data.theme === 'midnight'} onClick={() => set({ theme: data.theme === 'light' ? 'midnight' : 'light' })}>{`Theme: ${data.theme}`}</button>

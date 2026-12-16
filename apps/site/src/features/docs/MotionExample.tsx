@@ -1,4 +1,6 @@
 'use client';
+import { useExampleGraphics } from './example-graphics';
+import { roomPlugins } from '../../../examples/appearance';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { AgentState, AssetNode, BehaviorEvent, RouteViolation, SceneStore } from '@opsorama/core';
 import type { SceneRenderer } from '@opsorama/three';
@@ -16,6 +18,7 @@ const PHASE_TEXT: Record<AgentState['phase'], string> = { moving: 'Walking', yie
 const MAX_FRAME_SECONDS = .05;
 
 export function MotionExample() {
+  const [graphics, setGraphicsStore] = useExampleGraphics(roomPlugins);
   const adapter = useExampleAdapter(), [mounted, setMounted] = useState(true);
   const [runner, setRunner] = useState<Runner>(() => createShift());
   const agents = useSyncExternalStore(runner.subscribe, runner.getAgents, runner.getAgents);
@@ -55,16 +58,17 @@ export function MotionExample() {
       const mount = adapter === 'React' ? (await import('../../../examples/motion-react')).mountMotionReact : adapter === 'Vue' ? (await import('../../../examples/motion-vue')).mountMotionVue : (await import('../../../examples/motion-javascript')).mountMotionJavaScript;
       if (!active || !container.current) return;
       view = mount(container.current, latest.current(), ready); view.store.configure(settings.current); session.current = view;
+      setGraphicsStore(view.store);
     })().catch(failure => { if (active) setError(failure instanceof Error ? failure.message : String(failure)); });
-    return () => { active = false; view?.dispose(); session.current = null; renderer.current = null; };
-  }, [adapter, mounted]);
+    return () => { active = false; setGraphicsStore(null); view?.dispose(); session.current = null; renderer.current = null; };
+  }, [setGraphicsStore, adapter, mounted]);
   useEffect(() => { session.current?.update(latest.current()); }, [agents, items, robotSpot]);
   useEffect(() => { session.current?.store.configure({ motion, paused, speed }); }, [motion, paused, speed]);
   useEffect(() => { renderer.current?.setOverlay(overlay ? shiftOverlay(runner) : null); }, [overlay, agents, runner]);
 
   const restart = () => { setRunner(createShift()); setViolations([]); };
   return <section className="adapter-example motion-example" aria-label="Rule-based movement">
-    <div className="adapter-example-tabs"><button className="adapter-remount" onClick={() => setMounted(value => !value)}>{mounted ? 'Unmount scene' : 'Mount scene'}</button></div>
+    <div className="adapter-example-tabs">{graphics}<button className="adapter-remount" onClick={() => setMounted(value => !value)}>{mounted ? 'Unmount scene' : 'Mount scene'}</button></div>
     <div className="adapter-example-surface">{mounted ? <div key={adapter} ref={container} style={{ height: 460, position: 'relative' }} /> : <div className="adapter-example-unmounted">Scene unmounted</div>}</div>
     <div className="motion-controls">
       <label>Picker<select aria-label="Picker" value={selected} onChange={event => setSelected(event.target.value)}>{pickers.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>

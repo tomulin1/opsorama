@@ -4,6 +4,8 @@ Implemented October 22, 2026 at `/examples/performance`. This is a synthetic cat
 
 ## Workload
 
+The **Ambient occlusion** checkbox starts off to preserve the original workload. Toggle it to measure dynamic shading on the same scene. Changing it cancels any current recording. The exported configuration includes `ambientOcclusion`, so compare runs with matching settings.
+
 | Preset | Catalog model instances | Total scene nodes | Route followers |
 | --- | ---: | ---: | ---: |
 | Baseline | 256 | 257 | 32 |

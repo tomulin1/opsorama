@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import type { SceneSettings } from '@opsorama/core';
 import { DashboardProvider, NodeHtml, SceneCanvas, useScene, useSceneRenderer, useSceneStore } from '@opsorama/react';
 import type { ScenePointerEvent } from '@opsorama/three';
-import { catalogAssets } from '@opsorama/objects';
+import { exampleAssets } from './appearance';
 import { makeNodeHtmlStore, menuAfterClick, NODE_MENU_CLASS, nodeMenu, runMenuAction, type NodeHtmlCallbacks, type NodeHtmlSession } from './node-html-data';
 
 /** The menu over the open node; it re-renders with the store, so the status line follows the node. */
@@ -29,7 +29,7 @@ function NodeHtmlScene({ callbacks }: { callbacks: NodeHtmlCallbacks }) {
   }, []);
   // The click decides at once whether the default selection is prevented, so the next menu is computed outside the updater.
   const onPointer = (event: ScenePointerEvent) => { if (event.type === 'click') setOpen(menuAfterClick(event, open)); };
-  return <SceneCanvas assets={catalogAssets} wheelZoom onPointer={onPointer} style={{ height: 420 }} onReady={callbacks.ready}>
+  return <SceneCanvas assets={exampleAssets} wheelZoom onPointer={onPointer} style={{ height: 420 }} onReady={callbacks.ready}>
     {open && <NodeMenuContent nodeId={open} close={() => setOpen(null)} />}
   </SceneCanvas>;
 }

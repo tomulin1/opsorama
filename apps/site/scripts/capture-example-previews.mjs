@@ -20,7 +20,7 @@ const outputDir = join(resolve(dirname(fileURLToPath(import.meta.url)), '..'), '
 const VIEWPORT = { width: 1536, height: 1024 };
 const SIZE = { width: 768, height: 480 }, QUALITY = .86;
 /** Everything over the scene that a preview leaves out. */
-const OVERLAYS = '.hud-top, .hud-side-panel, .hud-floating-panel, .hud-viewport-controls, .co-dialog-layer, .kit-scene-labels, .kit-scene-loading';
+const OVERLAYS = '.hud-top, .hud-side-panel, .hud-floating-panel, .hud-viewport-controls, .co-dialog-layer, .camera-readout, .engine-step-readout, .engine-click-readout, .engine-hover-readout, .kit-scene-loading';
 
 function option(name) {
   const index = process.argv.indexOf(name);
@@ -41,11 +41,13 @@ try {
     // Domain examples have a full-viewport scene surface; toolkit examples use the element that holds the canvas.
     await page.locator('canvas').first().waitFor({ state: 'visible', timeout: 180_000 });
     const surface = await page.locator('.hud-scene-surface').count() ? page.locator('.hud-scene-surface').first() : page.locator('canvas').first().locator('xpath=..');
-    await page.locator('.kit-scene-loading').waitFor({ state: 'detached', timeout: 240_000 });
+    // The adapters page mounts a second, independent label preview below the main scene.
+    await surface.locator('.kit-scene-loading').waitFor({ state: 'detached', timeout: 240_000 });
     // Let the camera and the first movements settle.
     await page.waitForTimeout(2500);
     // Labels set their own visibility, so the overlays are taken out of the page rather than hidden.
-    await page.addStyleTag({ content: `${OVERLAYS} { display: none !important; }` });
+    const overlays = name === 'markers' ? OVERLAYS : `${OVERLAYS}, .kit-scene-labels`;
+    await page.addStyleTag({ content: `${overlays} { display: none !important; }` });
     const png = await surface.screenshot({ type: 'png' });
     // The browser crops the middle 8:5 of the scene, scales it and encodes the WebP.
     const webp = await page.evaluate(async ({ data, size, quality }) => {

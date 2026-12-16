@@ -1,8 +1,13 @@
+import { concreteFloor, daylight } from './appearance';
 import { createSceneStore, type SceneDefinition, type SceneStore, type VisualState } from '@opsorama/core';
 
 /** Object composition fixture; positions are illustrative. No production, energy or security records are inferred. */
 export const siteEnergyDefinition: SceneDefinition = { schemaVersion: 1, nodes: [
-  { id: 'ground', kind: 'ground', size: [28, 18] },
+  { id: 'ground', kind: 'ground', size: [28, 18], color: '#aab997' },
+  concreteFloor('machine-pad', [11, 12], false, -8, -1.5),
+  concreteFloor('pump-pad', [6, 8], false, 8, 3.5),
+  { id: 'energy-yard', kind: 'asset', asset: 'terrain', variant: 'grass', footprint: [16, 8], position: [5.5, .01, -4.5], selectable: false },
+  { id: 'service-apron', kind: 'asset', asset: 'terrain', variant: 'asphalt', footprint: [7.5, 8], position: [1.25, .01, 3.5], color: '#646b74', selectable: false },
   { id: 'cnc', kind: 'asset', asset: 'machine-tool', position: [-9, 0, -3.5], label: 'Machine tool', selectable: true },
   { id: 'arm', kind: 'asset', asset: 'robot-arm', variant: 'reach', position: [-6.2, 0, -3.2], rotation: [0, -Math.PI / 2, 0], label: 'Robot arm', selectable: true },
   { id: 'amr', kind: 'asset', asset: 'mobile-robot', variant: 'tote', position: [-6.5, 0, .5], rotation: [0, Math.PI / 2, 0], label: 'Mobile robot', selectable: true },
@@ -22,7 +27,7 @@ export const siteEnergyDefinition: SceneDefinition = { schemaVersion: 1, nodes: 
   { id: 'bin-recycling', kind: 'asset', asset: 'waste-bin', variant: 'recycling', position: [-2.6, 0, 6.5], selectable: false },
   { id: 'bin-organic', kind: 'asset', asset: 'waste-bin', variant: 'organic', position: [-1.8, 0, 6.5], selectable: false },
 ] };
-export const makeSiteEnergyStore = () => createSceneStore(siteEnergyDefinition, { shadows: false, zoom: 1.2 });
+export const makeSiteEnergyStore = () => createSceneStore(siteEnergyDefinition, { ...daylight, camera: { overview: 'bounds' } });
 export interface SiteEnergySession { store: SceneStore; dispose(): void; }
 export interface SiteEnergyOptions { midnight: boolean; chargerFault: boolean; turbineStopped: boolean; }
 /** Host-owned charger health and explicit turbine motion are fixture toggles, not monitored telemetry. */

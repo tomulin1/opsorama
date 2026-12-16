@@ -144,6 +144,20 @@
 .hud-graphics-menu input { margin: 0; width: 16px; height: 16px; accent-color: var(--hud-accent); cursor: inherit; }
 .hud-graphics-menu label:has(input:disabled), .hud-graphics-menu p { color: var(--panel-muted); cursor: default; }
 .hud-graphics-menu p { margin: 4px 0; font-size: 11px; line-height: 1.45; }
+.example-graphics {
+  --panel-text: var(--opsorama-text-strong); --panel-muted: var(--opsorama-text);
+  --panel-border: var(--opsorama-border); --panel-radius: 10px; --panel-shadow: 0 6px 24px #14203822;
+  --hud-line: var(--opsorama-border); --hud-accent: var(--opsorama-primary); --hud-accent-strong: var(--opsorama-link);
+  --hud-accent-soft: var(--opsorama-surface-soft); --hud-tint: var(--opsorama-surface-soft);
+  --graphics-surface: var(--opsorama-surface-raised);
+}
+.example-graphics .hud-graphics { padding: 0; border: 0; }
+.example-graphics .hud-graphics-menu {
+  z-index: 20; left: 0; right: auto; top: calc(100% + 6px); bottom: auto;
+  width: min(240px, calc(100vw - 80px)); text-align: left;
+}
+.adapter-example-tabs:has(.example-graphics) { flex-wrap: wrap; }
+.example-graphics .hud-graphics-menu label { font-size: 12px; }
 @media (max-width: 520px) {
   .hud-graphics > button span, .hud-zoom .zc-caption { display: none; }
   .hud-zoom { --zoom-gap: 2px; --zoom-padding: 5px; }

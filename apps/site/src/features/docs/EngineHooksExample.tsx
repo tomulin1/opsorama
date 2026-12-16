@@ -1,4 +1,5 @@
 'use client';
+import { useExampleGraphics } from './example-graphics';
 import { useEffect, useRef, useState } from 'react';
 import type { SceneSettings } from '@opsorama/core';
 import type { SceneRenderer } from '@opsorama/three';
@@ -16,6 +17,7 @@ const SPEEDS = [.5, 1, 2, 3] as const;
  * follows the scene settings, and unmounting shows the plugin cleanup.
  */
 export function EngineHooksExample() {
+  const [graphics, setGraphicsStore] = useExampleGraphics();
   const [adapter, setAdapter] = useState<Adapter>('React'), [mounted, setMounted] = useState(true), [error, setError] = useState<string | null>(null);
   const [settings, setSettings] = useState<Pick<SceneSettings, 'paused' | 'speed' | 'motion'>>({ paused: false, speed: 1, motion: true });
   const [lifecycle, setLifecycle] = useState({ setups: 0, cleanups: 0 }), [loaded, setLoaded] = useState(false);
@@ -34,13 +36,14 @@ export function EngineHooksExample() {
       const mount = adapter === 'React' ? (await import('../../../examples/engine-hooks-react')).mountEngineHooksReact : adapter === 'Vue' ? (await import('../../../examples/engine-hooks-vue')).mountEngineHooksVue : (await import('../../../examples/engine-hooks-javascript')).mountEngineHooksJavaScript;
       if (!active || !container.current) return;
       view = mount(container.current, latest.current, callbacks); session.current = view;
+      setGraphicsStore(view.store);
     })().catch(failure => { if (active) setError(failure instanceof Error ? failure.message : String(failure)); });
-    return () => { active = false; view?.dispose(); session.current = null; renderer.current = null; };
-  }, [adapter, mounted]);
+    return () => { active = false; setGraphicsStore(null); view?.dispose(); session.current = null; renderer.current = null; };
+  }, [setGraphicsStore, adapter, mounted]);
   const signature = JSON.stringify(settings);
   useEffect(() => { session.current?.store.configure(JSON.parse(signature) as Partial<SceneSettings>); }, [signature]);
   return <section className="adapter-example engine-hooks-example" aria-label="Engine hooks example">
-    <div className="adapter-example-tabs">{(['React', 'Vue', 'JavaScript'] as const).map(name => <button key={name} aria-pressed={adapter === name} className={adapter === name ? 'active' : ''} onClick={() => { setAdapter(name); setMounted(true); }}>{name}</button>)}<button className="adapter-remount" onClick={() => setMounted(value => !value)}>{mounted ? 'Unmount scene' : 'Mount scene'}</button></div>
+    <div className="adapter-example-tabs">{graphics}{(['React', 'Vue', 'JavaScript'] as const).map(name => <button key={name} aria-pressed={adapter === name} className={adapter === name ? 'active' : ''} onClick={() => { setAdapter(name); setMounted(true); }}>{name}</button>)}<button className="adapter-remount" onClick={() => setMounted(value => !value)}>{mounted ? 'Unmount scene' : 'Mount scene'}</button></div>
     <div className="adapter-example-surface" data-adapter={adapter}>{mounted ? <div key={adapter} ref={container} className="engine-hooks-canvas" /> : <div className="adapter-example-unmounted">Scene unmounted</div>}</div>
     <div className="indicator-controls">
       <label><input type="checkbox" aria-label="Pause scene" checked={settings.paused} onChange={event => setSettings(current => ({ ...current, paused: event.target.checked }))} />Pause</label>

@@ -16,5 +16,5 @@ export function mountMarkerVue(container: HTMLElement, featured: MarkerNode, rea
     ...markerGallery.map(item => h(Marker, { key: item.id, ...props(item) })),
   ] }) }) });
   app.mount(container);
-  return { update: (value: MarkerNode) => { marker.value = value; }, dispose: () => { app.unmount(); store.dispose(); } };
+  return { store, update: (value: MarkerNode) => { marker.value = value; }, dispose: () => { app.unmount(); store.dispose(); } };
 }
