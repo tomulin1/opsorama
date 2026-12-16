@@ -1,7 +1,7 @@
 import { ciScaled, expect, test } from './fixtures';
 
-// A display ratio of 2 shows how each quality profile caps the canvas pixel ratio.
-test.use({ deviceScaleFactor: 2 });
+// Keep the yard still for pixel comparisons. A display ratio of 2 exposes the quality caps.
+test.use({ deviceScaleFactor: 2, reducedMotion: 'reduce' });
 
 test('lighting presets, sky and fog restyle the yard without rebuilding models, and quality caps the pixel ratio, in every adapter', async ({ page }) => {
   // Three adapters, five presets and three quality levels, each waited for in the readouts.
@@ -11,19 +11,30 @@ test('lighting presets, sky and fog restyle the yard without rebuilding models, 
   const example = page.getByRole('region', { name: 'Lighting example' }), canvas = example.locator('canvas');
   const builds = async () => Number(/Model builds: (\d+)/.exec(await example.getByLabel('Model builds').innerText())?.[1] ?? -1);
   const ratio = async () => Number(/Pixel ratio: ([\d.]+)/.exec(await example.getByLabel('Pixel ratio').innerText())?.[1] ?? -1);
+  const screenshot = () => canvas.screenshot({ scale: 'css' });
+  const captureChange = async (before: Buffer, message: string) => {
+    let after = before;
+    await expect.poll(async () => {
+      after = await screenshot();
+      return after.equals(before);
+    }, { message, timeout: ciScaled(10_000) }).toBe(false);
+    return after;
+  };
   for (const adapter of ['React', 'Vue', 'JavaScript']) {
     await example.getByRole('button', { name: adapter, exact: true }).click();
     await expect(canvas).toHaveCount(1); await expect(example.getByLabel('Load status')).toHaveText('Scene loaded');
     await expect.poll(builds).toBeGreaterThan(0);
-    const built = await builds(), studio = await canvas.screenshot();
-    // Each preset changes the picture; none rebuilds a model.
+    const built = await builds();
+    // Balanced keeps the effects active with fewer pixels for software WebGL to draw.
+    await example.getByLabel('Quality').selectOption('balanced');
+    await expect.poll(ratio).toBe(1.5);
+    let frame = await screenshot();
     for (const preset of ['daylight', 'overcast', 'dusk', 'night']) {
       await example.getByLabel('Lighting preset').selectOption(preset);
-      await expect.poll(async () => (await canvas.screenshot()).equals(studio)).toBe(false);
+      frame = await captureChange(frame, `${adapter} renders the ${preset} preset`);
     }
-    const night = await canvas.screenshot();
     await example.getByRole('button', { name: 'Sky' }).click(); await example.getByRole('button', { name: 'Fog' }).click(); await example.getByRole('button', { name: 'Perspective' }).click();
-    await expect.poll(async () => (await canvas.screenshot()).equals(night)).toBe(false);
+    await captureChange(frame, `${adapter} renders the sky, fog and perspective settings`);
     // Presets, sky, fog and the camera rebuilt nothing (the readout refreshes every 500 ms).
     await page.waitForTimeout(600); expect(await builds()).toBe(built);
     // A theme change restyles models: they are rebuilt once.
