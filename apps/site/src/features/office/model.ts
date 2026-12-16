@@ -30,10 +30,10 @@ export interface AreaLayout { id: AreaId; label: string; kind: 'team' | 'desks' 
 
 export interface Team { id: TeamId; label: string; mission: string; /** Carpet tint of the team neighbourhood. */ floor: string; }
 export const TEAMS: readonly Team[] = [
-  { id: 'platform', label: 'Platform', mission: 'APIs, data pipelines, infrastructure and on-call.', floor: '#c9d5e3' },
-  { id: 'web', label: 'Web', mission: 'Web shops and client dashboards.', floor: '#c8dbd2' },
-  { id: 'mobile', label: 'Mobile', mission: 'iOS and Android apps.', floor: '#e2d6c2' },
-  { id: 'design', label: 'Design', mission: 'Product design, research, content and the design system.', floor: '#ddcfe2' },
+  { id: 'platform', label: 'Platform', mission: 'APIs, data pipelines, infrastructure and on-call.', floor: '#a4b1bd' },
+  { id: 'web', label: 'Web', mission: 'Web shops and client dashboards.', floor: '#a4b6ab' },
+  { id: 'mobile', label: 'Mobile', mission: 'iOS and Android apps.', floor: '#c4b397' },
+  { id: 'design', label: 'Design', mission: 'Product design, research, content and the design system.', floor: '#b6aab7' },
 ];
 export const team = (id: TeamId) => TEAMS.find(item => item.id === id)!;
 

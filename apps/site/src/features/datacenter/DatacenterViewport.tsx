@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode, type RefObject } from 'react';
 import { Activity, AlertTriangle, ArrowUpRight, Building2, Eye, EyeOff, Info, List, Maximize2, Minimize2, Settings2, X } from 'lucide-react';
 import { DataPanel, FieldList, StatusBadge, ZoomControl } from '@opsorama/react/ui';
 import { useRendererFps } from '@opsorama/react';
+import { datacenterPlugins } from '../../../examples/datacenter-facility';
 import { HudGraphics } from '../hud-graphics';
 import type { SceneStore } from '@opsorama/core';
 import type { SceneRenderer } from '@opsorama/three';
@@ -35,7 +36,7 @@ function DatacenterZoom({ store, zoom, error, rendererRef, onZoomChange, onZoomR
   // Shared sampler: reads completed renderer frames, no second animation loop.
   const fps = useRendererFps(rendererRef, !error);
   return <ZoomControl className="hud-zoom" value={zoom} onChange={onZoomChange} step={.2} reset onReset={onZoomReset} disabled={!!error} caption="Zoom" fps={fps} labels={{ group: 'Camera zoom' }}>
-    {store && <HudGraphics store={store} />}
+    {store && <HudGraphics store={store} plugins={datacenterPlugins} />}
   </ZoomControl>;
 }
 

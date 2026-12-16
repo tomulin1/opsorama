@@ -1,5 +1,8 @@
 import type { AssetNode, SceneNode } from '@opsorama/core';
+import { roomEnvironment } from '@opsorama/three';
 import type { DatacenterRecord } from './datacenter-data';
+
+export const datacenterPlugins = [roomEnvironment(.18)];
 
 export interface DatacenterRoom { id: string; name: string; kind: 'hall' | 'power' | 'network' | 'operations' | 'battery'; center: readonly [number, number]; size: readonly [number, number]; purpose: string; }
 export const datacenterRooms: readonly DatacenterRoom[] = [
@@ -53,10 +56,10 @@ function perimeterFence(): AssetNode[] {
 function siteNodes(): SceneNode[] {
   const treeRow = steps(-38, 34, 12), lampRow = steps(-32, 28, 20);
   return [
-    { id: 'plant-yard', kind: 'asset', asset: 'floor', footprint: [64, 16], variant: 'concrete', position: [SITE_X, 0, PLANT_Z], label: 'OUTDOOR PLANT', color: '#bbc8ce' },
+    { id: 'plant-yard', kind: 'asset', asset: 'floor', footprint: [64, 16], variant: 'concrete', position: [SITE_X, 0, PLANT_Z], label: 'OUTDOOR PLANT', color: '#a6b0b3' },
     ...ringRoad(),
     siteFixture('site-entrance', 'terrain', SITE_X, 39.5, { variant: 'asphalt', footprint: [ROAD_TILE, 3] }),
-    siteFixture('service-apron', 'floor', -16.5, 28, { variant: 'concrete', footprint: [31, 8], color: '#c0cbd2' }),
+    siteFixture('service-apron', 'floor', -16.5, 28, { variant: 'concrete', footprint: [31, 8], color: '#adbbc0' }),
     siteFixture('entrance-path', 'terrain', SITE_X, 28, { variant: 'pavers', footprint: [6, 8] }),
     siteFixture('front-walk', 'sidewalk', 20.5, 25, { footprint: [31, 2] }),
     siteFixture('staff-parking', 'terrain', 21, 29.5, { variant: 'parking', footprint: [27.5, 5] }),
@@ -75,24 +78,26 @@ function siteNodes(): SceneNode[] {
 
 export function createFacilityNodes(records: readonly DatacenterRecord[]): SceneNode[] {
   const nodes: SceneNode[] = [
-    { id: 'floor', kind: 'ground', size: [106, 90], position: [SITE_X, 0, -4], color: '#a9bca7' },
-    { id: 'facility-shell', kind: 'asset', asset: 'building', position: [2, 0, 0], view: 'open', options: { building: { size: [68, 5.5, 48], colors: { wall: '#8fa4b4', floor: '#c7d3dd' } } } },
-    { id: 'main-spine', kind: 'zone', size: [4, 47], position: [2, .1, 0], color: '#b6d8d5' },
-    { id: 'cross-corridor', kind: 'zone', size: [44, 8], position: [2, .09, 0], color: '#b6d8d5' },
+    { id: 'floor', kind: 'ground', size: [106, 90], position: [SITE_X, 0, -4], color: '#9eae99' },
+    { id: 'facility-shell', kind: 'asset', asset: 'building', position: [2, 0, 0], view: 'open', options: { building: { size: [68, 5.5, 48], colors: { wall: '#778b97', floor: '#a9bac0', trim: '#526875' } } } },
+    { id: 'main-spine', kind: 'asset', asset: 'floor', variant: 'concrete', footprint: [4, 47], position: [2, .125, 0], color: '#a9c2bd', selectable: false },
+    { id: 'cross-corridor', kind: 'asset', asset: 'floor', variant: 'concrete', footprint: [44, 8], position: [2, .122, 0], color: '#a9c2bd', selectable: false },
     ...siteNodes(),
   ];
   for (const room of datacenterRooms) {
     const hall = room.kind === 'hall';
     nodes.push({ id: room.id, entityId: room.id.toUpperCase(), kind: 'asset', asset: 'building', position: [room.center[0], .12, room.center[1]], label: hall ? `${room.name} · 32 racks` : room.name, selectable: true, view: 'open',
-      options: { building: { size: [room.size[0], 4.2, room.size[1]], colors: { floor: hall ? '#d8e2e8' : room.kind === 'power' || room.kind === 'battery' ? '#d4d5e3' : room.kind === 'network' ? '#c8d9e2' : '#d6dfd5', wall: '#a7b7c6' } } } });
+      options: { building: { size: [room.size[0], 4.2, room.size[1]], colors: { floor: hall ? '#becbd0' : room.kind === 'power' || room.kind === 'battery' ? '#bcbac4' : room.kind === 'network' ? '#a7bec8' : '#bac9bc', wall: '#9aaab0', trim: '#657982' } } } });
     if (hall) {
+      // The room's floor is .12 m above its local origin. Raised-floor tiles and aisle markings sit flush at that height.
+      nodes.push({ id: `${room.id}-tiles`, parentId: room.id, kind: 'asset', asset: 'floor', variant: 'tiles', footprint: [room.size[0] - .32, room.size[1] - .32], position: [0, .121, 0], color: '#bbc8cd', selectable: false });
       for (const z of [-2.43, 2.43]) {
-        nodes.push({ id: `${room.id}-cold-${z}`, parentId: room.id, kind: 'zone', size: [9.6, 1.8], position: [-2.7, .04, z], color: '#69afc7' });
+        nodes.push({ id: `${room.id}-cold-${z}`, parentId: room.id, kind: 'asset', asset: 'floor', variant: 'tiles', footprint: [9.6, 1.8], position: [-2.7, .126, z], color: '#75a9ba', selectable: false });
         for (const x of [-7.5, 2.1]) nodes.push({ id: `${room.id}-portal-${x}-${z}`, parentId: room.id, kind: 'asset', asset: 'aisle-containment', position: [x, .12, z], rotation: [0, Math.PI / 2, 0] });
         for (let i = 0; i < 4; i++) nodes.push({ id: `${room.id}-canopy-${i}-${z}`, parentId: room.id, kind: 'asset', asset: 'aisle-containment', variant: 'roof', position: [-6.3 + i * 2.4, 2.79, z] });
       }
-      for (const z of [-4.86, 0, 4.86]) nodes.push({ id: `${room.id}-warm-${z}`, parentId: room.id, kind: 'zone', size: [9.6, 1.2], position: [-2.7, .035, z], color: '#d5b995' });
-      nodes.push({ id: `${room.id}-growth`, parentId: room.id, kind: 'zone', size: [4, 13], position: [6.2, .03, 0], color: '#dce3e7' });
+      for (const z of [-4.86, 0, 4.86]) nodes.push({ id: `${room.id}-warm-${z}`, parentId: room.id, kind: 'asset', asset: 'floor', variant: 'tiles', footprint: [9.6, 1.2], position: [-2.7, .126, z], color: '#c4ac92', selectable: false });
+      nodes.push({ id: `${room.id}-growth`, parentId: room.id, kind: 'asset', asset: 'floor', variant: 'tiles', footprint: [4, 13], position: [6.2, .126, 0], color: '#cbd2d3', selectable: false });
       nodes.push({ id: `${room.id}-growth-sign`, parentId: room.id, kind: 'asset', asset: 'order-ticket', position: [6.2, .12, 5], options: { surfaceLabel: { kind: 'text', text: 'RESERVED' } }, color: '#8ca3b5' });
       const hallRecords = records.filter(record => record.roomId === room.id);
       hallRecords.forEach((record, slot) => nodes.push({ id: record.id, parentId: room.id, entityId: record.id === 'rack' ? 'RACK-A01' : record.id.toUpperCase(), kind: 'asset', asset: 'equipment-cabinet', variant: 'overview', count: record.mountedUnits,

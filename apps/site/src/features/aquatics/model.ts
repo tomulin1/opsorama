@@ -1,5 +1,15 @@
 import { createSceneStore, type AssetNode, type SceneNode, type SceneStore, type Vec3, type VisualState } from '@opsorama/core';
 import { LAP_POOL, lapPoolLaneZ, personHairColor } from '@opsorama/objects';
+import { contactShadows, roomEnvironment } from '@opsorama/three';
+
+export const aquaticsPlugins = [roomEnvironment(.27), contactShadows({
+  floorY: 0,
+  footprints: {
+    worker: [.55, .44], 'lifeguard-chair': [.75, .75], 'life-ring-post': [.34, .34], 'deck-shower': [.32, .32],
+    'sun-lounger': [.68, 1.7], 'potted-plant': [.47, .47], 'tree-palm': [.48, .48], bench: [1.5, .45],
+    'pump-unit': [1.1, .65], 'sand-filter': [.75, .75], 'dosing-station': [1.35, .68], 'information-board': [.7, .4],
+  },
+})];
 
 /** What a lane is booked for, as reported by the host's booking or timetable source. */
 export type LaneUse = 'public' | 'club' | 'lessons' | 'closed';
@@ -133,20 +143,20 @@ export function laneLoop(laneIndex: number, fraction: number): Vec3[] {
 
 /** Floors, walls, plant room and deck furniture that do not depend on the snapshot. */
 export const aquaticsBase: readonly SceneNode[] = [
-  { id: 'ground', kind: 'ground', size: [46, 30], position: [0, 0, -1], color: '#e6edf3' },
-  decor('floor-hall', 'floor', v(0, -.5), { variant: 'tiles', footprint: [44, 22], color: '#e8eef1', interior: true }),
-  decor('floor-plant', 'floor', v(0, -12.6), { variant: 'concrete', footprint: [16, 3.6], interior: true }),
-  decor('terrace', 'terrain', v(13, 12.2), { variant: 'grass', footprint: [18, 3.4] }),
-  ...[-20, -16, -12, -8, 8, 12, 16, 20].map((x, i) => decor(`wall-back-${i}`, 'wall-segment', v(x, -14.4), { variant: 'window', color: '#e9eef2' })),
+  { id: 'ground', kind: 'ground', size: [46, 30], position: [0, 0, -1], color: '#aabdbd' },
+  decor('floor-hall', 'floor', v(0, -.5), { variant: 'tiles', footprint: [44, 22], color: '#d0dede', interior: true }),
+  decor('floor-plant', 'floor', v(0, -12.6), { variant: 'concrete', footprint: [16, 3.6], color: '#abb8bc', interior: true }),
+  decor('terrace', 'terrain', v(13, 12.2), { variant: 'grass', footprint: [18, 3.4], color: '#a0b58a' }),
+  ...[-20, -16, -12, -8, 8, 12, 16, 20].map((x, i) => decor(`wall-back-${i}`, 'wall-segment', v(x, -14.4), { variant: 'window', color: '#e1e9e3', materials: { trim: '#72888e' } })),
   ...[-4, 0, 4].map((x, i) => decor(`wall-plant-${i}`, 'wall-segment', v(x, -14.4), { color: '#d5dde5' })),
   ...[-6.1, 6.1].map((x, i) => decor(`wall-plant-side-${i}`, 'wall-segment', v(x, -12.6), { rotation: [0, Math.PI / 2, 0], scale: [.9, .55, 1], color: '#d5dde5' })),
   decor('pump-1', 'pump-unit', v(-2.6, -13.2)), decor('pump-2', 'pump-unit', v(-2.6, -11.8)),
   ...[0, 1, 2, 3].map(i => ({ id: `ladder-${i}`, kind: 'asset' as const, asset: 'pool-ladder', attachment: { nodeId: 'pool:main', anchor: `ladder-${i}` }, selectable: false })),
   ...([[-20.4, -7.4, Math.PI / 2], [-20.4, 7.4, Math.PI / 2], [8.4, -7.4, -Math.PI / 2], [8.4, 7.4, -Math.PI / 2], [17.6, 5.8, -Math.PI / 2]] as const).map(([x, z, yaw], i) => decor(`ring-${i}`, 'life-ring-post', v(x, z), { rotation: [0, yaw, 0], options: { surfaceLabel: { kind: 'text', text: `R${i + 1}`, color: '#2e7d5b' } } })),
   ...[0, 1].map(i => decor(`shower-${i}`, 'deck-shower', v(-18.6 + i * 1.2, 10.3))),
-  ...Array.from({ length: 6 }, (_, i) => decor(`lounger-${i}`, 'sun-lounger', v(6.6 + i * 1.2, 12.4), { variant: i % 3 === 2 ? 'flat' : 'reclined', rotation: [0, Math.PI, 0], color: i % 2 ? '#e0a03a' : '#2f8fb0' })),
-  ...Array.from({ length: 4 }, (_, i) => decor(`lounger-side-${i}`, 'sun-lounger', v(20.8, -2.6 + i * 1.2), { rotation: [0, -Math.PI / 2, 0], color: '#2f8fb0' })),
-  decor('umbrella-1', 'patio-umbrella', v(9.6, 12.4), { color: '#2f8fb0' }), decor('umbrella-2', 'patio-umbrella', v(13.2, 12.4), { color: '#e0a03a' }),
+  ...Array.from({ length: 6 }, (_, i) => decor(`lounger-${i}`, 'sun-lounger', v(6.6 + i * 1.2, 12.4), { variant: i % 3 === 2 ? 'flat' : 'reclined', rotation: [0, Math.PI, 0], color: i % 2 ? '#bf984a' : '#2b7485' })),
+  ...Array.from({ length: 4 }, (_, i) => decor(`lounger-side-${i}`, 'sun-lounger', v(20.8, -2.6 + i * 1.2), { rotation: [0, -Math.PI / 2, 0], color: '#2b7485' })),
+  decor('umbrella-1', 'patio-umbrella', v(9.6, 12.4), { color: '#2b7485' }), decor('umbrella-2', 'patio-umbrella', v(13.2, 12.4), { color: '#bf984a' }),
   ...([[-21, 12.2], [21.2, 9.6], [21.2, -8.2], [-21.2, -11]] as const).map(([x, z], i) => decor(`palm-${i}`, 'tree-palm', v(x, z))),
   ...([[-9, 9.4], [-3, 9.4], [3.2, 9.4], [9.8, -8.6], [18.6, -8.6]] as const).map(([x, z], i) => decor(`plant-${i}`, 'potted-plant', v(x, z))),
   ...[0, 1].map(i => decor(`bench-${i}`, 'bench', v(-12 + i * 6, 9.6), { rotation: [0, Math.PI, 0] })),
@@ -157,8 +167,8 @@ export const aquaticsBase: readonly SceneNode[] = [
 export function aquaticsNodes(snapshot: AquaticsSnapshot): SceneNode[] {
   const nodes: SceneNode[] = [...aquaticsBase];
   nodes.push(
-    { id: 'pool:main', entityId: 'main', kind: 'asset', asset: 'lap-pool', variant: snapshot.open ? 'open' : 'covered', position: MAIN_POOL, label: `${POOL_LABELS.main} · ${bathers(snapshot, 'main')} in water`, labelMode: 'active', selectable: true },
-    { id: 'pool:teaching', entityId: 'teaching', kind: 'asset', asset: 'wading-pool', variant: snapshot.teaching.fountain ? 'fountain' : 'still', position: TEACHING_POOL, label: `${POOL_LABELS.teaching} · ${snapshot.teaching.bathers} in water`, labelMode: 'active', selectable: true },
+    { id: 'pool:main', entityId: 'main', kind: 'asset', asset: 'lap-pool', variant: snapshot.open ? 'open' : 'covered', position: MAIN_POOL, materials: { liquid: '#2184b4', structure: '#d8d6ca', screen: '#173d5c' }, label: `${POOL_LABELS.main} · ${bathers(snapshot, 'main')} in water`, labelMode: 'active', selectable: true },
+    { id: 'pool:teaching', entityId: 'teaching', kind: 'asset', asset: 'wading-pool', variant: snapshot.teaching.fountain ? 'fountain' : 'still', position: TEACHING_POOL, materials: { liquid: '#369da8', structure: '#d8d6ca' }, label: `${POOL_LABELS.teaching} · ${snapshot.teaching.bathers} in water`, labelMode: 'active', selectable: true },
   );
   snapshot.lanes.forEach((session, i) => {
     const use = LANE_USE[session.use];
@@ -198,7 +208,7 @@ export function aquaticsNodes(snapshot: AquaticsSnapshot): SceneNode[] {
 }
 
 export function createAquaticsStore(scenario: AquaticsScenario = 'afternoon'): SceneStore {
-  return createSceneStore({ schemaVersion: 1, nodes: aquaticsNodes(SCENARIOS[scenario]) }, { zoom: 1.15 });
+  return createSceneStore({ schemaVersion: 1, nodes: aquaticsNodes(SCENARIOS[scenario]) }, { zoom: 1.15, lighting: 'daylight', ambientOcclusion: true });
 }
 /** Replace with a confirmed host snapshot. Nothing in the UI changes bookings or rotas optimistically. */
 export function applyAquaticsSnapshot(store: SceneStore, snapshot: AquaticsSnapshot): void { store.replace(aquaticsNodes(snapshot)); }

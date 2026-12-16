@@ -57,6 +57,23 @@ describe('research-informed facility composition', () => {
     expect(HALL_ROW_Z[1] - HALL_ROW_Z[0] - .93).toBeCloseTo(1.8); expect(HALL_ROW_Z[2] - HALL_ROW_Z[1] - .93).toBeCloseTo(1.2);
     for (let slot = 0; slot < 32; slot++) { const [x, , z] = rackLocalPosition(slot); expect(Math.abs(x) + .43).toBeLessThan(10); expect(Math.abs(z) + .465).toBeLessThan(9); }
   });
+  it('keeps the raised-floor finish flush with the rack bases and enables outdoor shadows', () => {
+    const store = makeDatacenterStore();
+    const { nodes, settings } = store.getSnapshot();
+    expect(settings).toMatchObject({ shadows: true, ambientOcclusion: true });
+    for (const room of datacenterRooms.filter(room => room.kind === 'hall')) {
+      const tiles = nodes.find(node => node.id === `${room.id}-tiles`)!;
+      expect(tiles).toMatchObject({ parentId: room.id, asset: 'floor', selectable: false });
+      const tileHeight = tiles.position![1];
+      for (const node of nodes) {
+        if (node.parentId === room.id && node.kind === 'asset' && node.asset === 'equipment-cabinet') {
+          expect(Math.abs(node.position![1] - tileHeight), node.id).toBeLessThan(.005);
+        }
+      }
+    }
+    store.dispose();
+  });
+
   it('room focus and recovery keep every room open with all records, counts and source identities', () => {
     const store = makeDatacenterStore(); updateDatacenter(store, 24, 6, false);
     const ids = store.getSnapshot().nodes.filter(node => !node.id.startsWith('alert-')).map(node => [node.id, node.entityId]);

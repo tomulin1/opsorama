@@ -9,7 +9,8 @@ import { useDataset, useSource } from '@opsorama/react/data';
 import { applyDatacenterState, datacenterRecords, datacenterRoomForNode, datacenterSnapshot, makeDatacenterStore, setDatacenterRoom, updateDatacenter, type DatacenterFacilityState, type DatacenterMode } from '../../../examples/datacenter-data';
 import { createDatacenterLive } from '../../../examples/datacenter-live';
 import { DatacenterViewport } from './DatacenterViewport';
-import { catalogAssets } from '@opsorama/objects';
+import { datacenterPlugins } from '../../../examples/datacenter-facility';
+import { exampleAssets } from '../../../examples/appearance';
 import { HudNodePreview } from '../example-hud';
 
 const DEFAULT_ZOOM = 1.05;
@@ -97,7 +98,7 @@ export function DatacenterDashboard() {
   // An alert marker has no geometry; the inspector shows a copy of the equipment it is attached to.
   const previewId = state.incidents.find(incident => `alert-${incident.id}` === selected)?.nodeId ?? (selected?.startsWith('alert-') ? null : selected);
   const preview = store ? <DashboardProvider store={store}><HudNodePreview nodeId={previewId} /></DashboardProvider> : null;
-  const scene = store ? <DashboardProvider store={store}><SceneCanvas assets={catalogAssets} className="datacenter-canvas" wheelZoom onReady={onReady} onError={onError} /></DashboardProvider> : null;
+  const scene = store ? <DashboardProvider store={store}><SceneCanvas assets={exampleAssets} className="datacenter-canvas" plugins={datacenterPlugins} wheelZoom onReady={onReady} onError={onError} /></DashboardProvider> : null;
   return <main className="hud-page datacenter-page"><SiteHeader /><DatacenterViewport
     store={store} scene={scene} preview={preview} ports={ports} modules={modules} motion={motion} zoom={zoom}
     facility={state} freshness={freshness} room={room} rackPage={rackPage} selected={selected} error={error} rendererRef={renderer}

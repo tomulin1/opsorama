@@ -11,13 +11,13 @@ import type { SceneRenderer } from '@opsorama/three';
 import { SiteHeader } from '@/components/toolkit/SiteHeader';
 import { HudMetrics, HudZoom, MetricSizeControl, useHudMetricSize } from '../example-hud';
 import { SCENARIOS, SITE_NAME, warehouseMetrics, type WarehouseScenario } from './model';
-import { DEFAULT_ZOOM, warehouseNodes, createWarehouseStore } from './scene';
+import { DEFAULT_ZOOM, warehouseNodes, createWarehouseStore, warehousePlugins } from './scene';
 import {
   DockTable, FleetList, LoadTable, StorageChips,
   WarehouseLibrary, WarehouseSidePanel, warehouseHudMetrics, type WarehouseSidePanelId,
 } from './components';
 import '@opsorama/ui/styles.css';
-import { catalogAssets } from '@opsorama/objects';
+import { exampleAssets } from '../../../examples/appearance';
 
 const SCENARIO_LABELS: Readonly<Record<WarehouseScenario, string>> = { inbound: 'Morning inbound peak', dispatch: 'Afternoon dispatch wave', night: 'Night replenishment' };
 const SCENARIO_NOTES: Readonly<Record<WarehouseScenario, string>> = {
@@ -64,7 +64,7 @@ function WarehouseViewport() {
 
   return <section className="wh-viewport hud-viewport" aria-label="Distribution centre" data-expanded={expanded} data-metric-size={metricSize} data-panels-visible={panelsVisible} data-left-panel={leftPanel ?? 'none'} data-side-panel={sidePanel ?? 'none'}>
     {/* The scene stays mounted, so toggling or expanding panels never remounts the canvas. */}
-    <div className="hud-scene-surface"><SceneCanvas assets={catalogAssets} className="hud-canvas" wheelZoom onReady={onReady} /></div>
+    <div className="hud-scene-surface"><SceneCanvas assets={exampleAssets} className="hud-canvas" plugins={warehousePlugins} wheelZoom onReady={onReady} /></div>
 
     {panelsVisible && <div className="hud-top">
       <DataPanel className="hud-navigation" label="Distribution centre navigation" density="compact" slots={{ header: <div className="hud-navigation-heading"><span className="hud-symbol dp-tone" data-tone="info"><Warehouse size={24} /></span><div className="hud-navigation-title"><span className="hud-eyebrow">DOMAIN 02 / WAREHOUSING</span><h1>{SITE_NAME}</h1></div><button type="button" className="hud-icon-button" aria-label={expanded ? 'Exit expanded view' : 'Expand viewport'} onClick={() => setExpanded(value => !value)}>{expanded ? <Minimize2 size={17} /> : <Maximize2 size={17} />}</button></div> }}>
@@ -100,7 +100,7 @@ function WarehouseViewport() {
     </DataPanel>}
 
     <div className="hud-viewport-controls">
-      <HudZoom rendererRef={renderer} defaultZoom={DEFAULT_ZOOM} />
+      <HudZoom rendererRef={renderer} defaultZoom={DEFAULT_ZOOM} plugins={warehousePlugins} />
       <DataPanel className="hud-viewport-toolbar" label="Viewport controls" density="compact">
         <div className="hud-toolbar-group"><button type="button" aria-pressed={leftPanel === 'docks' && panelsVisible} onClick={() => toggleLeft('docks')}><Truck size={14} />Docks</button><button type="button" aria-pressed={leftPanel === 'loads' && panelsVisible} onClick={() => toggleLeft('loads')}><PackageCheck size={14} />Loads</button><button type="button" aria-pressed={leftPanel === 'storage' && panelsVisible} onClick={() => toggleLeft('storage')}><Boxes size={14} />Storage</button><button type="button" aria-pressed={leftPanel === 'fleet' && panelsVisible} onClick={() => toggleLeft('fleet')}><Forklift size={14} />Fleet</button><button type="button" aria-pressed={leftPanel === 'about' && panelsVisible} onClick={() => toggleLeft('about')}><Info size={14} />Info</button><button type="button" aria-pressed={sidePanel === 'alerts' && panelsVisible} onClick={() => toggleSide('alerts')}><AlertTriangle size={14} />Alerts</button></div>
         <MetricSizeControl size={metricSize} onChange={setMetricSize} />

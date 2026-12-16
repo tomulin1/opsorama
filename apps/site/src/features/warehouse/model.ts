@@ -54,18 +54,18 @@ export const RULES = Object.freeze({ graceMinutes: 15, yardDwellMinutes: 45, put
 
 export const AREAS: readonly Area[] = [
   { id: 'yard', label: 'Truck yard & gate', short: 'Yard', color: '#d5d9de', purpose: 'Gatehouse check-in, 16 dock doors on one front (U-flow), eight waiting stalls and a container drop area.' },
-  { id: 'inbound', label: 'Receiving', short: 'Receiving', rect: [-48, -14, 3.5, 12], color: '#dbe7f4', purpose: 'Doors D01–D08: unload, check against the ASN, label and stage pallets in the door lane until a forklift puts them away.' },
-  { id: 'returns', label: 'Returns', short: 'Returns', rect: [-14, -4, 3.5, 12], color: '#f2e2e5', purpose: 'Store returns are inspected, put back to stock, reworked or held in quarantine.' },
-  { id: 'office', label: 'Dock office', short: 'Office', rect: [-4, 4, 3.5, 12], color: '#e9e6f3', purpose: 'Shift lead, dock scheduling and driver paperwork.' },
-  { id: 'charging', label: 'MHE charging & service', short: 'Charging', rect: [4, 14, 3.5, 12], color: '#f1ead6', purpose: 'Battery charging for forklifts and reach trucks, and a service bay for tagged-out trucks.' },
-  { id: 'outbound', label: 'Dispatch', short: 'Dispatch', rect: [14, 48, 3.5, 12], color: '#e0efdf', purpose: 'Doors D09–D16: picked pallets are wrapped and staged in the door lane of their load, then loaded in drop order.' },
-  { id: 'chilled', label: 'Chilled chamber', short: 'Chilled', rect: [-48, -30, -18, 0], color: '#d4eaf1', purpose: 'Insulated room at +2…+4 °C with two reserve aisles for dairy and fresh products.' },
-  { id: 'hazmat', label: 'Hazardous goods cage', short: 'Hazmat', rect: [-48, -39, -34, -21], color: '#f6dfd3', purpose: 'Fenced, ventilated store for flammable and corrosive cleaning chemicals in IBCs and drums.' },
-  { id: 'bulk', label: 'Bulk & empty pallets', short: 'Bulk', rect: [-39, -30, -34, -21], color: '#ebe5d9', purpose: 'Block-stacked fast movers and the empty pallet store.' },
-  { id: 'reserve', label: 'Reserve racking', short: 'Reserve', rect: [-29, 12.5, -34, 0], color: '#e3e8ed', purpose: 'Seven wide aisles of selective pallet racking. Level 0 is the case-pick face, levels 1–2 hold reserve pallets; fast movers sit in the bays nearest the dock.' },
-  { id: 'each-pick', label: 'Each picking', short: 'Each pick', rect: [13.5, 31, -17, 0], color: '#e4efe8', purpose: 'Carton flow racks and shelving for small items, picked into totes on picking carts and inducted onto the conveyor.' },
-  { id: 'sortation', label: 'AMR sortation', short: 'Sortation', rect: [31, 48, -17, 0], color: '#e7e8f4', purpose: 'Mobile robots carry totes to put walls that consolidate store and online orders; parcels leave the conveyor into roll cages.' },
-  { id: 'packing', label: 'Packing & VAS', short: 'Packing', rect: [13.5, 48, -34, -17], color: '#f2ebdd', purpose: 'Seven pack benches along the conveyor, value-added services (labelling, kitting) and a secure cage for high-value goods.' },
+  { id: 'inbound', label: 'Receiving', short: 'Receiving', rect: [-48, -14, 3.5, 12], color: '#b2bfc5', purpose: 'Doors D01–D08: unload, check against the ASN, label and stage pallets in the door lane until a forklift puts them away.' },
+  { id: 'returns', label: 'Returns', short: 'Returns', rect: [-14, -4, 3.5, 12], color: '#bab0ad', purpose: 'Store returns are inspected, put back to stock, reworked or held in quarantine.' },
+  { id: 'office', label: 'Dock office', short: 'Office', rect: [-4, 4, 3.5, 12], color: '#b8b7bd', purpose: 'Shift lead, dock scheduling and driver paperwork.' },
+  { id: 'charging', label: 'MHE charging & service', short: 'Charging', rect: [4, 14, 3.5, 12], color: '#c7ba9b', purpose: 'Battery charging for forklifts and reach trucks, and a service bay for tagged-out trucks.' },
+  { id: 'outbound', label: 'Dispatch', short: 'Dispatch', rect: [14, 48, 3.5, 12], color: '#acb9aa', purpose: 'Doors D09–D16: picked pallets are wrapped and staged in the door lane of their load, then loaded in drop order.' },
+  { id: 'chilled', label: 'Chilled chamber', short: 'Chilled', rect: [-48, -30, -18, 0], color: '#b2c8ce', purpose: 'Insulated room at +2…+4 °C with two reserve aisles for dairy and fresh products.' },
+  { id: 'hazmat', label: 'Hazardous goods cage', short: 'Hazmat', rect: [-48, -39, -34, -21], color: '#bfa49a', purpose: 'Fenced, ventilated store for flammable and corrosive cleaning chemicals in IBCs and drums.' },
+  { id: 'bulk', label: 'Bulk & empty pallets', short: 'Bulk', rect: [-39, -30, -34, -21], color: '#bcb7aa', purpose: 'Block-stacked fast movers and the empty pallet store.' },
+  { id: 'reserve', label: 'Reserve racking', short: 'Reserve', rect: [-29, 12.5, -34, 0], color: '#bcbeb9', purpose: 'Seven wide aisles of selective pallet racking. Level 0 is the case-pick face, levels 1–2 hold reserve pallets; fast movers sit in the bays nearest the dock.' },
+  { id: 'each-pick', label: 'Each picking', short: 'Each pick', rect: [13.5, 31, -17, 0], color: '#b1bdb1', purpose: 'Carton flow racks and shelving for small items, picked into totes on picking carts and inducted onto the conveyor.' },
+  { id: 'sortation', label: 'AMR sortation', short: 'Sortation', rect: [31, 48, -17, 0], color: '#b5b8c2', purpose: 'Mobile robots carry totes to put walls that consolidate store and online orders; parcels leave the conveyor into roll cages.' },
+  { id: 'packing', label: 'Packing & VAS', short: 'Packing', rect: [13.5, 48, -34, -17], color: '#c6bdad', purpose: 'Seven pack benches along the conveyor, value-added services (labelling, kitting) and a secure cage for high-value goods.' },
 ];
 
 export const DOCKS: readonly Dock[] = Array.from({ length: 16 }, (_, i) => ({ id: `D${String(i + 1).padStart(2, '0')}` as DockId, side: i < 8 ? 'inbound' : 'outbound', x: i < 8 ? -46 + i * 4 : 18 + (i - 8) * 4 }));

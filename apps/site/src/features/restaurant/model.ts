@@ -1,5 +1,6 @@
 import { BOOTH, DINING_SEATS, DINING_TABLE, SERVING_PLATES, personHairColor } from '@opsorama/objects';
 import { createSceneStore, type AssetNode, type NodeRoute, type SceneNode, type SceneStore, type Vec3, type VisualState } from '@opsorama/core';
+import { contactShadows, roomEnvironment } from '@opsorama/three';
 import { closeWallJoints } from '../example-walls';
 import { HAND_OFF, actorPose, compileService, platesAt, routeAtPhase, type FloorPoint, type PlateRest, type ServiceActor, type ServiceCycle, type ServicePlan, type ServiceStop } from './service';
 
@@ -130,6 +131,15 @@ export function stationState(snapshot: RestaurantSnapshot, station: StationId): 
   return tickets.length ? 'busy' : 'normal';
 }
 
+export const restaurantPlugins = [roomEnvironment(.24), contactShadows({
+  floorY: 0,
+  footprints: {
+    worker: [.55, .44], chef: [.55, .44], 'dining-table': [1.5, 1.5], 'booth-seating': [1.4, 1.7],
+    'bar-counter': [3, 1.7], 'bar-stool': [.42, .42], 'host-stand': [.65, .5], bench: [1.5, .45],
+    'kitchen-station': [1.7, .8], 'pizza-oven': [1.45, 1.2], 'heated-pass': [1.7, .65],
+    'dish-machine': [1, .7], 'walk-in-cooler': [2, 1.4], 'pickup-shelf': [1.6, .6], 'potted-plant': [.47, .47],
+  },
+})];
 const v = (x: number, z: number, y = 0): Vec3 => [x, y, z];
 const GUEST_TONES = ['#6489d6', '#d08b5b', '#7fae8e', '#b07cc6', '#e0b44c', '#5f9fb8', '#c46b6b', '#8a9bb0'] as const;
 const SERVER = '#2f3e4f';
@@ -385,14 +395,14 @@ export function serviceNodes(snapshot: RestaurantSnapshot, phase: number): Asset
 
 /** Floors, fixtures and decoration that do not depend on the service snapshot. */
 export const restaurantBase: readonly SceneNode[] = closeWallJoints([
-  { id: 'ground', kind: 'ground', size: [34, 22], position: [0, 0, -1.6], color: '#e9edf2' },
-  decor('floor-dining', 'floor', v(0, -.3), { variant: 'wood', footprint: [30, 8.6], interior: true }),
-  decor('floor-kitchen', 'floor', v(-7.5, -7.9), { variant: 'tiles', footprint: [15, 6.6], interior: true }),
-  decor('floor-bar', 'floor', v(7.5, -7.9), { variant: 'wood', footprint: [15, 6.6], interior: true }),
-  decor('terrace', 'terrain', v(-6.5, 6.1), { variant: 'pavers', footprint: [17, 3.6] }),
-  decor('umbrella-1', 'patio-umbrella', v(-9.25, 6.1), { color: '#d9644a' }),
-  decor('umbrella-2', 'patio-umbrella', v(-4.75, 6.1), { color: '#3d8a6e' }),
-  decor('umbrella-3', 'patio-umbrella', v(-13.9, 6.1), { variant: 'closed', color: '#d9644a' }),
+  { id: 'ground', kind: 'ground', size: [34, 22], position: [0, 0, -1.6], color: '#b5afa4' },
+  decor('floor-dining', 'floor', v(0, -.3), { variant: 'wood', footprint: [30, 8.6], color: '#b08b65', interior: true }),
+  decor('floor-kitchen', 'floor', v(-7.5, -7.9), { variant: 'tiles', footprint: [15, 6.6], color: '#c4c6be', interior: true }),
+  decor('floor-bar', 'floor', v(7.5, -7.9), { variant: 'wood', footprint: [15, 6.6], color: '#987052', interior: true }),
+  decor('terrace', 'terrain', v(-6.5, 6.1), { variant: 'pavers', footprint: [17, 3.6], color: '#bcaa95' }),
+  decor('umbrella-1', 'patio-umbrella', v(-9.25, 6.1), { color: '#a65240' }),
+  decor('umbrella-2', 'patio-umbrella', v(-4.75, 6.1), { color: '#456b56' }),
+  decor('umbrella-3', 'patio-umbrella', v(-13.9, 6.1), { variant: 'closed', color: '#a65240' }),
   { id: 'menu-board', kind: 'asset', asset: 'menu-board', position: v(3.6, 6.2), rotation: [0, -.35, 0], label: 'Menu board', labelMode: 'active', selectable: true, options: { surfaceLabel: { kind: 'text', layout: 'multiline', text: "TODAY'S SPECIALS\nBurrata  9.5\nRibeye  29\nDiavola  13\nTiramisu  7", color: '#eef1f2' } } },
   decor('cargo-bike', 'cargo-bike', v(8.5, 7.4), { rotation: [0, Math.PI / 2, 0], variant: 'operated' }),
   ...([[.7, 3.4], [-14.4, 3.4], [14.4, 3.4], [14.4, -4.2], [.6, -10.6], [3.4, -1.6], [7.4, -1.6]] as const).map(([x, z], i) => decor(`plant-${i}`, 'potted-plant', v(x, z))),
@@ -400,15 +410,15 @@ export const restaurantBase: readonly SceneNode[] = closeWallJoints([
   { id: 'equipment:dish', kind: 'asset', asset: 'dish-machine', position: v(-9.9, -6), rotation: [0, Math.PI, 0], label: 'Dish machine', labelMode: 'active', selectable: true },
   decor('bench', 'bench', v(13.4, -2.6), { rotation: [0, -Math.PI / 2, 0] }),
   // Back and side walls frame the interior; the camera side stays open like a cutaway.
-  ...[-13, -9, -5, -1, 3, 7, 11].map((x, i) => decor(`wall-back-${i}`, 'wall-segment', v(x, -11.3), { variant: x > 1 && x < 9 ? 'solid' : 'window', color: '#efe7dc' })),
-  decor('wall-back-7', 'wall-segment', v(14, -11.3), { scale: [.5, 1, 1], color: '#efe7dc' }),
+  ...[-13, -9, -5, -1, 3, 7, 11].map((x, i) => decor(`wall-back-${i}`, 'wall-segment', v(x, -11.3), { variant: x > 1 && x < 9 ? 'solid' : 'window', color: x > 1 && x < 9 ? '#63776b' : '#e5d7bf', materials: { trim: '#755e4c' } })),
+  decor('wall-back-7', 'wall-segment', v(14, -11.3), { scale: [.5, 1, 1], color: '#e5d7bf' }),
   // The left wall runs without gaps from the back wall (z −11.2) to the terrace (z 3.4).
-  ...[-9.2, -5.2, -1.2, 2.1].map((z, i) => decor(`wall-left-${i}`, 'wall-segment', v(-15.08, z), { variant: i === 0 ? 'door' : 'window', rotation: [0, Math.PI / 2, 0], color: '#efe7dc', ...(i === 3 ? { scale: [.65, 1, 1] as Vec3 } : {}) })),
+  ...[-9.2, -5.2, -1.2, 2.1].map((z, i) => decor(`wall-left-${i}`, 'wall-segment', v(-15.08, z), { variant: i === 0 ? 'door' : 'window', rotation: [0, Math.PI / 2, 0], color: '#e5d7bf', materials: { trim: '#755e4c' }, ...(i === 3 ? { scale: [.65, 1, 1] as Vec3 } : {}) })),
   // Low kitchen partitions leave the pass and the aisles open.
   decor('partition-1', 'wall-segment', v(-13, -4.75), { scale: [1, .42, 1], color: '#d9c7b4' }),
   decor('partition-2', 'wall-segment', v(-9.6, -4.75), { scale: [.6, .42, 1], color: '#d9c7b4' }),
   decor('partition-3', 'wall-segment', v(-3.3, -4.75), { scale: [1, .42, 1], color: '#d9c7b4' }),
-  ...[5.8, 6.6, 7.4, 8.2].map((x, i) => decor(`stool:${i}`, 'bar-stool', v(x, -7.85))),
+  ...[5.8, 6.6, 7.4, 8.2].map((x, i) => decor(`stool:${i}`, 'bar-stool', v(x, -7.85), { color: '#687a59' })),
 ]);
 
 /**
@@ -422,7 +432,7 @@ export function restaurantNodes(snapshot: RestaurantSnapshot, phase = 0): SceneN
   for (const layout of TABLE_LAYOUT) {
     const session = snapshot.tables.find(table => table.tableId === layout.id) ?? free(layout.id), status = TABLE_STATUS[session.status];
     const seated = covers(snapshot, layout.id);
-    nodes.push({ id: `table:${layout.id}`, entityId: layout.id, kind: 'asset', asset: layout.asset, ...(layout.variant ? { variant: layout.variant } : {}), position: v(...layout.position), ...(layout.rotation ? { rotation: [0, layout.rotation, 0] as Vec3 } : {}), count: seated, state: status.state, label: `${layout.label} · ${status.label}`, labelMode: 'active', selectable: true });
+    nodes.push({ id: `table:${layout.id}`, entityId: layout.id, kind: 'asset', asset: layout.asset, ...(layout.variant ? { variant: layout.variant } : {}), position: v(...layout.position), ...(layout.rotation ? { rotation: [0, layout.rotation, 0] as Vec3 } : {}), count: seated, color: layout.asset === 'booth-seating' ? '#873f3d' : '#6e7954', state: status.state, label: `${layout.label} · ${status.label}`, labelMode: 'active', selectable: true });
     // Guests sit on the seat anchors; their feet return to the floor below the 0.52 m seat height.
     if (isOccupied(session)) for (let seat = 0; seat < seated; seat++) nodes.push({ id: `guest:${layout.id}:${seat}`, materials: { hair: personHairColor(`guest:${layout.id}:${seat}`) }, kind: 'asset', asset: GUEST_ASSETS[tone % GUEST_ASSETS.length], ...((tone >> 1) % 2 ? {} : FEMININE), variant: 'seated', color: GUEST_TONES[tone++ % GUEST_TONES.length], attachment: { nodeId: `table:${layout.id}`, anchor: `seat-${seat}` }, position: [0, -.52, 0], selectable: false });
   }
@@ -434,7 +444,7 @@ export function restaurantNodes(snapshot: RestaurantSnapshot, phase = 0): SceneN
     station('pizza', 'pizza-oven', v(-8.2, -9.8), { options: { heatEnabled: snapshot.open } }),
     station('cold', 'kitchen-station', v(-4.4, -10.2), { variant: 'prep', color: '#d9e8e1' }),
     station('pass', 'heated-pass', v(-6.5, -5.4), { options: { heatEnabled: snapshot.open }, count: 0, color: '#3a4c60' }),
-    station('bar', 'bar-counter', v(7, -8.6)),
+    station('bar', 'bar-counter', v(7, -8.6), { color: '#3b5048' }),
     station('pickup', 'pickup-shelf', v(14, .6), { rotation: [0, -Math.PI / 2, 0], count: Math.min(PICKUP_CAPACITY, pickupReady), color: '#3d8a6e', options: { surfaceLabel: { kind: 'text', text: 'PICKUP', color: '#ffffff' } } }),
     { id: 'equipment:espresso', kind: 'asset', asset: 'espresso-machine', attachment: { nodeId: 'station:bar', anchor: 'top' }, options: { heatEnabled: snapshot.open }, selectable: false },
     { id: 'equipment:cooler', entityId: 'cooler', kind: 'asset', asset: 'walk-in-cooler', position: v(-1.5, -9.6), state: snapshot.cooler.celsius > snapshot.cooler.limit ? 'warning' : 'normal', label: 'Walk-in cooler', labelMode: 'active', selectable: true, options: { surfaceLabel: { kind: 'text', text: `${snapshot.cooler.celsius.toFixed(1)} °C`, color: snapshot.cooler.celsius > snapshot.cooler.limit ? '#ffd27a' : '#bff3df', background: '#102438' } } },
@@ -467,7 +477,7 @@ export function restaurantNodes(snapshot: RestaurantSnapshot, phase = 0): SceneN
 }
 
 export function createRestaurantStore(scenario: RestaurantScenario = 'rush'): SceneStore {
-  return createSceneStore({ schemaVersion: 1, nodes: restaurantNodes(SCENARIOS[scenario]) }, { zoom: 1.05 });
+  return createSceneStore({ schemaVersion: 1, nodes: restaurantNodes(SCENARIOS[scenario]) }, { zoom: 1.05, lighting: 'dusk', ambientOcclusion: true });
 }
 /** Replace with a confirmed host snapshot. Nothing in the UI changes the service state optimistically. */
 export function applyRestaurantSnapshot(store: SceneStore, snapshot: RestaurantSnapshot): void { store.replace(restaurantNodes(snapshot)); }
