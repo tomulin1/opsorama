@@ -1,5 +1,9 @@
 import { expect, test } from './fixtures';
 
+// Ground, two building shells, two pads and a path. The Workshop interior adds three nodes.
+const exteriorNodes = 'Rendered nodes: 6';
+const exteriorAndWorkshopNodes = 'Rendered nodes: 9';
+
 test('building types have distinct exteriors and preserve dimensions, cutaway, snippets and remount state', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await page.goto('/docs/objects/building'); await expect(page.locator('canvas')).toHaveCount(1);
@@ -61,45 +65,47 @@ test('building catalog opens an isolated lazy interior and exports matching nati
 
 test('native building scenes defer interiors, select children, release resources and remount', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
+  const renderedNodes = page.getByTestId('rendered-objects');
   for (const adapter of ['React', 'Vue', 'JavaScript']) {
     await page.goto(`/examples/buildings?adapter=${adapter.toLowerCase()}`); await expect(page.locator('canvas')).toHaveCount(1);
     // Every adapter renders the same scene, so the page shows no framework switcher; ?adapter= picks the source.
     await expect(page.getByRole('button', { name: 'Vue', exact: true })).toHaveCount(0);
-    await expect(page.getByTestId('rendered-objects')).toHaveText('Rendered nodes: 3');
+    await expect(renderedNodes).toHaveText(exteriorNodes);
     await expect(page.getByTestId('geometry-resources')).not.toHaveText('Geometry resources: 0');
     const closedGeometry = await page.getByTestId('geometry-resources').textContent();
     await expect(page.getByTestId('workshop-state')).toHaveText('closed · idle');
     await page.getByRole('button', { name: 'Open Workshop', exact: true }).click();
-    await expect(page.getByTestId('workshop-state')).toHaveText('open · ready'); await expect(page.getByTestId('rendered-objects')).toHaveText('Rendered nodes: 6');
+    await expect(page.getByTestId('workshop-state')).toHaveText('open · ready'); await expect(renderedNodes).toHaveText(exteriorAndWorkshopNodes);
     await page.getByRole('button', { name: 'Empty tote', exact: true }).click(); await expect(page.getByRole('status')).toHaveText('Selected: Empty tote');
     await page.getByLabel('Workshop building type', { exact: true }).selectOption('distribution-center');
-    await expect(page.getByRole('status')).toHaveText('Selected: Empty tote'); await expect(page.getByTestId('rendered-objects')).toHaveText('Rendered nodes: 6');
+    await expect(page.getByRole('status')).toHaveText('Selected: Empty tote'); await expect(renderedNodes).toHaveText(exteriorAndWorkshopNodes);
     await page.getByLabel('Workshop building type', { exact: true }).selectOption('workshop');
     await expect(page.getByRole('button', { name: 'Select Empty tote', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Change palette', exact: true }).click();
-    await expect(page.getByRole('status')).toHaveText('Selected: Empty tote'); await expect(page.getByTestId('rendered-objects')).toHaveText('Rendered nodes: 6');
+    await expect(page.getByRole('status')).toHaveText('Selected: Empty tote'); await expect(renderedNodes).toHaveText(exteriorAndWorkshopNodes);
     await page.getByRole('button', { name: 'Close Workshop', exact: true }).click();
-    await expect(page.getByRole('status')).toHaveText('Selected: none'); await expect(page.getByTestId('rendered-objects')).toHaveText('Rendered nodes: 3');
+    await expect(page.getByRole('status')).toHaveText('Selected: none'); await expect(renderedNodes).toHaveText(exteriorNodes);
     await expect(page.getByTestId('geometry-resources')).toHaveText(closedGeometry!);
     await expect(page.getByRole('button', { name: 'Empty tote', exact: true })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Select Empty tote', exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: 'Open Office', exact: true }).click(); await expect(page.getByTestId('office-state')).toHaveText('open · ready');
     await page.getByRole('button', { name: 'Office desk', exact: true }).click(); await expect(page.getByRole('status')).toHaveText('Selected: Office desk');
     await page.getByRole('button', { name: 'Unmount scene', exact: true }).click(); await expect(page.locator('canvas')).toHaveCount(0); await expect(page.locator('.kit-node-label')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Mount scene', exact: true }).click(); await expect(page.getByTestId('rendered-objects')).toHaveText('Rendered nodes: 3');
+    await page.getByRole('button', { name: 'Mount scene', exact: true }).click(); await expect(renderedNodes).toHaveText(exteriorNodes);
   }
   await page.setViewportSize({ width: 390, height: 844 }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.getByRole('button', { name: 'Open Workshop', exact: true }).click(); await expect(page.getByTestId('rendered-objects')).toHaveText('Rendered nodes: 6');
+  await page.getByRole('button', { name: 'Open Workshop', exact: true }).click(); await expect(renderedNodes).toHaveText(exteriorAndWorkshopNodes);
   await page.screenshot({ path: 'artifacts/building-mobile.png', fullPage: true }); expect(errors).toEqual([]);
 });
 
 test('mouse peek stays open inside shell bounds and closes on exit while explicit opening pins it', async ({ page }) => {
-  await page.goto('/examples/buildings'); await expect(page.getByTestId('rendered-objects')).toHaveText('Rendered nodes: 3');
+  const renderedNodes = page.getByTestId('rendered-objects');
+  await page.goto('/examples/buildings'); await expect(renderedNodes).toHaveText(exteriorNodes);
   // The projected Workshop label lies over the original roof silhouette.
   const label = page.getByRole('button', { name: 'Select Workshop', exact: true }); await expect(label).toBeVisible();
   const bounds = await label.boundingBox(); if (!bounds) throw new Error('Missing building label.');
   await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height + 28);
-  await expect(page.getByTestId('workshop-state')).toHaveText('peek · ready'); await expect(page.getByTestId('rendered-objects')).toHaveText('Rendered nodes: 6');
+  await expect(page.getByTestId('workshop-state')).toHaveText('peek · ready'); await expect(renderedNodes).toHaveText(exteriorAndWorkshopNodes);
   await page.mouse.move(bounds.x + bounds.width / 2 + 10, bounds.y + bounds.height + 38);
   await expect(page.getByTestId('workshop-state')).toHaveText('peek · ready');
   await page.mouse.move(5, 5); await expect(page.getByTestId('workshop-state')).toHaveText('closed · ready');
