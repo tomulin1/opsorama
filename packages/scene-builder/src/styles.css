@@ -74,7 +74,6 @@
   .sb-toolbar-group > button svg { width: 13px; height: 13px; }
   .sb-motion { margin-left: auto; }
 }
-@media (max-width: 400px) { .sb-zoom .zc-caption { display: none; } }
 
 /* Node labels drawn by the renderer (.kit-node-label buttons in the label layer). */
 .sb-viewport .kit-scene-labels .kit-node-label { position: absolute; top: -28px; left: 0; pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; border-radius: 9px; background: color-mix(in srgb, #263c59 84%, transparent); border: 1px solid color-mix(in srgb, #fff 22%, transparent); box-shadow: 0 6px 16px color-mix(in srgb, #263c59 25%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); font: 700 11px/14px "Segoe UI", Arial, sans-serif; color: #fff; padding: 5px 10px 5px 8px; white-space: nowrap; transition: background .12s; }

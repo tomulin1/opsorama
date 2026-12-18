@@ -7,7 +7,7 @@ import { catalogAssets } from '@opsorama/objects';
 /** Zoom buttons, reset and the frame rate of the builder's renderer, in the bottom bar. */
 export function BuilderZoom({ rendererRef, defaultZoom }: { rendererRef: RefObject<SceneRenderer | null>; defaultZoom: number }) {
   const zoom = useSceneZoom(), fps = useRendererFps(rendererRef, true);
-  return <ZoomControl {...zoom} className="sb-zoom" step={.2} reset onReset={() => zoom.onChange(defaultZoom)} caption="Zoom" fps={fps} labels={{ group: 'Camera zoom' }} />;
+  return <ZoomControl {...zoom} className="sb-zoom" step={.2} reset onReset={() => zoom.onChange(defaultZoom)} fps={fps} labels={{ group: 'Camera zoom' }} />;
 }
 
 /** A live 3D copy of the inspected node at the top of the inspector; nothing for a node without geometry. */

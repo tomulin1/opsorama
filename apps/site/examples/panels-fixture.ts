@@ -18,7 +18,7 @@ export function panelSample(sample: PanelSample, onSelect: (id: string) => void,
     capacity: { title: 'CapacityCard', meter: { label: 'Reading', value: sample.value, max: 100, unit: 'units' }, state: sample.state },
     // Three standalone toolbar variants of one controlled value.
     zoom: [
-      { value: sample.zoom ?? 1, onChange: onZoom, step: .25, reset: true, caption: 'Zoom' },
+      { value: sample.zoom ?? 1, onChange: onZoom, step: .25, reset: true },
       { value: sample.zoom ?? 1, onChange: onZoom, orientation: 'vertical' as const, reset: true, labels: { group: 'Vertical zoom', zoomIn: 'Enlarge', zoomOut: 'Reduce' } },
       { value: sample.zoom ?? 1, onChange: onZoom, controls: 'slider' as const, caption: 'Slider', labels: { group: 'Slider zoom' } },
     ],

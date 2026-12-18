@@ -4,8 +4,6 @@ import type { RingAction } from '@opsorama/react/ui';
 import type { ActorView, CarrierStatus, ShiftGame } from './rules';
 import { moveLabel } from './scene';
 
-/** The commanded machines, whose ring is amber; the people's is green. */
-export const MACHINES = new Set(['forklift', 'reach-truck']);
 /** What the ring reads from the game besides the actor: the truck loading for the dispatcher and whether it is leaving. */
 export interface RingView { carriers: readonly CarrierStatus[]; departing: boolean }
 /**

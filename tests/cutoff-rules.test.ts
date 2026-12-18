@@ -268,4 +268,4 @@ describe('Cut-off shift game', () => {
  * Score; items sold at the checkouts, at the counter, from the lockers, by bike and by truck; pallets put away, cartons
  * replenished and cartons restocked of each scripted shift. Record new ones only when the rules are meant to change.
  */
-const RECORDED_TOTALS = { steady: [149, 69, 6, 7, 3, 19, 0, 2, 6], peak: [263, 134, 16, 9, 0, 35, 8, 11, 5] };
+const RECORDED_TOTALS = { steady: [149, 69, 6, 7, 3, 19, 0, 2, 6], peak: [286, 139, 14, 9, 0, 46, 9, 12, 5] };

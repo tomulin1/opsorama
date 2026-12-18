@@ -11,7 +11,7 @@ import { CodeBlock } from './CodeBlock';
 import { catalogAssets } from '@opsorama/objects';
 /** Keeps the once-per-second FPS update out of the playground form. */
 function PlaygroundZoom({ renderer }: { renderer: SceneRenderer | null }) {
-  return <ZoomControl className="docs-playground-zoom" {...useSceneZoom()} step={.2} reset caption="Zoom" fps={useRendererFps(renderer)} labels={{ group: 'Playground zoom' }} />;
+  return <ZoomControl className="docs-playground-zoom" {...useSceneZoom()} step={.2} reset fps={useRendererFps(renderer)} labels={{ group: 'Playground zoom' }} />;
 }
 function Controls() {
   const [renderer, setRenderer] = useState<SceneRenderer | null>(null);
