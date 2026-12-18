@@ -38,7 +38,7 @@ export interface DatacenterViewportProps {
 function DatacenterZoom({ store, zoom, error, rendererRef, onZoomChange, onZoomReset }: DatacenterViewportProps) {
   // Shared sampler: reads completed renderer frames, no second animation loop.
   const fps = useRendererFps(rendererRef, !error);
-  return <ZoomControl className="hud-zoom" value={zoom} onChange={onZoomChange} step={.2} reset onReset={onZoomReset} disabled={!!error} caption="Zoom" fps={fps} labels={{ group: 'Camera zoom' }}>
+  return <ZoomControl className="hud-zoom" value={zoom} onChange={onZoomChange} step={.2} reset onReset={onZoomReset} disabled={!!error} fps={fps} labels={{ group: 'Camera zoom' }}>
     {store && <HudGraphics store={store} plugins={datacenterPlugins} />}
   </ZoomControl>;
 }

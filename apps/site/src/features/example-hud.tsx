@@ -70,7 +70,7 @@ export function MetricSizeControl({ size, onChange }: { size: MetricSize; onChan
 /** Owns the FPS sample so its once-per-second update re-renders only the zoom bar. Reads the scene store through the React adapter. */
 export function HudZoom({ rendererRef, defaultZoom, plugins }: { rendererRef: RefObject<SceneRenderer | null>; defaultZoom: number; plugins?: readonly RendererPlugin[] }) {
   const zoom = useSceneZoom(), fps = useRendererFps(rendererRef, true), store = useSceneStore();
-  return <ZoomControl {...zoom} className="hud-zoom" step={.2} reset onReset={() => zoom.onChange(defaultZoom)} caption="Zoom" fps={fps} labels={{ group: 'Camera zoom' }}>
+  return <ZoomControl {...zoom} className="hud-zoom" step={.2} reset onReset={() => zoom.onChange(defaultZoom)} fps={fps} labels={{ group: 'Camera zoom' }}>
     <HudGraphics store={store} plugins={plugins} />
   </ZoomControl>;
 }

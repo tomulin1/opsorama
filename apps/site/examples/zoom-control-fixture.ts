@@ -12,7 +12,7 @@ export interface ZoomConfig {
 /** The datacenter viewport bar, with a neutral default zoom. */
 export const defaultZoomConfig: ZoomConfig = {
   orientation: 'horizontal', appearance: 'toolbar', density: 'compact', controls: 'buttons',
-  reset: true, caption: 'Zoom', extra: false, disabled: false, fps: 'off', min: .65, max: 5, step: .2, defaultValue: 1,
+  reset: true, caption: '', extra: false, disabled: false, fps: 'off', min: .65, max: 5, step: .2, defaultValue: 1,
 };
 /** The configurator has no scene, so it shows a fixed host reading; real hosts sample their renderer. */
 export const SAMPLE_FPS = 60;
