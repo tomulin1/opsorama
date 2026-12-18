@@ -22,6 +22,22 @@ describe('industrial finishes', () => {
     }
   });
 
+  it('tints the car glazing toward the sky, shades the body from the sills up and keeps its size', () => {
+    for (const variant of ['hatchback', 'sedan', 'suv']) {
+      const node = { kind: 'asset' as const, id: 'car', asset: 'car', variant }, car = assets.car(node), original = catalogAssets.car(node);
+      for (const name of ['car-glass', 'car-body']) {
+        const mesh = part(car, name), position = mesh.geometry.getAttribute('position'), color = mesh.geometry.getAttribute('color');
+        expect(mesh.material.vertexColors, name).toBe(true); expect(part(original, name).material.vertexColors).toBe(false);
+        let low = 0, high = 0;
+        for (let i = 1; i < position.count; i++) { if (position.getY(i) < position.getY(low)) low = i; if (position.getY(i) > position.getY(high)) high = i; }
+        expect(color.getX(high), name).toBeGreaterThan(color.getX(low));
+      }
+      expect(part(car, 'car-glass').material.roughness).toBe(.12);
+      expect(new THREE.Box3().setFromObject(car)).toEqual(new THREE.Box3().setFromObject(original));
+      disposeObject(car); disposeObject(original);
+    }
+  });
+
   it('shares asphalt between roads and yards, releases it at the last user and leaves tiles alone', () => {
     const road = assets.road({ kind: 'asset', id: 'road', asset: 'road' });
     const yard = assets.terrain({ kind: 'asset', id: 'yard', asset: 'terrain', variant: 'asphalt' });

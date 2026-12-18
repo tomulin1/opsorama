@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { AssetNode, SceneNode, SceneStore } from '@opsorama/core';
 import { assetDescriptors, catalogAssets } from '@opsorama/objects';
 import { createAquaticsStore } from '../apps/site/src/features/aquatics/model';
+import { createParkingStore } from '../apps/site/src/features/parking/model';
 import { createEcommerceSimulation, createEcommerceStore } from '../apps/site/src/features/ecommerce/simulation';
 import { createFarmStore } from '../apps/site/src/features/farm/scene';
 import { createOfficeStore } from '../apps/site/src/features/office/scene';
@@ -14,7 +15,7 @@ import { playNodes } from '../apps/site/src/features/cutoff/scene';
 
 /** The domain examples in their default scenario, read as plain scene data. */
 const stores: readonly (readonly [string, () => SceneStore])[] = [
-  ['ecommerce', () => createEcommerceStore()], ['office', createOfficeStore], ['restaurant', createRestaurantStore], ['farm', createFarmStore], ['aquatics', createAquaticsStore], ['datacenter', makeDatacenterStore], ['warehouse', () => createWarehouseStore()],
+  ['ecommerce', () => createEcommerceStore()], ['office', createOfficeStore], ['restaurant', createRestaurantStore], ['farm', createFarmStore], ['aquatics', createAquaticsStore], ['parking', () => createParkingStore()], ['datacenter', makeDatacenterStore], ['warehouse', () => createWarehouseStore()],
 ];
 const scenes = stores.map(([name, create]) => { const store = create(), nodes = store.getSnapshot().nodes; store.dispose(); return { name, nodes }; });
 const assetsOf = (nodes: readonly SceneNode[]) => nodes.filter((node): node is AssetNode => node.kind === 'asset');

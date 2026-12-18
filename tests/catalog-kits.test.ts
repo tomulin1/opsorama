@@ -18,6 +18,7 @@ import { energyKit } from '@opsorama/objects/energy';
 import { eventsKit } from '@opsorama/objects/events';
 import { restaurantKit } from '@opsorama/objects/restaurant';
 import { aquaticsKit } from '@opsorama/objects/aquatics';
+import { parkingKit } from '@opsorama/objects/parking';
 import { animalsKit } from '@opsorama/objects/animals';
 import { farmKit } from '@opsorama/objects/farm';
 import { laboratoryKit } from '@opsorama/objects/laboratory';
@@ -43,6 +44,7 @@ const kits = {
   "events": { kit: eventsKit, category: "Events" },
   "restaurant": { kit: restaurantKit, category: "Restaurant" },
   "aquatics": { kit: aquaticsKit, category: "Aquatics" },
+  "parking": { kit: parkingKit, category: "Parking" },
   "animals": { kit: animalsKit, category: "Animals" },
   "farm": { kit: farmKit, category: "Farm" },
   "laboratory": { kit: laboratoryKit, category: "Laboratory" },

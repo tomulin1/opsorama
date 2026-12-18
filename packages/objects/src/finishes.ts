@@ -6,8 +6,8 @@ const finishes = new Map<string, { roughness: number; metalness: number }>();
 function finish(parts: string[], roughness: number, metalness: number) {
   for (const name of parts) finishes.set(name, { roughness, metalness });
 }
-finish(['truck-glass', 'van-glass', 'wall-glass'], .12, 0);
-finish(['truck-body', 'truck-cab', 'truck-band', 'van-body', 'forklift-body', 'reach-body'], .29, .08);
+finish(['truck-glass', 'van-glass', 'car-glass', 'wall-glass'], .12, 0);
+finish(['truck-body', 'truck-cab', 'truck-band', 'van-body', 'car-body', 'car-roof', 'car-mirror', 'forklift-body', 'reach-body'], .29, .08);
 finish(['truck-door-bar', 'truck-tank', 'truck-side-guard', 'forklift-fork', 'flow-bed'], .34, .55);
 finish(['rack-beam', 'rack-upright', 'rack-bracing', 'flow-upright', 'flow-beam', 'forklift-cage', 'forklift-mast'], .37, .16);
 
@@ -40,13 +40,13 @@ function shadePart(part: THREE.Object3D) {
     case 'parcel-body': case 'parcel-tape': gradient(part, material, 'y', .52); break;
     case 'wall-panel': gradient(part, material, 'y', .56); break;
     case 'wall-glass': material.opacity = .84; material.color.multiplyScalar(.24); break;
-    case 'truck-glass': case 'van-glass':
+    case 'truck-glass': case 'van-glass': case 'car-glass':
       // Vertical panes mainly reflect the dark ground from above. Keep the sky tint even on low quality.
       material.color.lerp(new THREE.Color('#a6cee2'), .28);
       gradient(part, material, 'y', .14);
       break;
     case 'pallet-block': material.color.multiplyScalar(.66); break;
-    case 'truck-body': gradient(part, material, 'y', .74); break;
+    case 'truck-body': case 'car-body': gradient(part, material, 'y', .74); break;
   }
 }
 
@@ -86,7 +86,7 @@ function surfaceGrain(asphalt: boolean) {
   };
 }
 
-const models = new Set(['road', 'terrain', 'floor', 'truck', 'delivery-van', 'pallet-rack', 'carton-flow-rack', 'store-shelving', 'wall-segment', 'forklift', 'reach-truck', 'pallet', 'parcel']);
+const models = new Set(['road', 'terrain', 'floor', 'truck', 'delivery-van', 'car', 'pallet-rack', 'carton-flow-rack', 'store-shelving', 'wall-segment', 'forklift', 'reach-truck', 'pallet', 'parcel']);
 
 /**
  * Decorate a catalog registry or individual kits once, before mounting. Returns a frozen registry with the same keys

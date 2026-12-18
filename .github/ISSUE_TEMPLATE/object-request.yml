@@ -16,7 +16,7 @@ body:
     id: kit
     attributes:
       label: Kit it belongs to
-      options: [datacenter, displays, buildings, indicators, work-items, people, furniture, equipment, office, retail, fulfillment, vehicles, environment, surfaces, energy, events, restaurant, aquatics, animals, farm, laboratory, new kit, not sure]
+      options: [datacenter, displays, buildings, indicators, work-items, people, furniture, equipment, office, retail, fulfillment, vehicles, environment, surfaces, energy, events, restaurant, aquatics, parking, animals, farm, laboratory, new kit, not sure]
     validations:
       required: true
   - type: textarea

@@ -83,9 +83,18 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
  * minified (2 KiB gzip) to shared renderer entries. Allow 6 KiB more for the engine, catalog and kits.
  * December 16, 2026: the configurable aisle geometry and bay validation raised the full catalog from 392.1
  * to 394.8 KiB minified (135.4 to 136.3 KiB gzip). Allow 3 KiB for the new model and keep the kit limits.
+ * On December 6, 2026 the car (vehicles kit) and the parking kit (parking bay, bay lock, pay station, parking sign and
+ * carport, with their descriptors and label surfaces) grew the catalog from 385.4 to 398.8 (gzip 137.0), the vehicles kit
+ * from 189.8 to 194.6 and work items with furniture, which carry every label surface, to 192.5, so the catalog budget was
+ * raised from 387 to 400 and the kit budget from 191 to 196, about 1.5 above the new measurements. Later that day the
+ * rounded car body and the rapid charger grew the catalog to 400.8 (gzip 137.7) and the vehicles kit to 195.2, so the
+ * catalog budget was raised from 400 to 402.
+ * December 16, 2026: merging the car park branch (car, parking kit, rapid charger) into the ambient occlusion and
+ * aisle changes measured 409.0 KiB for the full catalog (140.9 gzip), 201.3 for the vehicles kit, 197.2 for the
+ * restaurant kit and 198.9 for work items with furniture, so the catalog budget is 411 and the kit budget 203.
  * Raise a budget only with a note that explains the growth.
  */
-const BUDGETS_KIB = { engine: 129, catalog: 396, kit: 197, handling: 30, data: 9.5, dataAll: 20.5 };
+const BUDGETS_KIB = { engine: 129, catalog: 411, kit: 203, handling: 30, data: 9.5, dataAll: 20.5 };
 const camel = name => name.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase()) + 'Kit';
 // Kits are the subpaths whose source is in src/kits/; the root and other entries such as ./handling are not kits.
 const kits = Object.entries(JSON.parse(fs.readFileSync(path.join(root, 'packages/objects/package.json'), 'utf8')).exports).filter(([, source]) => source.startsWith('./src/kits/')).map(([key]) => key.slice(2));

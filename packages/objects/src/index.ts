@@ -17,6 +17,7 @@ export { assetMotionProfiles } from './motion-profiles';
 export { assetDescriptors, treeDescriptors, signDescriptor, mapPinDescriptor, officeChairDescriptor, bagDescriptor, pavilionDescriptor, stationDescriptor, shelfDescriptor, parcelDescriptor, parcelBaseDescriptor, workerDescriptor, personDescriptors, checkAssetDescriptor } from './descriptors';
 export type { ContractCheck, ContractReport } from './descriptors';
 export { aquaticsDescriptors } from './aquatics-descriptors';
+export { parkingDescriptors } from './parking-descriptors';
 export { animalDescriptors } from './animal-descriptors';
 export { farmDescriptors } from './farm-descriptors';
 export { assetCountLayoutDefaults } from './count-layout';
@@ -59,6 +60,8 @@ export { DINING_TABLE, DINING_SEATS, BOOTH, BAR_COUNTER, HEATED_PASS, PICKUP_SHE
 export type { DiningTableVariant, PatioUmbrellaVariant, ServingPlatesVariant } from './restaurant';
 export { LAP_POOL, WADING_POOL, STARTING_BLOCK, lapPoolLaneZ } from './aquatics';
 export type { LapPoolVariant, WadingPoolVariant, SwimmerVariant, SunLoungerVariant } from './aquatics';
+export { CAR, PARKING_BAY_PARTS, PAY_STATION, RAPID_CHARGER, PARKING_SIGN, CARPORT } from './parking';
+export type { CarVariant, ParkingBayVariant, BayLockVariant, RapidChargerVariant } from './parking';
 export { ANIMAL_POSES, BIRD_POSES } from './animals';
 export { BARN, CROP_DEFAULT_STAGE, CROP_FIELD, CROP_STAGES, PADDOCK_FENCE } from './farm';
 export type { BarnVariant, ChickenCoopVariant, CropStage, HayBaleVariant, PaddockFenceVariant, TroughVariant } from './farm';
