@@ -32,10 +32,10 @@
     "@opsorama/react": "workspace:*",
     "@opsorama/three": "workspace:*",
     "@opsorama/ui": "workspace:*",
-    "lucide-react": "^1.77.0",
+    "lucide-react": "^1.94.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "three": "^0.187.0"
+    "three": "^0.188.0"
   },
   "author": {
     "name": "Tomas Jirsa",
